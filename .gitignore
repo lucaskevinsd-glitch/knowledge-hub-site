@@ -1,0 +1,6 @@
+.wrangler/
+.claude/settings.local.json
+*.zip
+node_modules/
+.env
+.env.*

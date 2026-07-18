@@ -1,0 +1,11 @@
+name = "knowledge-hub-rss"
+compatibility_date = "2026-07-09"
+main = "./worker.mjs"
+compatibility_flags = ["nodejs_compat"]
+
+[triggers]
+crons = ["0 */2 * * *"]
+
+[[kv_namespaces]]
+binding = "NEWS_KV"
+id = "070d934705a64c7ab114b41feb489f9a"

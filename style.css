@@ -143,6 +143,44 @@ body {
   transition: all 0.2s;
 }
 
+/* ===== NAV DROPDOWN ===== */
+.nav-dropdown {
+  position: relative;
+}
+
+.nav-submenu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  list-style: none;
+  padding: 4px 0;
+  min-width: 120px;
+  z-index: 200;
+}
+
+.nav-dropdown:hover .nav-submenu,
+.nav-submenu:hover {
+  display: block;
+}
+
+.nav-submenu li a {
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  display: block;
+  white-space: nowrap;
+}
+
+.nav-submenu li a:hover {
+  background: rgba(108, 92, 231, 0.08);
+  color: var(--color-primary);
+}
+
 @media (max-width: 768px) {
   .nav { padding: 0 16px; }
   .nav-links {
@@ -161,6 +199,18 @@ body {
   .nav-links.open { display: flex; }
   .nav-toggle { display: flex; }
   .nav-cta { display: none; }
+
+  /* Mobile dropdown */
+  .nav-submenu {
+    position: static;
+    box-shadow: none;
+    border: none;
+    background: rgba(0,0,0,0.02);
+    border-radius: var(--radius-sm);
+    margin-left: 12px;
+  }
+  .nav-dropdown:hover .nav-submenu { display: none; }
+  .nav-dropdown.active .nav-submenu { display: block; }
 }
 
 /* ===== HERO ===== */

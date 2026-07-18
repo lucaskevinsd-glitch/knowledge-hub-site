@@ -1,23 +1,12 @@
-/* ===== DATA ===== */
+﻿/* ===== DATA ===== */
 var SITE_DATA = JSON.parse(document.getElementById('site-data').textContent);
 var AI_TOOLS_DATA = JSON.parse(document.getElementById('ai-tools-data').textContent);
 
-/* ===== CATEGORY SLUG MAP (URL slug → data category) ===== */
-var CATEGORY_SLUG_MAP = {
-  'tech': '科技',
-  'world': '国际',
-  'science': '科学',
-  'business': '商业',
-  'sports': '体育',
-  'health': '健康',
-  'AI': 'AI/智能体'
-};
+/* ===== RSS WORKER API URL ── edit this to your deployed worker URL ── */
+var RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
 
-/* Reverse map: data category → slug */
-var CATEGORY_REVERSE_MAP = {};
-for (var k in CATEGORY_SLUG_MAP) {
-  CATEGORY_REVERSE_MAP[CATEGORY_SLUG_MAP[k]] = k;
-}
+/* ===== CATEGORY CONFIG FOR NEWS ── */
+var NEWS_CATEGORIES = ['全部', 'AI', '科技', '财经', '股票/投资', '编程'];
 
 /* ===== NEWS CATEGORY COLORS ===== */
 var CAT_COLORS = {
@@ -30,15 +19,96 @@ var CAT_COLORS = {
   'AI/智能体':  { bg: '#ede7f6', text: '#4527a0', label: 'AI' },
   科技:          { bg: '#e8f5e9', text: '#2e7d32', label: '科技' },
   国际:          { bg: '#e3f2fd', text: '#1565c0', label: '国际' },
-  科学:          { bg: '#f3e5f5', text: '#7b1fa2', label: '科学' },
-  商业:          { bg: '#fff3e0', text: '#e65100', label: '商业' },
-  体育:          { bg: '#e0f7fa', text: '#00838f', label: '体育' },
-  健康:          { bg: '#fce4ec', text: '#c62828', label: '健康' },
+  科学:         { bg: '#f3e5f5', text: '#7b1fa2', label: '科学' },
+  商业:         { bg: '#fff3e0', text: '#e65100', label: '商业' },
+  体育:         { bg: '#e0f7fa', text: '#00838f', label: '体育' },
+  健康:         { bg: '#fce4ec', text: '#c62828', label: '健康' },
   AI:            { bg: '#ede7f6', text: '#4527a0', label: 'AI' }
 };
 
+/* Merge news-specific colors */
+var NEWS_CAT_COLORS = {
+  'AI':          { bg: '#ede7f6', text: '#4527a0', label: 'AI' },
+  '科技':         { bg: '#e8f5e9', text: '#2e7d32', label: '科技' },
+  '财经':         { bg: '#fff3e0', text: '#e65100', label: '财经' },
+  '股票/投资':    { bg: '#e0f7fa', text: '#00838f', label: '股票/投资' },
+  '编程':         { bg: '#fce4ec', text: '#c62828', label: '编程' },
+};
+for (var k in NEWS_CAT_COLORS) {
+  CAT_COLORS[k] = NEWS_CAT_COLORS[k];
+}
+
 function catColor(cat) {
   return CAT_COLORS[cat] || { bg: '#f0f0f5', text: '#4a4a68', label: cat };
+}
+
+/* ===== LOAD NEWS FROM RSS WORKER ── */
+var CACHED_NEWS = null;
+var CACHED_META = null;
+var NEWS_LOAD_PROMISE = null;
+
+function filterNewsByCategory(news, category) {
+  if (!category || category === '全部') return news.slice();
+  return news.filter(function(item) {
+    return item.category === category;
+  });
+}
+
+function loadNews(category) {
+  if (CACHED_NEWS) {
+    return Promise.resolve(filterNewsByCategory(CACHED_NEWS, category));
+  }
+
+  if (NEWS_LOAD_PROMISE) {
+    return NEWS_LOAD_PROMISE.then(function(news) {
+      return filterNewsByCategory(news, category);
+    });
+  }
+
+  NEWS_LOAD_PROMISE = fetch(RSS_WORKER_URL + '/api/news')
+    .then(function(r) {
+      if (!r.ok) {
+        throw new Error('HTTP ' + r.status);
+      }
+      return r.json();
+    })
+    .then(function(data) {
+      CACHED_NEWS = data.articles || [];
+      CACHED_META = data.metadata || {};
+      NEWS_LOAD_PROMISE = null;
+      return CACHED_NEWS;
+    })
+    .catch(function(err) {
+      console.warn('Failed to load news from worker:', err.message);
+      NEWS_LOAD_PROMISE = null;
+      CACHED_NEWS = SITE_DATA.global_news || [];
+      CACHED_META = { error: 'Using cached data' };
+      return CACHED_NEWS;
+    });
+
+  return NEWS_LOAD_PROMISE.then(function(news) {
+    return filterNewsByCategory(news, category);
+  });
+}
+
+function forceRefresh() {
+  NEWS_LOAD_PROMISE = null;
+  CACHED_NEWS = null;
+  return fetch(RSS_WORKER_URL + '/api/refresh')
+    .then(function(r) {
+      if (!r.ok) {
+        throw new Error('HTTP ' + r.status);
+      }
+      return r.json();
+    })
+    .then(function(data) {
+      CACHED_META = (data && data.metadata) || data || {};
+      return loadNews('全部');
+    });
+}
+
+function getNewsMetadata() {
+  return CACHED_META;
 }
 
 /* ===== ROUTER ===== */
@@ -78,7 +148,6 @@ window.addEventListener('hashchange', handleRouteChange);
 /* ===== ROUTE HANDLERS ===== */
 
 function renderHome() {
-  /* Show all sections */
   document.querySelectorAll('.section').forEach(function(s) { s.style.display = ''; });
 
   renderAiTools();
@@ -86,53 +155,53 @@ function renderHome() {
   renderKnowledgeBase();
   renderDeployments();
 
-  /* Global News section: show filters only, NO news cards */
-  var filtersEl = document.getElementById('news-category-filters');
-  if (filtersEl) renderNewsFilters('全部');
+  renderNewsFilters('全部');
 
-  /* Hide news grid and breadcrumb on home */
   var grid = document.getElementById('grid-global_news');
   if (grid) grid.style.display = 'none';
   var breadcrumb = document.getElementById('news-breadcrumb');
   if (breadcrumb) breadcrumb.style.display = 'none';
   var desc = document.getElementById('news-section-desc');
-  if (desc) desc.textContent = '选择下方分类标签，进入对应新闻页面浏览。';
+  if (desc) desc.textContent = '点击下方分类标签，进入对应新闻页面浏览。';
 }
 
 function renderCategoryPage(slug) {
-  /* Hide all sections */
   document.querySelectorAll('.section').forEach(function(s) { s.style.display = 'none'; });
 
-  /* Show only global-news */
   var section = document.getElementById('global-news');
   if (section) {
     section.style.display = '';
     section.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  /* Map slug to data category */
-  var dataCat = slug === 'all' ? null : (CATEGORY_SLUG_MAP[slug] || slug);
-  var news = SITE_DATA.global_news || [];
-  var filtered = slug === 'all' ? news : news.filter(function(n) { return n.category === dataCat; });
-
-  /* Show breadcrumb and news grid */
+  var catLabel = slug === 'all' ? '全部' : decodeURIComponent(slug);
+  var grid = document.getElementById('grid-global_news');
   var breadcrumb = document.getElementById('news-breadcrumb');
   var bcLabel = document.getElementById('breadcrumb-current');
-  var grid = document.getElementById('grid-global_news');
   var desc = document.getElementById('news-section-desc');
 
   if (breadcrumb) breadcrumb.style.display = 'flex';
-  if (bcLabel) bcLabel.textContent = dataCat ? catColor(dataCat).label : '全部';
-  if (grid) grid.style.display = '';
+  if (bcLabel) bcLabel.textContent = catLabel;
+  if (grid) {
+    grid.style.display = '';
+    grid.innerHTML = '<div class="empty-state"><div class="empty-icon">&#128229;</div><p>加载中...</p></div>';
+  }
   if (desc) {
-    desc.textContent = dataCat
-      ? '正在浏览「' + catColor(dataCat).label + '」分类下的新闻。'
-      : '正在浏览全部新闻。';
+    desc.textContent = catLabel === '全部'
+      ? '正在浏览全部新闻。'
+      : '正在浏览「' + catLabel + '」分类下的新闻。';
   }
 
-  /* Render */
-  renderNewsCards('grid-global_news', filtered, { showSource: true });
-  renderNewsFilters(slug === 'all' ? '全部' : (dataCat ? catColor(dataCat).label : slug));
+  renderNewsFilters(catLabel);
+
+  loadNews(catLabel).then(function(news) {
+    renderNewsCards('grid-global_news', news, { showSource: true });
+    if (desc) {
+      desc.textContent = catLabel === '全部'
+        ? '共 ' + news.length + ' 条新闻。'
+        : '「' + catLabel + '」分类下共 ' + news.length + ' 条新闻。';
+    }
+  });
 }
 
 function renderSectionAnchor(sectionId) {
@@ -147,7 +216,6 @@ function renderNewsCards(containerId, items, options) {
   var container = document.getElementById(containerId);
   if (!container) return;
 
-  /* Sort by time descending (newest first) */
   var sorted = items.slice().sort(function(a, b) {
     return parseTime(b.time) - parseTime(a.time);
   });
@@ -160,41 +228,56 @@ function renderNewsCards(containerId, items, options) {
   container.innerHTML = sorted.map(function(item, i) {
     var cc = catColor(item.category);
     var tagsHtml = (item.tags || []).slice(0, 3).map(function(t) {
-      return '<span class="news-tag">' + t + '</span>';
+      return '<span class="news-tag">' + escapeHtml(t) + '</span>';
     }).join('');
-    var timeStr = item.time || '';
+    var timeStr = formatNewsTime(item.time || '');
     var sourceHtml = (options.showSource && item.source)
-      ? '<span class="news-source">' + item.source + '</span>' : '';
-    return '<div class="news-card" data-id="' + item.id + '" style="animation-delay:' + (i * 0.03) + 's">' +
+      ? '<span class="news-source">' + escapeHtml(item.source) + '</span>' : '';
+    return '<div class="news-card" data-id="' + escapeHtml(item.id) + '" style="animation-delay:' + (i * 0.03) + 's">' +
       '<div class="news-header">' +
-        '<span class="news-category-badge" style="background:' + cc.bg + ';color:' + cc.text + '">' + cc.label + '</span>' +
+        '<span class="news-category-badge" style="background:' + cc.bg + ';color:' + cc.text + '">' + escapeHtml(cc.label) + '</span>' +
         sourceHtml +
       '</div>' +
-      '<h3 class="news-title">' + item.title + '</h3>' +
-      '<p class="news-summary">' + item.summary + '</p>' +
+      '<h3 class="news-title">' + escapeHtml(item.title) + '</h3>' +
+      '<p class="news-summary">' + escapeHtml(item.summary || '') + '</p>' +
       '<div class="news-tags">' + tagsHtml + '</div>' +
-      '<span class="news-time">' + timeStr + '</span>' +
+      '<span class="news-time">' + escapeHtml(timeStr) + '</span>' +
     '</div>';
   }).join('');
 
-  /* Attach click listeners */
   container.querySelectorAll('.news-card').forEach(function(card) {
     card.addEventListener('click', function() {
       var itemId = card.getAttribute('data-id');
       var item = sorted.find(function(s) { return s.id === itemId; });
       if (!item) return;
-      var tags = (item.tags || []).map(function(t) {
-        return '<span class="modal-tag">' + t + '</span>';
-      }).join('');
-      var sourceHtml = item.source ? '<p><strong>来源:</strong> ' + item.source + '</p>' : '';
-      var urlHtml = item.url ? '<p><a href="' + item.url + '" target="_blank" rel="noopener">原文链接 &rarr;</a></p>' : '';
+      var sourceHtml = item.source ? '<p><strong>来源:</strong> ' + escapeHtml(item.source) + '</p>' : '';
+      var urlHtml = item.url ? '<p><a href="' + escapeHtml(item.url) + '" target="_blank" rel="noopener">原文链接 &rarr;</a></p>' : '';
       var contentHtml = item.full_content ? '<hr>' + mdToHtml(item.full_content) : '';
-      openModal('资讯', item.title,
-        sourceHtml + urlHtml + contentHtml,
-        tags.split('<span class="modal-tag">').slice(1).map(function(t) { return '</span>' + t; })
-      );
+      openModal('资讯', item.title, sourceHtml + urlHtml + contentHtml, item.tags || []);
     });
   });
+}
+
+function escapeHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatNewsTime(timeStr) {
+  if (!timeStr) return '';
+  var d = new Date(timeStr);
+  if (isNaN(d.getTime())) return timeStr;
+  var now = Date.now();
+  var diff = now - d.getTime();
+  if (diff < 0) return d.toLocaleString();
+  if (diff < 3600000) return Math.max(1, Math.floor(diff / 60000)) + '分钟前';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前';
+  if (diff < 604800000) return Math.floor(diff / 86400000) + '天前';
+  return d.toLocaleDateString();
 }
 
 /* ===== TIME PARSING ===== */
@@ -204,15 +287,15 @@ function parseTime(timeStr) {
   if (!isNaN(d.getTime())) return d.getTime();
   var now = Date.now();
   if (timeStr.indexOf('分钟前') !== -1) {
-    var m = parseInt(timeStr);
+    var m = parseInt(timeStr, 10);
     return isNaN(m) ? now : now - m * 60000;
   }
   if (timeStr.indexOf('小时前') !== -1) {
-    var h = parseInt(timeStr);
+    var h = parseInt(timeStr, 10);
     return isNaN(h) ? now : now - h * 3600000;
   }
   if (timeStr.indexOf('天前') !== -1) {
-    var dy = parseInt(timeStr);
+    var dy = parseInt(timeStr, 10);
     return isNaN(dy) ? now : now - dy * 86400000;
   }
   return 0;
@@ -222,11 +305,11 @@ function parseTime(timeStr) {
 function renderNewsFilters(activeCat) {
   var container = document.getElementById('news-category-filters');
   if (!container) return;
-  var cats = ['全部', '科技', '国际', '科学', '商业', '体育', '健康', 'AI'];
+  var cats = NEWS_CATEGORIES;
 
   container.innerHTML = cats.map(function(cat) {
-    var slug = cat === '全部' ? 'all' : (CATEGORY_REVERSE_MAP[cat] || cat);
-    var isActive = (activeCat === cat) || (activeCat === '全部' && cat === '全部');
+    var slug = cat === '全部' ? 'all' : encodeURIComponent(cat);
+    var isActive = activeCat === cat;
     return '<a href="#/category/' + slug + '" class="news-filter-btn' + (isActive ? ' active' : '') + '">' + cat + '</a>';
   }).join('');
 }
@@ -248,7 +331,7 @@ function renderAiTools() {
 
   grid.querySelectorAll('.card').forEach(function(card) {
     card.addEventListener('click', function() {
-      var idx = parseInt(card.getAttribute('data-index'));
+      var idx = parseInt(card.getAttribute('data-index'), 10);
       var item = items[idx];
       openModal('AI 工具', item.title, item.content, [item.label]);
     });
@@ -276,7 +359,7 @@ function renderAiSkills() {
 
   grid.querySelectorAll('.card').forEach(function(card) {
     card.addEventListener('click', function() {
-      var idx = parseInt(card.getAttribute('data-index'));
+      var idx = parseInt(card.getAttribute('data-index'), 10);
       var item = items[idx];
       openModal('AI 技能', item.title, item.content, (item.tags || []).concat([item.label]));
     });
@@ -300,7 +383,7 @@ function renderKnowledgeBase() {
 
   grid.querySelectorAll('.card').forEach(function(card) {
     card.addEventListener('click', function() {
-      var idx = parseInt(card.getAttribute('data-index'));
+      var idx = parseInt(card.getAttribute('data-index'), 10);
       var item = items[idx];
       openModal('知识库', item.title, item.content, [item.label]);
     });

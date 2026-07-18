@@ -10,7 +10,7 @@
   <meta property="og:title" content="Knowledge Hub — AI & Tech Library">
   <meta property="og:description" content="个人知识库：AI 工具评测、技能记录、技术笔记与部署项目。">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20260718-cn">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -11071,7 +11071,16 @@
   <ul class="nav-links">
     <li><a href="#/" data-filter="ai_tools">AI 工具</a></li>
     <li><a href="#/" data-filter="ai_skills">AI Skills</a></li>
-    <li><a href="#/category/tech" data-filter="global_news">全球资讯</a></li>
+    <li class="nav-dropdown">
+      <a href="#/category/all" data-filter="global_news">全球资讯 ▾</a>
+      <ul class="nav-submenu">
+        <li><a href="#/category/AI">AI</a></li>
+        <li><a href="#/category/科技">科技</a></li>
+        <li><a href="#/category/财经">财经</a></li>
+        <li><a href="#/category/股票/投资">股票/投资</a></li>
+        <li><a href="#/category/编程">编程</a></li>
+      </ul>
+    </li>
     <li><a href="#/" data-filter="knowledge_base">知识库</a></li>
     <li><a href="#/" data-filter="deployments">部署项目</a></li>
   </ul>
@@ -11174,6 +11183,6 @@
   </div>
 </div>
 
-<script src="script.js"></script>
+<script src="script.js?v=20260718-cn"></script>
 </body>
 </html>
