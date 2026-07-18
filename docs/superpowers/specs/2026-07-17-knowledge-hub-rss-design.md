@@ -2,7 +2,7 @@
 
 ## Goal
 
-Repair the current Knowledge Hub site so the visible site works, the RSS pipeline is reliable, and Cloudflare Worker fetches and refreshes news every 2 hours.
+Repair the current Knowledge Hub site so the visible site works, the RSS pipeline is reliable, and Cloudflare Worker fetches and refreshes news every 3 hours.
 
 ## Chosen Approach
 
@@ -21,7 +21,8 @@ Keep the existing architecture with minimal correct changes:
 - Escape HTML when rendering news cards
 
 ### Worker
-- Cron every 2 hours: `0 */2 * * *`
+- Use the 22 user-requested RSS URLs across AI, tech, finance, stocks/investment, and programming.
+- Cron every 3 hours: `0 */3 * * *`
 - Implement `scheduled()` so cron actually runs the fetch job
 - Support RSS and Atom
 - Warm cache when `/api/news` is requested with empty KV

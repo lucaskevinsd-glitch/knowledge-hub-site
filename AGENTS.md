@@ -10,7 +10,7 @@ Protected files and behavior:
 - RSS sources and category mappings in `fetch-rss.js`
 - News loading, filtering, refresh, and fallback logic in `script.js`
 - Cloudflare KV binding `NEWS_KV`
-- Cron schedule `0 */2 * * *`
+- Cron schedule `0 */3 * * *`
 - Worker URL `https://knowledge-hub-rss.fjony5754.workers.dev`
 
 Rules:

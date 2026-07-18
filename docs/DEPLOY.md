@@ -11,4 +11,4 @@
 3. `curl https://knowledge-hub-rss.fjony5754.workers.dev/api/refresh`
 4. `curl https://knowledge-hub-rss.fjony5754.workers.dev/api/status`
 
-Cron is configured as: `0 */2 * * *` (every 2 hours).
+Cron is configured as: `0 */3 * * *` (every 3 hours).

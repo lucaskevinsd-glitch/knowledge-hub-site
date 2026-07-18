@@ -4,7 +4,7 @@ main = "./worker.mjs"
 compatibility_flags = ["nodejs_compat"]
 
 [triggers]
-crons = ["0 */2 * * *"]
+crons = ["0 */3 * * *"]
 
 [[kv_namespaces]]
 binding = "NEWS_KV"

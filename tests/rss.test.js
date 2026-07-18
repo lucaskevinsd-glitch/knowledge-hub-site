@@ -1,11 +1,55 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const {
+  FEEDS,
   parseFeedEntries,
   normalizeArticles,
   fetchAllFeeds,
 } = require('../fetch-rss.js');
+
+const EXPECTED_FEED_URLS = [
+  'https://openai.com/news/rss.xml',
+  'https://huggingface.co/blog/feed.xml',
+  'https://research.google/blog/rss/',
+  'https://news.mit.edu/rss/topic/artificial-intelligence2',
+  'https://www.marktechpost.com/feed/',
+  'https://venturebeat.com/category/ai/feed/',
+  'https://techcrunch.com/feed/',
+  'https://feeds.arstechnica.com/arstechnica/index',
+  'https://www.theverge.com/rss/index.xml',
+  'https://www.wired.com/feed/rss',
+  'https://github.blog/feed/',
+  'https://feeds.reuters.com/Reuters/worldNews',
+  'https://feeds.bbci.co.uk/news/business/rss.xml',
+  'https://www.cnbc.com/id/100003114/device/rss/rss.html',
+  'https://feeds.content.dowjones.io/public/rss/mw_topstories',
+  'https://www.federalreserve.gov/feeds/press_all.xml',
+  'https://seekingalpha.com/feed.xml',
+  'https://www.etf.com/rss.xml',
+  'https://www.benzinga.com/feed',
+  'https://github.blog/changelog/feed/',
+  'https://feeds.feedburner.com/PythonInsider',
+  'https://stackoverflow.blog/feed/',
+];
+
+test('feed configuration contains the requested 22 RSS URLs', () => {
+  assert.deepEqual(FEEDS.map((feed) => feed.url), EXPECTED_FEED_URLS);
+  assert.deepEqual([...new Set(FEEDS.map((feed) => feed.category))], [
+    'AI', '科技', '财经', '股票/投资', '编程'
+  ]);
+});
+
+test('Cloudflare schedule and cache TTL are three hours', () => {
+  const root = path.resolve(__dirname, '..');
+  const wrangler = fs.readFileSync(path.join(root, 'worker-wrangler.toml'), 'utf8');
+  const worker = fs.readFileSync(path.join(root, 'worker.mjs'), 'utf8');
+
+  assert.match(wrangler, /crons\s*=\s*\["0 \*\/3 \* \* \*"\]/);
+  assert.match(worker, /const CACHE_TTL = 60 \* 60 \* 3;/);
+});
 
 test('parseFeedEntries parses RSS item feeds', () => {
   const xml = [

@@ -23,23 +23,34 @@ const FEEDS = [
 const MAX_ITEMS_PER_FEED = 15;
 const MAX_TITLE_LEN = 120;
 const MAX_SUMMARY_LEN = 200;
-const CACHE_TTL = 60 * 60 * 2;
+const CACHE_TTL = 60 * 60 * 3;
 const STORAGE_KEY = 'all_news';
 const METADATA_KEY = 'metadata';
-const RELEASE = 'cn-rss-20260718-1';
+const RELEASE = 'requested-rss-20260718-3h';
 
 const ACTIVE_FEEDS = [
-  { url: 'https://www.jiqizhixin.com/rss', category: 'AI', sourceName: 'Jiqizhixin' },
-  { url: 'https://www.leiphone.com/feed', category: 'AI', sourceName: 'Leiphone' },
-  { url: 'https://www.infoq.cn/feed', category: '\u79d1\u6280', sourceName: 'InfoQ CN' },
-  { url: 'https://sspai.com/feed', category: '\u79d1\u6280', sourceName: 'SSPai' },
-  { url: 'https://www.solidot.org/index.rss', category: '\u79d1\u6280', sourceName: 'Solidot' },
-  { url: 'https://www.ithome.com/rss/', category: '\u79d1\u6280', sourceName: 'ITHome' },
-  { url: 'https://www.chinanews.com.cn/rss/finance.xml', category: '\u8d22\u7ecf', sourceName: 'China News Finance' },
-  { url: 'https://www.people.com.cn/rss/finance.xml', category: '\u8d22\u7ecf', sourceName: 'People Finance' },
-  { url: 'https://cn.investing.com/rss/news_25.rss', category: '\u80a1\u7968/\u6295\u8d44', sourceName: 'Investing CN' },
-  { url: 'https://www.oschina.net/news/rss', category: '\u7f16\u7a0b', sourceName: 'OSChina' },
-  { url: 'https://www.infoq.cn/feed', category: '\u7f16\u7a0b', sourceName: 'InfoQ CN Programming' },
+  { url: 'https://openai.com/news/rss.xml', category: 'AI', sourceName: 'OpenAI' },
+  { url: 'https://huggingface.co/blog/feed.xml', category: 'AI', sourceName: 'Hugging Face' },
+  { url: 'https://research.google/blog/rss/', category: 'AI', sourceName: 'Google AI' },
+  { url: 'https://news.mit.edu/rss/topic/artificial-intelligence2', category: 'AI', sourceName: 'MIT AI' },
+  { url: 'https://www.marktechpost.com/feed/', category: 'AI', sourceName: 'MarkTechPost' },
+  { url: 'https://venturebeat.com/category/ai/feed/', category: 'AI', sourceName: 'VentureBeat AI' },
+  { url: 'https://techcrunch.com/feed/', category: '\u79d1\u6280', sourceName: 'TechCrunch' },
+  { url: 'https://feeds.arstechnica.com/arstechnica/index', category: '\u79d1\u6280', sourceName: 'Ars Technica' },
+  { url: 'https://www.theverge.com/rss/index.xml', category: '\u79d1\u6280', sourceName: 'The Verge' },
+  { url: 'https://www.wired.com/feed/rss', category: '\u79d1\u6280', sourceName: 'Wired' },
+  { url: 'https://github.blog/feed/', category: '\u79d1\u6280', sourceName: 'GitHub Blog' },
+  { url: 'https://feeds.reuters.com/Reuters/worldNews', category: '\u8d22\u7ecf', sourceName: 'Reuters' },
+  { url: 'https://feeds.bbci.co.uk/news/business/rss.xml', category: '\u8d22\u7ecf', sourceName: 'BBC Business' },
+  { url: 'https://www.cnbc.com/id/100003114/device/rss/rss.html', category: '\u8d22\u7ecf', sourceName: 'CNBC' },
+  { url: 'https://feeds.content.dowjones.io/public/rss/mw_topstories', category: '\u8d22\u7ecf', sourceName: 'MarketWatch' },
+  { url: 'https://www.federalreserve.gov/feeds/press_all.xml', category: '\u8d22\u7ecf', sourceName: 'Federal Reserve' },
+  { url: 'https://seekingalpha.com/feed.xml', category: '\u80a1\u7968/\u6295\u8d44', sourceName: 'Seeking Alpha' },
+  { url: 'https://www.etf.com/rss.xml', category: '\u80a1\u7968/\u6295\u8d44', sourceName: 'ETF.com' },
+  { url: 'https://www.benzinga.com/feed', category: '\u80a1\u7968/\u6295\u8d44', sourceName: 'Benzinga' },
+  { url: 'https://github.blog/changelog/feed/', category: '\u7f16\u7a0b', sourceName: 'GitHub Changelog' },
+  { url: 'https://feeds.feedburner.com/PythonInsider', category: '\u7f16\u7a0b', sourceName: 'Python Insider' },
+  { url: 'https://stackoverflow.blog/feed/', category: '\u7f16\u7a0b', sourceName: 'Stack Overflow' },
 ];
 
 function decodeEntities(str) {
