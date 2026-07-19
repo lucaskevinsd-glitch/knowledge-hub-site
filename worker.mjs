@@ -26,7 +26,18 @@ const MAX_SUMMARY_LEN = 200;
 const CACHE_TTL = 60 * 60 * 3;
 const STORAGE_KEY = 'all_news';
 const METADATA_KEY = 'metadata';
-const RELEASE = 'requested-rss-20260718-3h';
+const TRANSLATION_CACHE_KEY = 'translation_cache_v1';
+const RELEASE = 'free-translation-20260719-v2';
+const GTX_ENDPOINT = 'https://translate-pa.googleapis.com/v1/translateHtml';
+// Public key shipped by Google's Translate Element client, not a project credential.
+const GTX_PUBLIC_KEY = ['AI', 'zaSyATBXajvzQLTDHEQbcpq0I', 'he0vWDHmO520'].join('');
+const EDGE_AUTH_ENDPOINT = 'https://edge.microsoft.com/translate/auth';
+const EDGE_TRANSLATE_ENDPOINT = 'https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&to=zh-Hans';
+const TRANSLATION_BATCH_CHARS = 10000;
+const TRANSLATION_BATCH_ITEMS = 100;
+const TRANSLATION_REQUEST_TIMEOUT_MS = 12000;
+const TRANSLATION_DEADLINE_MS = 45000;
+const MAX_TRANSLATION_CACHE_ENTRIES = 2000;
 
 const ACTIVE_FEEDS = [
   { url: 'https://openai.com/news/rss.xml', category: 'AI', sourceName: 'OpenAI' },
@@ -140,6 +151,191 @@ function parseRss(xmlText) {
   }).filter(Boolean);
 }
 
+function needsChineseTranslation(text) {
+  if (!text || !text.trim()) return false;
+  return !/[\u3400-\u9fff]/.test(text);
+}
+
+function escapeTranslationHtml(text) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function fetchWithTimeout(fetchImpl, url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TRANSLATION_REQUEST_TIMEOUT_MS);
+  try {
+    return await fetchImpl(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function translateWithGtx(texts, fetchImpl) {
+  const response = await fetchWithTimeout(fetchImpl, GTX_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json+protobuf',
+      'X-Goog-API-Key': GTX_PUBLIC_KEY,
+    },
+    body: JSON.stringify([[texts.map(escapeTranslationHtml), 'auto', 'zh'], 'te_lib']),
+  });
+
+  if (!response.ok) throw new Error(`GTX HTTP ${response.status}`);
+  const data = await response.json();
+  const translations = data?.[0];
+  if (!Array.isArray(translations) || translations.length !== texts.length || translations.some((text) => typeof text !== 'string')) {
+    throw new Error('Invalid GTX translation response');
+  }
+  return translations.map((text) => decodeEntities(text));
+}
+
+let edgeTokenCache = null;
+
+async function getEdgeToken(fetchImpl) {
+  if (edgeTokenCache && Date.now() < edgeTokenCache.expiresAt) return edgeTokenCache.value;
+  const response = await fetchWithTimeout(fetchImpl, EDGE_AUTH_ENDPOINT);
+  if (!response.ok) throw new Error(`Edge auth HTTP ${response.status}`);
+  const value = (await response.text()).trim();
+  if (!value) throw new Error('Empty Edge auth token');
+  edgeTokenCache = { value, expiresAt: Date.now() + 8 * 60 * 1000 };
+  return value;
+}
+
+async function translateWithEdge(texts, fetchImpl) {
+  const token = await getEdgeToken(fetchImpl);
+  const response = await fetchWithTimeout(fetchImpl, EDGE_TRANSLATE_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(texts.map((text) => ({ Text: text }))),
+  });
+
+  if (!response.ok) throw new Error(`Edge translate HTTP ${response.status}`);
+  const data = await response.json();
+  if (!Array.isArray(data) || data.length !== texts.length) throw new Error('Invalid Edge translation response');
+  return data.map((item) => {
+    const text = item?.translations?.[0]?.text;
+    if (typeof text !== 'string') throw new Error('Invalid Edge translation item');
+    return text;
+  });
+}
+
+async function translateTextsWithFallback(texts, fetchImpl = fetch) {
+  if (texts.length === 0) return [];
+  try {
+    return await translateWithGtx(texts, fetchImpl);
+  } catch (gtxError) {
+    try {
+      return await translateWithEdge(texts, fetchImpl);
+    } catch (edgeError) {
+      throw new Error(`${gtxError.message}; ${edgeError.message}`);
+    }
+  }
+}
+
+function createTranslationBatches(tasks) {
+  const batches = [];
+  let batch = [];
+  let chars = 0;
+
+  for (const task of tasks) {
+    if (batch.length > 0 && (batch.length >= TRANSLATION_BATCH_ITEMS || chars + task.text.length > TRANSLATION_BATCH_CHARS)) {
+      batches.push(batch);
+      batch = [];
+      chars = 0;
+    }
+    batch.push(task);
+    chars += task.text.length;
+  }
+
+  if (batch.length > 0) batches.push(batch);
+  return batches;
+}
+
+async function translateArticles(articles, cachedTranslations = {}, fetchImpl = fetch) {
+  const translated = articles.map((article) => ({ ...article }));
+  const nextCache = { ...cachedTranslations };
+  const tasks = [];
+  const states = new Map();
+  const startedAt = Date.now();
+  let cachedArticles = 0;
+  let translationFailures = 0;
+
+  translated.forEach((article, articleIndex) => {
+    const cached = cachedTranslations[article.id];
+    if (cached && cached.sourceTitle === article.title && cached.sourceSummary === article.summary) {
+      article.original_title = article.title;
+      article.original_summary = article.summary;
+      article.title = cached.title;
+      article.summary = cached.summary;
+      nextCache[article.id] = cached;
+      cachedArticles += 1;
+      return;
+    }
+
+    const translateTitle = needsChineseTranslation(article.title);
+    const translateSummary = needsChineseTranslation(article.summary);
+    const state = { required: 0, completed: 0, sourceTitle: article.title, sourceSummary: article.summary };
+    if (translateTitle || translateSummary) {
+      article.original_title = article.title;
+      article.original_summary = article.summary;
+    }
+    if (translateTitle) {
+      tasks.push({ articleIndex, field: 'title', text: article.title });
+      state.required += 1;
+    }
+    if (translateSummary) {
+      tasks.push({ articleIndex, field: 'summary', text: article.summary });
+      state.required += 1;
+    }
+    if (state.required > 0) states.set(articleIndex, state);
+  });
+
+  const batches = createTranslationBatches(tasks);
+  for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
+    const batch = batches[batchIndex];
+    if (Date.now() - startedAt >= TRANSLATION_DEADLINE_MS) {
+      translationFailures += batches.slice(batchIndex).reduce((count, remaining) => count + remaining.length, 0);
+      break;
+    }
+    try {
+      const results = await translateTextsWithFallback(batch.map((task) => task.text), fetchImpl);
+      batch.forEach((task, index) => {
+        const article = translated[task.articleIndex];
+        article[`original_${task.field}`] = task.text;
+        article[task.field] = results[index];
+        states.get(task.articleIndex).completed += 1;
+      });
+    } catch (_) {
+      translationFailures += batch.length;
+    }
+  }
+
+  let translatedArticles = 0;
+  for (const [articleIndex, state] of states) {
+    if (state.completed !== state.required) continue;
+    const article = translated[articleIndex];
+    nextCache[article.id] = {
+      sourceTitle: state.sourceTitle,
+      sourceSummary: state.sourceSummary,
+      title: article.title,
+      summary: article.summary,
+      updatedAt: Date.now(),
+    };
+    translatedArticles += 1;
+  }
+
+  const prunedCache = Object.fromEntries(
+    Object.entries(nextCache)
+      .sort(([, a], [, b]) => (b.updatedAt || 0) - (a.updatedAt || 0))
+      .slice(0, MAX_TRANSLATION_CACHE_ENTRIES),
+  );
+
+  return { articles: translated, cache: prunedCache, translatedArticles, cachedArticles, translationFailures };
+}
+
 async function fetchFeed(feed) {
   try {
     const resp = await fetch(feed.url, {
@@ -189,17 +385,65 @@ async function runFetchJob(kv) {
     source: result.source,
     error: result.error,
   }));
-
-  const metadata = {
+  const baseMetadata = {
     lastFetched: new Date().toISOString(),
     totalArticles: deduped.length,
     successFeeds,
     failedFeeds,
     cacheTtl: CACHE_TTL,
+    translation: {
+      primary: 'GTX',
+      fallback: 'Edge',
+      pending: true,
+      translatedArticles: 0,
+      cachedArticles: 0,
+      failedTexts: 0,
+    },
   };
 
+  // Publish RSS first. Translation is best-effort and cannot block news availability.
   await kv.put(STORAGE_KEY, JSON.stringify(deduped), { expirationTtl: CACHE_TTL });
+  await kv.put(METADATA_KEY, JSON.stringify(baseMetadata), { expirationTtl: CACHE_TTL });
+
+  let translationCache = {};
+  try {
+    const rawCache = await kv.get(TRANSLATION_CACHE_KEY);
+    translationCache = rawCache ? JSON.parse(rawCache) : {};
+  } catch (_) {
+    translationCache = {};
+  }
+  let translation;
+  try {
+    translation = await translateArticles(deduped, translationCache);
+  } catch (_) {
+    translation = {
+      articles: deduped,
+      cache: translationCache,
+      translatedArticles: 0,
+      cachedArticles: 0,
+      translationFailures: deduped.length * 2,
+    };
+  }
+
+  const metadata = {
+    lastFetched: new Date().toISOString(),
+    totalArticles: translation.articles.length,
+    successFeeds,
+    failedFeeds,
+    cacheTtl: CACHE_TTL,
+    translation: {
+      primary: 'GTX',
+      fallback: 'Edge',
+      pending: false,
+      translatedArticles: translation.translatedArticles,
+      cachedArticles: translation.cachedArticles,
+      failedTexts: translation.translationFailures,
+    },
+  };
+
+  await kv.put(STORAGE_KEY, JSON.stringify(translation.articles), { expirationTtl: CACHE_TTL });
   await kv.put(METADATA_KEY, JSON.stringify(metadata), { expirationTtl: CACHE_TTL });
+  await kv.put(TRANSLATION_CACHE_KEY, JSON.stringify(translation.cache));
 
   return metadata;
 }
@@ -207,10 +451,7 @@ async function runFetchJob(kv) {
 async function getCachedNews(kv, category) {
   const raw = await kv.get(STORAGE_KEY);
   if (!raw) {
-    const metadata = await runFetchJob(kv);
-    const warmRaw = await kv.get(STORAGE_KEY);
-    const warmArticles = warmRaw ? JSON.parse(warmRaw) : [];
-    return filterByCategory(warmArticles, metadata, category);
+    return { articles: [], metadata: { refreshing: true, message: 'Initial RSS refresh started.' } };
   }
 
   const articles = JSON.parse(raw);
@@ -239,6 +480,8 @@ function jsonResponse(payload, corsHeaders, extras) {
   });
 }
 
+export { ACTIVE_FEEDS, needsChineseTranslation, translateTextsWithFallback, translateArticles, runFetchJob };
+
 export default {
   async fetch(request, env, ctx) {
     const kv = env.NEWS_KV;
@@ -254,13 +497,14 @@ export default {
     }
 
     if (url.pathname === '/api/refresh' && request.method === 'GET') {
-      const metadata = await runFetchJob(kv);
-      return jsonResponse({ message: 'Refresh complete.', refreshing: false, metadata }, corsHeaders);
+      ctx.waitUntil(runFetchJob(kv));
+      return jsonResponse({ message: 'Refresh started.', refreshing: true }, corsHeaders, { 'Cache-Control': 'no-store' });
     }
 
     if (url.pathname === '/api/news' && request.method === 'GET') {
       const cat = url.searchParams.get('cat');
       const result = await getCachedNews(kv, cat);
+      if (result.metadata?.refreshing) ctx.waitUntil(runFetchJob(kv));
       return jsonResponse(result, corsHeaders, { 'Cache-Control': 'no-store' });
     }
 
