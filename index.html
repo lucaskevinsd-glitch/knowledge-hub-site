@@ -186,7 +186,8 @@
 <body>
 
 <!-- INLINE DATA -->
-<script id="site-data" type="application/json">{
+<script id="site-data" type="application/json">
+{
   "global_news": [
     {
       "id": "news-1",
@@ -10893,6 +10894,25 @@
   ],
   "ai_skills": [
     {
+      "id": "vibe-website-design",
+      "label": "Vibe Web Design",
+      "label_color": "#0f766e",
+      "title": "Vibe 网站设计生产线",
+      "desc": "从 vibe coding 视频提炼：审美参考 → 骨架 → AI 迭代 → 签名动效 → 上线。个人站/落地页/作品集一键可复用。",
+      "tags": [
+        "VibeCoding",
+        "Stitch",
+        "Codex",
+        "Claude Code",
+        "Kimi",
+        "GSAP",
+        "Portfolio",
+        "Landing"
+      ],
+      "gradient": "linear-gradient(135deg, #0f766e 0%, #2dd4bf 45%, #99f6e4 100%)",
+      "content": "## 技能定位\n\n把 vibe coding 视频里的「好看网站」做法，收成可复用的建站生产线：\n\n**审美参考 → 信息架构骨架 → AI 搭建 → 截图迭代打磨 → 单一签名动效 → 性能与上线**\n\n适合：个人作品集、落地页、创意展示站。不适合：重表单后台 / 企业级 CRUD。\n\n---\n\n## 核心原则\n\n好看的网站不是一次生成的，而是：\n\n1. **明确审美方向**（1 句话能说清）\n2. **模块结构先于装饰**\n3. **用截图 + 参考图反复喂 AI**\n4. **只保留 1 个签名交互**\n5. **上线前压体积与移动端**\n\n---\n\n## 六阶段工作流\n\n### Phase 0 · Brief（2 分钟）\n\n开工前先锁定：\n\n- **Purpose**：求职 / 卖产品 / 作品展示 / 品牌气质\n- **Audience**：3 秒内谁会看懂\n- **Tone（只选 1 个主调）**：editorial / dark tech / soft luxury / playful experimental / brutalist\n- **Modules**：如 Hero · Work · About · Process · Contact\n- **Signature moment**：用户记住的那一个点（视频 Hero、蜘蛛指针、液体网格、滚动叙事…）\n\n缺一项就默认补齐，不要空着开工。\n\n### Phase 1 · 偷审美，不偷布局\n\n不要凭空发明「高级感」：\n\n1. 收 2～5 个参考（Awwwards、个人站、品牌站、Linear/Apple 级质感）\n2. 每个参考只抽取：色板 / 字号对比 / 疏密 / 一个动效点子\n3. 用一句话命名方向，例如：*dark editorial portfolio with sticky work rail*\n\n### Phase 2 · 先骨架（可以丑）\n\n对 Codex / Claude Code / Kimi / Cursor 明确说：**STRUCTURE ONLY**。\n\n- 语义分区、CSS 变量、响应式单栏\n- 不纠结动效、插图、花活\n- 检查：H1 层级、模块顺序、移动端可滚动、有 CTA\n\n### Phase 3 · 视觉迭代环（好看发生在这里）\n\n循环 3～8 轮：\n\n1. 截当前界面\n2. 附 1 张参考图或风格备注\n3. 用标注式反馈（一次只改一类：字体 / 颜色 / 间距 / 构图）\n4. 再生成 → 再截图\n\n### Phase 4 · 签名动效 / 媒体\n\n只加 **一个** 主交互：\n\n- **全幅循环视频** — 品牌 / 产品 / 生活方式\n- **Canvas / WebGL / 指针特效** — 实验个人站\n- **滚动叙事（pin + scrub）** — 案例型作品集\n- **GSAP 过渡 + 磁吸按钮** — 机构 / SaaS 营销\n- **改造开源视觉组件** — 要速度也要独特\n\n规则：自定义缓动；优先 transform/opacity；遵守 `prefers-reduced-motion`；视频静音循环 + poster。\n\n### Phase 5 · 性能与上线\n\n- 压缩 Hero 媒体、字体子集\n- 移动端无横向溢出，点击区域够大\n- 正文对比度可读\n- 部署 Vercel / Cloudflare Pages / 静态托管\n- 真实文案替换 lorem\n\n---\n\n## 工具路由\n\n- **提示词/草图出 UI** → Google Stitch → 导出代码/Figma\n- **从 Brief 到整站迭代** → Codex / Claude Code / Kimi / Cursor\n- **更深视觉系统** → frontend-design / high-end-visual-design\n- **组件色板查询** → ui-ux-pro-max\n- **实验特效** → 开源 demo 改造（按需署名）\n\n### Stitch 快路径\n\n1. 打开 stitch.withgoogle.com 并登录\n2. 选 Web / Mobile；Standard（文本）或 Experimental（线框）\n3. 结构化 Prompt → 生成 → 对话式改\n4. 导出 HTML/CSS 或 Figma → 用代码 Agent 收尾\n\n---\n\n## 页面配方\n\n### 个人作品集\n\nNav · Hero · Selected Work · About · Contact\n\n签名可选：自定义指针、作品 hover 预览、滚动进度\n\n### SaaS / 产品落地页\n\nNav+CTA · Hero · Logo bar · Features · Social proof · Pricing · Final CTA\n\n签名可选：产品视频、mesh 渐变、island 导航\n\n### 实验展示站\n\n全屏舞台 + 极简 chrome + 主交互即产品\n\n**先做交互原型，再包内容壳**\n\n---\n\n## Prompt 速用包\n\n### 审美锁定\n\n```\nYou are a senior web designer-engineer.\nAesthetic: [一句话方向].\nReferences: [色/字/间距/动效].\nAvoid: Inter, Roboto, 紫白 AI SaaS 模板, 普通三列 feature, 硬阴影.\n```\n\n### 只搭骨架\n\n```\nSTRUCTURE ONLY. Semantic HTML + CSS variables:\n--bg --fg --muted --accent --radius --space-1..6 --font-display --font-body\nSections: [...]. Mobile-first. No animation libraries.\n```\n\n### 视觉精修\n\n```\nVisual pass only. Keep IA.\nIncrease type contrast, airy spacing, nested card shells,\nhairline borders, soft ambient shadows only.\n```\n\n### 加签名动效\n\n```\nAdd ONE signature interaction: [描述].\nUse [GSAP/CSS/canvas]. Honor prefers-reduced-motion. Target 60fps mid mobile.\n```\n\n---\n\n## 反模式（立刻失败）\n\n- 没有参考就开始「做高级」\n- 只说「做一个好看的现代网站」却不写模块/调性\n- 先装饰后结构\n- 五个动效抢戏\n- 未压缩的自动播放视频\n- 1:1 抄商业品牌给客户用\n- 带着 lorem 和坏掉的移动端上线\n- 相信 AI 一稿过\n\n---\n\n## 交付自检\n\n1. 审美方向能一句话说清\n2. 模块与 Brief 对齐\n3. 只有一个签名瞬间\n4. 移动端 OK\n5. 性能 OK\n6. 一键可构建/可部署\n\n---\n\n## 来源笔记\n\n提炼自 vibe 建站视频与实操：\n\n- DesignTim / Viktor Oddy 路线 · **Google Stitch** 出 UI 再落地\n- 小羊同学 · **Codex** 作品集：需求 → 骨架 → 截图标注迭代 → 动效 → 部署\n- 瑞哥那 · 找高级参考 → AI 复刻方向 → 视频材质 → 细节\n- Eiddie · 实验站：**vibe + 开源交互**，一个强签名比满屏模板更有记忆点\n\n---\n\n## Agent 输出约定\n\n用户说「帮我做网站」时，回复按此顺序：\n\n1. **Direction**（一句审美）\n2. **IA**（模块列表）\n3. **Signature moment**\n4. **Stack**\n5. **Build**（代码或迭代计划）\n6. **Next polish**（下一轮改什么）\n\n不要丢一堆无样式 boilerplate 就说做完了。\n"
+    },
+    {
       "id": "model-training",
       "label": "Model Training",
       "label_color": "#a737ff",
@@ -11000,7 +11020,8 @@
       "content": "## 预留位置\n此卡片用于第三个部署项目。\n\n## 如何添加新项目\n在 data/deployments.json 中添加条目即可。"
     }
   ]
-}</script>
+}
+</script>
 <script id="ai-tools-data" type="application/json">
 {
     "ai_tools":  [

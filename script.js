@@ -361,7 +361,7 @@ function renderAiSkills() {
     card.addEventListener('click', function() {
       var idx = parseInt(card.getAttribute('data-index'), 10);
       var item = items[idx];
-      openModal('AI 技能', item.title, item.content, (item.tags || []).concat([item.label]));
+      openModal('AI 技能', item.title, mdToHtml(item.content || ''), (item.tags || []).concat([item.label]));
     });
   });
 }
@@ -430,7 +430,12 @@ function renderDeployments() {
 /* ===== SIMPLE MARKDOWN → HTML ===== */
 function mdToHtml(md) {
   if (!md) return '';
-  var html = md
+  var codeBlocks = [];
+  var html = String(md)
+    .replace(/```[\w-]*\n?([\s\S]*?)```/g, function(_, code) {
+      codeBlocks.push(code.replace(/^\n+|\n+$/g, ''));
+      return '%%CODEBLOCK' + (codeBlocks.length - 1) + '%%';
+    })
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/^## (.+)$/gm, '<h2>$1</h2>')
     .replace(/^### (.+)$/gm, '<h3>$1</h3>')
@@ -445,7 +450,15 @@ function mdToHtml(md) {
   html = html.replace(/(<li>.*?<\/li>(?:<br>)?)+/g, function(match) {
     return '<ul>' + match.replace(/<br>/g, '') + '</ul>';
   });
-  return '<p>' + html + '</p>';
+  html = '<p>' + html + '</p>';
+  codeBlocks.forEach(function(code, i) {
+    var safe = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    html = html.replace(
+      '%%CODEBLOCK' + i + '%%',
+      '</p><pre style="background:#f0f0f5;padding:12px;border-radius:8px;font-size:13px;overflow-x:auto;line-height:1.5"><code>' + safe + '</code></pre><p>'
+    );
+  });
+  return html.replace(/<p>\s*<\/p>/g, '');
 }
 
 /* ===== MODAL ===== */
