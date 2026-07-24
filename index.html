@@ -10,178 +10,10 @@
   <meta property="og:title" content="Knowledge Hub — AI & Tech Library">
   <meta property="og:description" content="个人知识库：AI 工具评测、技能记录、技术笔记与部署项目。">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="style.css?v=20260718-cn">
+  <link rel="stylesheet" href="style.css?v=20260724-dark">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-  <style>
-    /* MODAL */
-    .modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 200;
-      background: rgba(0,0,0,0.6);
-      backdrop-filter: blur(4px);
-      align-items: center;
-      justify-content: center;
-      padding: 40px;
-    }
-    .modal-overlay.active { display: flex; }
-    .modal {
-      background: #fff;
-      border-radius: 8px;
-      max-width: 800px;
-      width: 100%;
-      max-height: 85vh;
-      overflow-y: auto;
-      box-shadow: 0 24px 80px rgba(0,0,0,0.3);
-      position: relative;
-    }
-    .modal-header {
-      padding: 32px 32px 0;
-      position: sticky;
-      top: 0;
-      background: #fff;
-      z-index: 1;
-      padding-bottom: 16px;
-      border-bottom: 1px solid rgba(178,182,189,0.4);
-    }
-    .modal-label {
-      font-family: "DM Sans", sans-serif;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 1.3px;
-      text-transform: uppercase;
-      margin-bottom: 8px;
-    }
-    .modal-title {
-      font-family: "DM Sans", sans-serif;
-      font-size: 34px;
-      font-weight: 700;
-      line-height: 1.18;
-      letter-spacing: -0.34px;
-      margin-bottom: 0;
-    }
-    .modal-close {
-      position: absolute;
-      top: 24px;
-      right: 24px;
-      width: 36px;
-      height: 36px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--color-light-gray);
-      border: 1px solid var(--border-color);
-      border-radius: 5px;
-      cursor: pointer;
-      font-size: 18px;
-      color: var(--text-secondary);
-      transition: all 0.15s;
-      z-index: 2;
-    }
-    .modal-close:hover { background: var(--color-mid-gray); color: var(--text-primary); }
-    .modal-body {
-      padding: 32px;
-      font-size: 15px;
-      line-height: 1.7;
-      color: var(--text-secondary);
-    }
-    .modal-body h2 {
-      font-family: "DM Sans", sans-serif;
-      font-size: 22px;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin: 32px 0 12px;
-      line-height: 1.2;
-    }
-    .modal-body h2:first-child { margin-top: 0; }
-    .modal-body h3 {
-      font-family: "DM Sans", sans-serif;
-      font-size: 17px;
-      font-weight: 600;
-      color: var(--text-primary);
-      margin: 20px 0 8px;
-    }
-    .modal-body p { margin-bottom: 12px; }
-    .modal-body ul {
-      margin: 8px 0 16px 20px;
-    }
-    .modal-body li { margin-bottom: 6px; }
-    .modal-body strong { color: var(--text-primary); }
-    .modal-body code {
-      background: var(--color-light-gray);
-      padding: 2px 6px;
-      border-radius: 3px;
-      font-size: 13px;
-      font-family: "SF Mono", Menlo, monospace;
-    }
-    .modal-body a {
-      color: var(--color-link-blue);
-      text-decoration: none;
-    }
-    .modal-body a:hover { text-decoration: underline; }
-    .modal-body hr {
-      border: none;
-      border-top: 1px solid var(--border-color);
-      margin: 24px 0;
-    }
-    .modal-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 16px;
-    }
-    .modal-tag {
-      font-size: 13px;
-      padding: 4px 10px;
-      background: var(--color-light-gray);
-      border-radius: 4px;
-      color: var(--text-secondary);
-      font-weight: 500;
-    }
-    /* ADD NEW SECTION */
-    .add-new-area {
-      margin-top: 48px;
-      padding: 32px;
-      background: var(--bg-card);
-      border: 2px dashed var(--border-color);
-      border-radius: 8px;
-      text-align: center;
-    }
-    .add-new-area h3 {
-      font-family: var(--font-brand);
-      font-size: 19px;
-      font-weight: 700;
-      margin-bottom: 8px;
-    }
-    .add-new-area p {
-      font-size: 14px;
-      color: var(--text-muted);
-      margin-bottom: 16px;
-    }
-    .add-new-area .guide-link {
-      font-size: 14px;
-      color: var(--color-link-blue);
-      text-decoration: none;
-      cursor: pointer;
-    }
-    .add-new-area .guide-link:hover { text-decoration: underline; }
-    /* SCROLLBAR */
-    .modal::-webkit-scrollbar { width: 6px; }
-    .modal::-webkit-scrollbar-track { background: transparent; }
-    .modal::-webkit-scrollbar-thumb { background: var(--color-mid-gray); border-radius: 3px; }
-    /* EMPTY STATE */
-    .empty-state {
-      text-align: center;
-      padding: 48px 24px;
-      color: var(--text-muted);
-      grid-column: 1 / -1;
-    }
-    .empty-state .empty-icon { font-size: 48px; margin-bottom: 16px; }
-    .empty-state p { font-size: 15px; }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Syne:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
 
@@ -11136,9 +10968,9 @@
   <h1>我的知识<br>存放中心</h1>
   <p>收集、整理和分享我所知道的一切 AI 相关信息、工具、技能，以及部署的开源项目。</p>
   <div class="hero-buttons">
-    <a href="#/" class="btn-hero-primary">探索 AI 工具 &rarr;</a>
-    <a href="#/category/tech" class="btn-hero-secondary">全球资讯</a>
-    <a href="#/" class="btn-hero-secondary">查看部署</a>
+    <a href="#ai-tools" class="btn-hero-primary" data-filter="ai_tools">探索 AI 工具 &rarr;</a>
+    <a href="#/category/all" class="btn-hero-secondary">全球资讯</a>
+    <a href="#deployments" class="btn-hero-secondary" data-filter="deployments">查看部署</a>
   </div>
 </section>
 
@@ -11207,7 +11039,7 @@
 
 <!-- FOOTER -->
 <footer class="footer">
-  <p>&copy; 2026 Knowledge Hub. All rights reserved.</p>
+  <p>&copy; 2026 Knowledge Hub</p>
 </footer>
 
 <!-- MODAL -->
@@ -11223,6 +11055,6 @@
   </div>
 </div>
 
-<script src="script.js?v=20260718-cn"></script>
+<script src="script.js?v=20260724-dark"></script>
 </body>
 </html>

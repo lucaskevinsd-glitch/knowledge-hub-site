@@ -8,38 +8,45 @@ var RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
 /* ===== CATEGORY CONFIG FOR NEWS ── */
 var NEWS_CATEGORIES = ['全部', 'AI', '科技', '财经', '股票/投资', '编程'];
 
-/* ===== NEWS CATEGORY COLORS ===== */
+/* ===== NEWS CATEGORY COLORS (dark tech chips) ===== */
 var CAT_COLORS = {
-  tech:         { bg: '#e8f5e9', text: '#2e7d32', label: '科技' },
-  world:        { bg: '#e3f2fd', text: '#1565c0', label: '国际' },
-  science:      { bg: '#f3e5f5', text: '#7b1fa2', label: '科学' },
-  business:     { bg: '#fff3e0', text: '#e65100', label: '商业' },
-  sports:       { bg: '#e0f7fa', text: '#00838f', label: '体育' },
-  health:       { bg: '#fce4ec', text: '#c62828', label: '健康' },
-  'AI/智能体':  { bg: '#ede7f6', text: '#4527a0', label: 'AI' },
-  科技:          { bg: '#e8f5e9', text: '#2e7d32', label: '科技' },
-  国际:          { bg: '#e3f2fd', text: '#1565c0', label: '国际' },
-  科学:         { bg: '#f3e5f5', text: '#7b1fa2', label: '科学' },
-  商业:         { bg: '#fff3e0', text: '#e65100', label: '商业' },
-  体育:         { bg: '#e0f7fa', text: '#00838f', label: '体育' },
-  健康:         { bg: '#fce4ec', text: '#c62828', label: '健康' },
-  AI:            { bg: '#ede7f6', text: '#4527a0', label: 'AI' }
+  tech:         { bg: 'rgba(45,212,191,0.12)', text: '#5eead4', label: '科技' },
+  world:        { bg: 'rgba(56,189,248,0.12)', text: '#7dd3fc', label: '国际' },
+  science:      { bg: 'rgba(167,139,250,0.14)', text: '#c4b5fd', label: '科学' },
+  business:     { bg: 'rgba(251,191,36,0.12)', text: '#fcd34d', label: '商业' },
+  sports:       { bg: 'rgba(45,212,191,0.12)', text: '#5eead4', label: '体育' },
+  health:       { bg: 'rgba(248,113,113,0.12)', text: '#fca5a5', label: '健康' },
+  'AI/智能体':  { bg: 'rgba(129,140,248,0.14)', text: '#a5b4fc', label: 'AI' },
+  科技:          { bg: 'rgba(45,212,191,0.12)', text: '#5eead4', label: '科技' },
+  国际:          { bg: 'rgba(56,189,248,0.12)', text: '#7dd3fc', label: '国际' },
+  科学:         { bg: 'rgba(167,139,250,0.14)', text: '#c4b5fd', label: '科学' },
+  商业:         { bg: 'rgba(251,191,36,0.12)', text: '#fcd34d', label: '商业' },
+  体育:         { bg: 'rgba(45,212,191,0.12)', text: '#5eead4', label: '体育' },
+  健康:         { bg: 'rgba(248,113,113,0.12)', text: '#fca5a5', label: '健康' },
+  AI:            { bg: 'rgba(129,140,248,0.14)', text: '#a5b4fc', label: 'AI' }
 };
 
 /* Merge news-specific colors */
 var NEWS_CAT_COLORS = {
-  'AI':          { bg: '#ede7f6', text: '#4527a0', label: 'AI' },
-  '科技':         { bg: '#e8f5e9', text: '#2e7d32', label: '科技' },
-  '财经':         { bg: '#fff3e0', text: '#e65100', label: '财经' },
-  '股票/投资':    { bg: '#e0f7fa', text: '#00838f', label: '股票/投资' },
-  '编程':         { bg: '#fce4ec', text: '#c62828', label: '编程' },
+  'AI':          { bg: 'rgba(129,140,248,0.14)', text: '#a5b4fc', label: 'AI' },
+  '科技':         { bg: 'rgba(45,212,191,0.12)', text: '#5eead4', label: '科技' },
+  '财经':         { bg: 'rgba(251,191,36,0.12)', text: '#fcd34d', label: '财经' },
+  '股票/投资':    { bg: 'rgba(56,189,248,0.12)', text: '#7dd3fc', label: '股票/投资' },
+  '编程':         { bg: 'rgba(248,113,113,0.12)', text: '#fca5a5', label: '编程' },
 };
 for (var k in NEWS_CAT_COLORS) {
   CAT_COLORS[k] = NEWS_CAT_COLORS[k];
 }
 
 function catColor(cat) {
-  return CAT_COLORS[cat] || { bg: '#f0f0f5', text: '#4a4a68', label: cat };
+  return CAT_COLORS[cat] || { bg: 'rgba(255,255,255,0.06)', text: '#a8a8bc', label: cat };
+}
+
+function buildCardShell(bannerStyle, bodyHtml, delay, attrs) {
+  attrs = attrs || '';
+  return '<div class="card" ' + attrs + ' style="animation-delay:' + delay + 's">' +
+    '<div class="card-banner" style="background:' + bannerStyle + '"></div>' +
+    '<div class="card-inner"><div class="card-body">' + bodyHtml + '</div></div></div>';
 }
 
 /* ===== LOAD NEWS FROM RSS WORKER ── */
@@ -320,20 +327,18 @@ function renderAiTools() {
   if (!grid) return;
   var items = AI_TOOLS_DATA.ai_tools || [];
   grid.innerHTML = items.map(function(item, i) {
-    return '<div class="card" data-index="' + i + '" style="animation-delay:' + (i * 0.06) + 's">' +
-      '<div class="card-banner" style="background:' + item.gradient + '"></div>' +
-      '<div class="card-body">' +
-        '<span class="card-label" style="color:' + item.label_color + ';background:' + item.label_color + '15">' + item.label + '</span>' +
-        '<h3 class="card-title">' + item.title + '</h3>' +
-        '<p class="card-desc">' + item.desc + '</p>' +
-      '</div></div>';
+    var body =
+      '<span class="card-label" style="color:' + item.label_color + ';background:' + item.label_color + '22">' + item.label + '</span>' +
+      '<h3 class="card-title">' + item.title + '</h3>' +
+      '<p class="card-desc">' + item.desc + '</p>';
+    return buildCardShell(item.gradient, body, i * 0.06, 'data-index="' + i + '"');
   }).join('');
 
   grid.querySelectorAll('.card').forEach(function(card) {
     card.addEventListener('click', function() {
       var idx = parseInt(card.getAttribute('data-index'), 10);
       var item = items[idx];
-      openModal('AI 工具', item.title, item.content, [item.label]);
+      openModal('AI 工具', item.title, mdToHtml(item.content || ''), [item.label]);
     });
   });
 }
@@ -347,14 +352,13 @@ function renderAiSkills() {
     var tagsHtml = (item.tags || []).map(function(t) {
       return '<span class="card-tag">' + t + '</span>';
     }).join('');
-    return '<div class="card" data-index="' + i + '" style="animation-delay:' + (i * 0.06) + 's">' +
-      '<div class="card-banner" style="background:' + (item.gradient || 'linear-gradient(135deg,' + item.label_color + ',#ccc)') + '"></div>' +
-      '<div class="card-body">' +
-        '<span class="card-label" style="color:' + item.label_color + ';background:' + item.label_color + '15">' + item.label + '</span>' +
-        '<h3 class="card-title">' + item.title + '</h3>' +
-        '<p class="card-desc">' + item.desc + '</p>' +
-        '<div class="card-tags">' + tagsHtml + '</div>' +
-      '</div></div>';
+    var body =
+      '<span class="card-label" style="color:' + item.label_color + ';background:' + item.label_color + '22">' + item.label + '</span>' +
+      '<h3 class="card-title">' + item.title + '</h3>' +
+      '<p class="card-desc">' + item.desc + '</p>' +
+      '<div class="card-tags">' + tagsHtml + '</div>';
+    var banner = item.gradient || ('linear-gradient(135deg,' + item.label_color + ',#134e4a)');
+    return buildCardShell(banner, body, i * 0.06, 'data-index="' + i + '"');
   }).join('');
 
   grid.querySelectorAll('.card').forEach(function(card) {
@@ -372,20 +376,18 @@ function renderKnowledgeBase() {
   if (!grid) return;
   var items = SITE_DATA.knowledge_base || [];
   grid.innerHTML = items.map(function(item, i) {
-    return '<div class="card" data-index="' + i + '" style="animation-delay:' + (i * 0.06) + 's">' +
-      '<div class="card-banner" style="background:' + item.gradient + '"></div>' +
-      '<div class="card-body">' +
-        '<span class="card-label" style="color:' + item.label_color + ';background:' + item.label_color + '15">' + item.label + '</span>' +
-        '<h3 class="card-title">' + item.title + '</h3>' +
-        '<p class="card-desc">' + item.desc + '</p>' +
-      '</div></div>';
+    var body =
+      '<span class="card-label" style="color:' + item.label_color + ';background:' + item.label_color + '22">' + item.label + '</span>' +
+      '<h3 class="card-title">' + item.title + '</h3>' +
+      '<p class="card-desc">' + item.desc + '</p>';
+    return buildCardShell(item.gradient, body, i * 0.06, 'data-index="' + i + '"');
   }).join('');
 
   grid.querySelectorAll('.card').forEach(function(card) {
     card.addEventListener('click', function() {
       var idx = parseInt(card.getAttribute('data-index'), 10);
       var item = items[idx];
-      openModal('知识库', item.title, item.content, [item.label]);
+      openModal('知识库', item.title, mdToHtml(item.content || ''), [item.label]);
     });
   });
 }
@@ -399,14 +401,12 @@ function renderDeployments() {
     var linkHtml = item.url
       ? '<a href="' + item.url + '" target="_blank" rel="noopener" class="card-link">访问项目 &rarr;</a>'
       : '';
-    return '<div class="card" data-url="' + (item.url || '') + '" style="animation-delay:' + (i * 0.06) + 's">' +
-      '<div class="card-banner" style="background:' + item.gradient + '"></div>' +
-      '<div class="card-body">' +
-        '<span class="card-label" style="color:' + item.label_color + ';background:' + item.label_color + '15">' + item.label + '</span>' +
-        '<h3 class="card-title">' + item.title + '</h3>' +
-        '<p class="card-desc">' + item.desc + '</p>' +
-        '<div style="margin-top:14px">' + linkHtml + '</div>' +
-      '</div></div>';
+    var body =
+      '<span class="card-label" style="color:' + item.label_color + ';background:' + item.label_color + '22">' + item.label + '</span>' +
+      '<h3 class="card-title">' + item.title + '</h3>' +
+      '<p class="card-desc">' + item.desc + '</p>' +
+      '<div style="margin-top:10px">' + linkHtml + '</div>';
+    return buildCardShell(item.gradient, body, i * 0.06, 'data-url="' + (item.url || '') + '"');
   }).join('');
 
   grid.querySelectorAll('.card').forEach(function(card) {
@@ -420,7 +420,7 @@ function renderDeployments() {
         var idx = Array.prototype.indexOf.call(grid.children, card);
         var item = items[idx];
         if (item && item.content) {
-          openModal('部署项目', item.title, item.content, [item.label]);
+          openModal('部署项目', item.title, mdToHtml(item.content || ''), [item.label]);
         }
       }
     });
@@ -455,7 +455,7 @@ function mdToHtml(md) {
     var safe = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     html = html.replace(
       '%%CODEBLOCK' + i + '%%',
-      '</p><pre style="background:#f0f0f5;padding:12px;border-radius:8px;font-size:13px;overflow-x:auto;line-height:1.5"><code>' + safe + '</code></pre><p>'
+      '</p><pre style="background:#08080c;padding:12px;border-radius:8px;font-size:13px;overflow-x:auto;line-height:1.5"><code>' + safe + '</code></pre><p>'
     );
   });
   return html.replace(/<p>\s*<\/p>/g, '');
