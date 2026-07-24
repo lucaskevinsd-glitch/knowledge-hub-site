@@ -10,12 +10,42 @@
   <meta property="og:title" content="Knowledge Hub — AI & Tech Library">
   <meta property="og:description" content="个人知识库：AI 工具评测、技能记录、技术笔记与部署项目。">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="style.css?v=20260724-dark">
+  <link rel="stylesheet" href="style.css?v=20260724-gate">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Syne:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="gate-active">
+
+<!-- GATE / INTRO -->
+<div id="site-gate" class="site-gate" aria-label="Entrance">
+  <canvas id="gate-canvas" class="gate-canvas"></canvas>
+  <div class="gate-vignette"></div>
+  <div class="gate-scan"></div>
+  <div class="gate-content">
+    <div class="gate-kicker">SYSTEM ONLINE</div>
+    <h1 class="gate-title">
+      <span class="gate-title-line">KNOWLEDGE</span>
+      <span class="gate-title-line gate-title-accent">HUB</span>
+    </h1>
+    <p class="gate-sub">AI tools · skills · news · deployments</p>
+    <div class="gate-status">
+      <span class="gate-dot"></span>
+      <span id="gate-status-text">initializing neural mesh…</span>
+    </div>
+    <button type="button" id="gate-enter" class="gate-enter">
+      <span>进入知识库</span>
+      <span class="gate-enter-icon">↓</span>
+    </button>
+    <p class="gate-hint">滚动或点击进入 · scroll / click to enter</p>
+  </div>
+  <div class="gate-footer-meta">
+    <span>v.2026</span>
+    <span class="gate-meta-sep">//</span>
+    <span>dark-tech interface</span>
+  </div>
+</div>
+
 
 <!-- INLINE DATA -->
 <script id="site-data" type="application/json">
@@ -11055,6 +11085,6 @@
   </div>
 </div>
 
-<script src="script.js?v=20260724-dark"></script>
+<script src="script.js?v=20260724-gate"></script>
 </body>
 </html>

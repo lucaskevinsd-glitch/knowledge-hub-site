@@ -522,8 +522,272 @@ function initNavToggle() {
   }
 }
 
+/* ===== GATE / INTRO (canvas neural mesh) ===== */
+var GATE_SESSION_KEY = 'kh_gate_entered_v1';
+var gateEntered = false;
+var gateRaf = 0;
+
+function prefersReducedMotion() {
+  return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function initGateCanvas() {
+  var canvas = document.getElementById('gate-canvas');
+  if (!canvas) return null;
+  var ctx = canvas.getContext('2d');
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var nodes = [];
+  var mouse = { x: -9999, y: -9999, active: false };
+  var w = 0, h = 0;
+  var reduce = prefersReducedMotion();
+
+  function resize() {
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var count = Math.floor((w * h) / 14000);
+    count = Math.max(36, Math.min(count, reduce ? 48 : 110));
+    nodes = [];
+    for (var i = 0; i < count; i++) {
+      nodes.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * (reduce ? 0.15 : 0.35),
+        vy: (Math.random() - 0.5) * (reduce ? 0.15 : 0.35),
+        r: Math.random() * 1.6 + 0.6
+      });
+    }
+  }
+
+  function onMove(e) {
+    var t = e.touches ? e.touches[0] : e;
+    mouse.x = t.clientX;
+    mouse.y = t.clientY;
+    mouse.active = true;
+  }
+  function onLeave() {
+    mouse.active = false;
+    mouse.x = -9999;
+    mouse.y = -9999;
+  }
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('mousemove', onMove, { passive: true });
+  window.addEventListener('touchmove', onMove, { passive: true });
+  window.addEventListener('mouseleave', onLeave);
+  resize();
+
+  var linkDist = reduce ? 90 : 130;
+  var mouseDist = reduce ? 120 : 180;
+
+  function frame() {
+    if (gateEntered) return;
+    ctx.clearRect(0, 0, w, h);
+
+    // soft radial glow under cursor / center
+    var gx = mouse.active ? mouse.x : w * 0.5;
+    var gy = mouse.active ? mouse.y : h * 0.42;
+    var g = ctx.createRadialGradient(gx, gy, 0, gx, gy, Math.max(w, h) * 0.45);
+    g.addColorStop(0, 'rgba(45, 212, 191, 0.07)');
+    g.addColorStop(0.35, 'rgba(56, 189, 248, 0.04)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      n.x += n.vx;
+      n.y += n.vy;
+      if (n.x < 0 || n.x > w) n.vx *= -1;
+      if (n.y < 0 || n.y > h) n.vy *= -1;
+
+      if (mouse.active) {
+        var mdx = n.x - mouse.x;
+        var mdy = n.y - mouse.y;
+        var md = Math.sqrt(mdx * mdx + mdy * mdy) || 1;
+        if (md < mouseDist) {
+          n.vx += (mdx / md) * 0.02;
+          n.vy += (mdy / md) * 0.02;
+        }
+      }
+
+      var sp = Math.sqrt(n.vx * n.vx + n.vy * n.vy);
+      if (sp > 0.9) {
+        n.vx *= 0.96;
+        n.vy *= 0.96;
+      }
+    }
+
+    for (var a = 0; a < nodes.length; a++) {
+      for (var b = a + 1; b < nodes.length; b++) {
+        var dx = nodes[a].x - nodes[b].x;
+        var dy = nodes[a].y - nodes[b].y;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < linkDist) {
+          var alpha = (1 - dist / linkDist) * 0.35;
+          ctx.strokeStyle = 'rgba(45, 212, 191,' + alpha + ')';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(nodes[a].x, nodes[a].y);
+          ctx.lineTo(nodes[b].x, nodes[b].y);
+          ctx.stroke();
+        }
+      }
+      if (mouse.active) {
+        var dxm = nodes[a].x - mouse.x;
+        var dym = nodes[a].y - mouse.y;
+        var dm = Math.sqrt(dxm * dxm + dym * dym);
+        if (dm < mouseDist) {
+          var am = (1 - dm / mouseDist) * 0.55;
+          ctx.strokeStyle = 'rgba(56, 189, 248,' + am + ')';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(nodes[a].x, nodes[a].y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    for (var p = 0; p < nodes.length; p++) {
+      var node = nodes[p];
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+      ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (mouse.active) {
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(45, 212, 191, 0.9)';
+      ctx.shadowColor = 'rgba(45, 212, 191, 0.8)';
+      ctx.shadowBlur = 16;
+      ctx.arc(mouse.x, mouse.y, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    gateRaf = requestAnimationFrame(frame);
+  }
+
+  frame();
+  return {
+    destroy: function() {
+      cancelAnimationFrame(gateRaf);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('mouseleave', onLeave);
+    }
+  };
+}
+
+function setGateStatus(text) {
+  var el = document.getElementById('gate-status-text');
+  if (el) el.textContent = text;
+}
+
+function enterSiteFromGate() {
+  if (gateEntered) return;
+  gateEntered = true;
+  try { sessionStorage.setItem(GATE_SESSION_KEY, '1'); } catch (e) {}
+
+  var gate = document.getElementById('site-gate');
+  var body = document.body;
+  setGateStatus('access granted · loading hub…');
+
+  if (gate) {
+    gate.classList.add('is-leaving');
+    setTimeout(function() {
+      gate.classList.add('is-gone');
+      body.classList.remove('gate-active');
+      if (window.__gateCanvas && window.__gateCanvas.destroy) {
+        window.__gateCanvas.destroy();
+      }
+    }, prefersReducedMotion() ? 200 : 900);
+  } else {
+    body.classList.remove('gate-active');
+  }
+}
+
+function initGate() {
+  var gate = document.getElementById('site-gate');
+  if (!gate) {
+    document.body.classList.remove('gate-active');
+    return;
+  }
+
+  var skip = false;
+  try { skip = sessionStorage.getItem(GATE_SESSION_KEY) === '1'; } catch (e) {}
+  // deep-link: news category or hash section should skip gate
+  var hash = window.location.hash || '';
+  if (hash.indexOf('#/category/') === 0 || hash === '#ai-tools' || hash === '#ai-skills' || hash === '#knowledge' || hash === '#deployments' || hash === '#global-news') {
+    skip = true;
+  }
+
+  if (skip) {
+    gateEntered = true;
+    gate.classList.add('is-gone');
+    document.body.classList.remove('gate-active');
+    return;
+  }
+
+  window.__gateCanvas = initGateCanvas();
+
+  var phrases = [
+    'initializing neural mesh…',
+    'syncing skill registry…',
+    'calibrating knowledge graph…',
+    'ready for entry'
+  ];
+  var pi = 0;
+  var statusTimer = setInterval(function() {
+    if (gateEntered) { clearInterval(statusTimer); return; }
+    pi = Math.min(pi + 1, phrases.length - 1);
+    setGateStatus(phrases[pi]);
+    if (pi >= phrases.length - 1) clearInterval(statusTimer);
+  }, 900);
+
+  var btn = document.getElementById('gate-enter');
+  if (btn) btn.addEventListener('click', enterSiteFromGate);
+
+  var wheelAcc = 0;
+  function onWheel(e) {
+    if (gateEntered) return;
+    if (e.deltaY > 0) {
+      wheelAcc += e.deltaY;
+      if (wheelAcc > 40) enterSiteFromGate();
+    }
+  }
+  window.addEventListener('wheel', onWheel, { passive: true });
+
+  var touchY = null;
+  window.addEventListener('touchstart', function(e) {
+    if (e.touches && e.touches[0]) touchY = e.touches[0].clientY;
+  }, { passive: true });
+  window.addEventListener('touchend', function(e) {
+    if (gateEntered || touchY == null) return;
+    var y = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientY : touchY;
+    if (touchY - y > 48) enterSiteFromGate();
+    touchY = null;
+  }, { passive: true });
+
+  window.addEventListener('keydown', function(e) {
+    if (gateEntered) return;
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'PageDown') {
+      e.preventDefault();
+      enterSiteFromGate();
+    }
+  });
+}
+
 /* ===== INIT ===== */
 function init() {
+  initGate();
   initNavToggle();
   handleRouteChange();
 }
