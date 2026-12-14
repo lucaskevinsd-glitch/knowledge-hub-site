@@ -1,0 +1,17 @@
+{
+  "name": "VIBE.KB — 个人 Vibe Coding 知识工作室",
+  "short_name": "VIBE.KB",
+  "description": "个人 Vibe Coding 知识工作室：知识图谱、Prompt 工坊、代码演算板、开发者工具箱、任务看板与全球 AI 资讯。",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0c0e",
+  "theme_color": "#0b0c0e",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

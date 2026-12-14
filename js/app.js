@@ -1,0 +1,1687 @@
+/* =========================================================
+   js/app.js — VIBE.KB Flagship Studio Controller (ES Module)
+   Preserves protected Cloudflare Worker RSS pipeline
+   ========================================================= */
+
+import { escapeHtml, estimateReadTime, mdToHtml } from './markdown.js';
+import { createKnowledgeGraph } from './graph.js';
+import { createSandbox } from './sandbox.js';
+import { createToolbox } from './toolbox.js';
+import { createSoundscape } from './soundscape.js';
+import { createKanban } from './tasks.js';
+import { createDiagramStudio } from './diagram.js';
+
+/* ===== PROTECTED RSS WORKER CONFIG ===== */
+const RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
+const NEWS_CATEGORIES = ['全部', 'AI', '科技', '财经', '股票/投资', '编程'];
+
+/* ===== STORAGE KEYS ===== */
+const KEYS = {
+  theme: 'vibekb_theme',
+  accent: 'vibekb_accent',
+  saved: 'vibekb_saved_v1',
+  notes: 'vibekb_local_notes_v1',
+  recent: 'vibekb_recent_v1',
+  prompts: 'vibekb_custom_prompts_v1',
+  proseSize: 'vibekb_prose_size_v1',
+  activity: 'vibekb_activity_v1'
+};
+
+const DEFAULT_PROMPTS = [
+  {
+    id: 'tpl-ui-redesign',
+    category: 'UI / VIBE DESIGN',
+    title: 'Vibe UI 审美重构提示词',
+    defaults: { '项目名': '我的个人知识库', '目标风格': '极简深色工作室 + 暖琥珀点缀', '核心痛点': '卡片太像 AI 模板、缺乏交互感' },
+    body: '你是一名顶级设计工程师（Design Engineer）。请全面重构「{{项目名}}」的 UI 与交互：\n\n1. **视觉方向**：采用 {{目标风格}}，彻底消除廉价渐变与模板感，建立清晰的字体层级与 1px 细线空间秩序。\n2. **核心问题修复**：重点解决「{{核心痛点}}」。\n3. **交互升级**：增加命令面板（⌘K）、滑出阅读抽屉、微交互反馈与明暗主题切换。\n4. **输出要求**：直接给出可直接运行的 HTML / CSS / JS 实现，并在完成后自查移动端适配。'
+  },
+  {
+    id: 'tpl-skill-distill',
+    category: 'AGENT SKILLS',
+    title: '长文档蒸馏成 Agent Skill',
+    defaults: { '主题': '前端性能优化工作流', '适用工具': 'Claude Code / Cursor', '输入来源': '项目踩坑记录与官方文档' },
+    body: '请将关于「{{主题}}」的「{{输入来源}}」蒸馏为一份可直接给 {{适用工具}} 使用的 `SKILL.md`：\n\n- **Trigger Conditions**：明确何时自动激活该 Skill\n- **Step-by-Step Workflow**：拆分为 3~6 个可执行步骤，每步附验收标准\n- **Anti-Patterns**：列出 5 条最容易踩的坑并给出替代写法\n- **Output Contract**：规定最终交付格式与自检清单'
+  },
+  {
+    id: 'tpl-bug-rootcause',
+    category: 'DEBUGGING',
+    title: '复杂 Bug 根因定位',
+    defaults: { '报错现象': '页面刷新后状态丢失且接口重复请求', '技术栈': 'Vanilla ES Modules + Cloudflare Workers', '相关文件': 'js/app.js, worker.mjs' },
+    body: '请帮我排查以下问题（先定位根因，不要盲目改代码）：\n\n- **报错/异常现象**：{{报错现象}}\n- **技术栈**：{{技术栈}}\n- **涉及文件**：{{相关文件}}\n\n请按以下顺序输出：\n1. 最可能的 2~3 个根因假设及验证方式\n2. 最小改动修复方案（避免影响无关模块）\n3. 防止回归的单元测试用例'
+  },
+  {
+    id: 'tpl-mvp-arch',
+    category: 'ARCHITECTURE',
+    title: '全栈 MVP 架构拆解',
+    defaults: { '产品想法': 'AI 驱动的个人书签与灵感图谱', '首选技术栈': 'Cloudflare Pages + Workers + KV', '交付周期': '1 个周末' },
+    body: '我要在 {{交付周期}} 内独立做出「{{产品想法}}」的可用版本，首选技术栈为 {{首选技术栈}}。\n\n请给我一份务实的 Vibe Coding 施工图：\n1. 数据模型与存储选型（优先零运维成本）\n2. 页面信息架构与 3 个最抓人的核心交互\n3. 分阶段实施清单（V1 骨架 → V2 交互 → V3 视觉打磨）'
+  }
+];
+
+const state = {
+  view: 'overview',
+  skillTag: '全部',
+  toolCat: '全部',
+  notesQuery: '',
+  selectedNoteKey: null,
+  newsCategory: '全部',
+  newsQuery: '',
+  newsLayout: 'grid',
+  newsPageSize: 12,
+  skills: [],
+  tools: [],
+  notes: [],
+  localNotes: [],
+  projects: [],
+  news: [],
+  newsMeta: null,
+  newsLoaded: false,
+  newsPromise: null,
+  savedIds: new Set(),
+  recentKeys: [],
+  customPrompts: [],
+  activePromptId: DEFAULT_PROMPTS[0].id,
+  promptValues: {},
+  activeItem: null,
+  proseSize: 15,
+  cmdIndex: 0,
+  cmdItems: [],
+  activityMap: {},
+  compareIds: [],
+  timerTotal: 25 * 60,
+  timerLeft: 25 * 60,
+  timerRunning: false,
+  timerInterval: null,
+  editingNoteId: null,
+  promptHistory: []
+};
+
+let graphController = null;
+let sandboxController = null;
+let soundscapeController = null;
+let kanbanController = null;
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg) {
+  const stack = $('toast-stack');
+  if (!stack) return;
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(6px)';
+    el.style.transition = 'opacity 0.2s, transform 0.2s';
+    setTimeout(() => el.remove(), 220);
+  }, 2400);
+}
+
+function copyText(text, okMsg = '已复制到剪贴板') {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+  } else {
+    fallbackCopy(text, okMsg);
+  }
+}
+
+function fallbackCopy(text, okMsg) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); showToast(okMsg); } catch (e) { showToast('复制失败'); }
+  ta.remove();
+}
+
+function downloadFile(filename, content, mime = 'text/markdown;charset=utf-8') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function formatNewsTime(timeStr) {
+  if (!timeStr) return '';
+  const d = new Date(timeStr);
+  if (isNaN(d.getTime())) return timeStr;
+  const diff = Date.now() - d.getTime();
+  if (diff < 0) return d.toLocaleDateString();
+  if (diff < 3600000) return `${Math.max(1, Math.floor(diff / 60000))} 分钟前`;
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`;
+  if (diff < 604800000) return `${Math.floor(diff / 86400000)} 天前`;
+  return d.toLocaleDateString();
+}
+
+function parseTime(timeStr) {
+  if (!timeStr) return 0;
+  const d = new Date(timeStr);
+  if (!isNaN(d.getTime())) return d.getTime();
+  const now = Date.now();
+  if (timeStr.includes('分钟前')) return now - (parseInt(timeStr, 10) || 1) * 60000;
+  if (timeStr.includes('小时前')) return now - (parseInt(timeStr, 10) || 1) * 3600000;
+  if (timeStr.includes('天前')) return now - (parseInt(timeStr, 10) || 1) * 86400000;
+  return 0;
+}
+
+/* ===== LOCAL PERSISTENCE ===== */
+function loadLocalState() {
+  const readJson = (k, fallback) => {
+    try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fallback; } catch { return fallback; }
+  };
+  state.savedIds = new Set(readJson(KEYS.saved, []));
+  state.localNotes = readJson(KEYS.notes, []);
+  state.recentKeys = readJson(KEYS.recent, []);
+  state.customPrompts = readJson(KEYS.prompts, []);
+  state.activityMap = readJson(KEYS.activity, {});
+  const ps = parseInt(localStorage.getItem(KEYS.proseSize) || '15', 10);
+  if (ps >= 13 && ps <= 20) {
+    state.proseSize = ps;
+    document.documentElement.style.setProperty('--prose-size', `${ps}px`);
+  }
+  syncAccentDots();
+}
+
+const persistSaved = () => {
+  try { localStorage.setItem(KEYS.saved, JSON.stringify([...state.savedIds])); } catch {}
+  const badge = $('saved-count-badge');
+  if (badge) { badge.textContent = String(state.savedIds.size); badge.hidden = state.savedIds.size === 0; }
+};
+const persistLocalNotes = () => { try { localStorage.setItem(KEYS.notes, JSON.stringify(state.localNotes)); } catch {} };
+const persistRecent = () => { try { localStorage.setItem(KEYS.recent, JSON.stringify(state.recentKeys.slice(0, 5))); } catch {} };
+const persistCustomPrompts = () => { try { localStorage.setItem(KEYS.prompts, JSON.stringify(state.customPrompts)); } catch {} };
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function bumpActivity(amount = 1) {
+  const k = todayKey();
+  state.activityMap[k] = (state.activityMap[k] || 0) + amount;
+  try { localStorage.setItem(KEYS.activity, JSON.stringify(state.activityMap)); } catch {}
+  renderHeatmap();
+}
+
+function recordRecent(key) {
+  if (!key || key.startsWith('guide:')) return;
+  state.recentKeys = [key, ...state.recentKeys.filter(k => k !== key)].slice(0, 5);
+  persistRecent();
+  renderRecentStrip();
+}
+
+function toggleBookmark(key) {
+  if (!key) return;
+  const saved = !state.savedIds.has(key);
+  if (saved) { state.savedIds.add(key); showToast('已加入收藏夹'); }
+  else { state.savedIds.delete(key); showToast('已取消收藏'); }
+  persistSaved();
+  renderAllSections();
+  if (state.activeItem && state.activeItem.key === key) syncDrawerBookmarkBtn(saved);
+}
+
+/* ===== THEME & ACCENT ===== */
+function syncAccentDots() {
+  const cur = document.documentElement.getAttribute('data-accent') || 'amber';
+  document.querySelectorAll('[data-set-accent]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-set-accent') === cur);
+  });
+}
+
+function setAccent(accent) {
+  document.documentElement.setAttribute('data-accent', accent);
+  try { localStorage.setItem(KEYS.accent, accent); } catch {}
+  syncAccentDots();
+  const names = { amber: '信号琥珀', emerald: '赛博翡翠', cyan: '极光冰蓝', vermilion: '朱砂赤红' };
+  showToast(`主题强调色已切换：${names[accent] || accent}`);
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem(KEYS.theme, next); } catch {}
+  showToast(next === 'dark' ? '已切换到深色工作室主题' : '已切换到浅色纸质主题');
+}
+
+/* ===== DEEP FLOW TIMER ===== */
+function formatClock(sec) {
+  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+function playGentleChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [523.25, 659.25, 783.99].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + idx * 0.14 + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.14 + 0.55);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + idx * 0.14);
+      osc.stop(ctx.currentTime + idx * 0.14 + 0.6);
+    });
+  } catch {}
+}
+
+function renderTimerUI() {
+  const text = formatClock(state.timerLeft);
+  if ($('flow-time-display')) $('flow-time-display').textContent = text;
+  if ($('topbar-timer-text')) $('topbar-timer-text').textContent = text;
+  if ($('topbar-timer-pill')) $('topbar-timer-pill').classList.toggle('running', state.timerRunning);
+  if ($('flow-toggle-btn')) $('flow-toggle-btn').textContent = state.timerRunning ? '暂停专注' : '开始专注';
+}
+
+function toggleTimer() {
+  if (state.timerRunning) {
+    clearInterval(state.timerInterval);
+    state.timerInterval = null;
+    state.timerRunning = false;
+    renderTimerUI();
+    return;
+  }
+  if (state.timerLeft <= 0) state.timerLeft = state.timerTotal;
+  state.timerRunning = true;
+  renderTimerUI();
+  state.timerInterval = setInterval(() => {
+    state.timerLeft -= 1;
+    if (state.timerLeft <= 0) {
+      state.timerLeft = 0;
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+      state.timerRunning = false;
+      playGentleChime();
+      bumpActivity(3);
+      showToast('专注时段完成！已记录到知识热力图');
+    }
+    renderTimerUI();
+  }, 1000);
+}
+
+function setTimerPreset(mins) {
+  clearInterval(state.timerInterval);
+  state.timerInterval = null;
+  state.timerRunning = false;
+  state.timerTotal = mins * 60;
+  state.timerLeft = mins * 60;
+  document.querySelectorAll('.flow-preset').forEach(b => {
+    b.classList.toggle('active', parseInt(b.getAttribute('data-mins'), 10) === mins);
+  });
+  renderTimerUI();
+}
+
+/* ===== DATA LOADING ===== */
+async function loadKnowledgeData() {
+  try {
+    const r = await fetch('data/knowledge.json');
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    state.skills = (data.ai_skills || []).map((x, i) => ({ ...x, _kind: 'skill', _key: `skill:${x.id || i}` }));
+    state.tools = (data.ai_tools || []).map((x, i) => ({ ...x, _kind: 'tool', _key: `tool:${x.id || i}` }));
+    state.notes = (data.knowledge_base || []).map((x, i) => ({ ...x, _kind: 'note', _key: `note:${x.id || i}` }));
+    state.projects = (data.deployments || []).map((x, i) => ({ ...x, _kind: 'project', _key: `project:${x.id || i}` }));
+  } catch (err) {
+    console.error('Failed to load knowledge.json:', err);
+    showToast('加载本地知识库数据失败');
+  }
+}
+
+/* ===== PROTECTED RSS NEWS PIPELINE ===== */
+function filterNewsByCategory(news, category) {
+  if (!category || category === '全部') return news.slice();
+  return news.filter(item => item.category === category);
+}
+
+function loadNews(force = false) {
+  if (!force && state.newsLoaded) return Promise.resolve(state.news);
+  if (!force && state.newsPromise) return state.newsPromise;
+
+  const endpoint = force ? `${RSS_WORKER_URL}/api/refresh` : `${RSS_WORKER_URL}/api/news`;
+  state.newsPromise = fetch(endpoint)
+    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+    .then(data => {
+      if (force && (!data || !Array.isArray(data.articles))) {
+        return fetch(`${RSS_WORKER_URL}/api/news`).then(r2 => {
+          if (!r2.ok) throw new Error(`HTTP ${r2.status}`);
+          return r2.json();
+        });
+      }
+      return data;
+    })
+    .then(data => {
+      state.news = (data.articles || []).map((x, i) => ({ ...x, _kind: 'news', _key: `news:${x.id || i}` }));
+      state.newsMeta = data.metadata || {};
+      state.newsLoaded = true;
+      state.newsPromise = null;
+      updateSyncStatus(false);
+      return state.news;
+    })
+    .catch(err => {
+      console.warn('Worker unavailable, falling back to local cache:', err.message);
+      state.newsPromise = null;
+      return fetch('data/fallback-news.json')
+        .then(r => r.json())
+        .then(list => {
+          state.news = (Array.isArray(list) ? list : []).map((x, i) => ({ ...x, _kind: 'news', _key: `news:${x.id || i}` }));
+          state.newsMeta = { fallback: true };
+          state.newsLoaded = true;
+          updateSyncStatus(true);
+          return state.news;
+        })
+        .catch(() => {
+          state.news = [];
+          state.newsLoaded = true;
+          updateSyncStatus(true);
+          return [];
+        });
+    });
+
+  return state.newsPromise;
+}
+
+function updateSyncStatus(isFallback) {
+  animateNumber($('stat-news'), state.news.length);
+  if ($('hero-sync-status')) {
+    $('hero-sync-status').textContent = isFallback
+      ? `离线缓存模式 (${state.news.length} 条)`
+      : `RSS 实时在线 · ${state.news.length} 条资讯`;
+  }
+}
+
+/* ===== COLLECTIONS & HELPERS ===== */
+const getAllNotes = () => [
+  ...state.localNotes.map(x => ({ ...x, _kind: 'note', _local: true, _key: `local:${x.id}` })),
+  ...state.notes
+];
+const getAllPrompts = () => [...state.customPrompts, ...DEFAULT_PROMPTS];
+const getGraphItems = () => [...state.skills, ...state.tools, ...getAllNotes(), ...state.projects];
+const getAllSearchableItems = () => [...getGraphItems(), ...state.news];
+const findItemByKey = (key) => getAllSearchableItems().find(x => x._key === key) || null;
+const getCollectionByKind = (kind) => ({
+  skill: state.skills,
+  tool: state.tools,
+  note: getAllNotes(),
+  project: state.projects,
+  news: state.news
+}[kind] || []);
+
+const bookmarkSvg = () =>
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>';
+
+function animateNumber(el, target) {
+  if (!el) return;
+  const start = parseInt(el.textContent, 10) || 0;
+  if (start === target) { el.textContent = String(target); return; }
+  const t0 = performance.now();
+  const dur = 420;
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = String(Math.round(start + (target - start) * eased));
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/* ===== RENDER: HERO & RECENT ===== */
+function renderRecentStrip() {
+  const strip = $('recent-strip');
+  const wrap = $('recent-pills');
+  if (!strip || !wrap) return;
+  const items = state.recentKeys.map(findItemByKey).filter(Boolean);
+  if (!items.length) { strip.hidden = true; return; }
+  strip.hidden = false;
+  wrap.innerHTML = items.map(item =>
+    `<button type="button" class="recent-pill" data-open-key="${escapeHtml(item._key)}">${escapeHtml(item.title)}</button>`
+  ).join('');
+}
+
+function renderHeroMeta() {
+  animateNumber($('stat-skills'), state.skills.length);
+  animateNumber($('stat-tools'), state.tools.length);
+  animateNumber($('stat-notes'), getAllNotes().length);
+  if (state.newsLoaded) animateNumber($('stat-news'), state.news.length);
+
+  const pinnedEl = $('pinned-list');
+  if (pinnedEl) {
+    const featured = [...state.skills.slice(0, 2), ...getAllNotes().slice(0, 1)];
+    pinnedEl.innerHTML = featured.map(item =>
+      `<button type="button" class="pinned-row" data-open-key="${escapeHtml(item._key)}">` +
+        `<div><div class="pinned-row-title">${escapeHtml(item.title)}</div>` +
+        `<div class="pinned-row-sub">${escapeHtml(item.desc || '')}</div></div>` +
+        `<span class="pinned-tag">${escapeHtml(item.label || 'KB')}</span>` +
+      `</button>`
+    ).join('');
+  }
+  renderRecentStrip();
+}
+
+/* ===== RENDER: HEATMAP ===== */
+function renderHeatmap() {
+  const grid = $('heatmap-grid');
+  const summary = $('heatmap-summary');
+  if (!grid) return;
+  let total = 0;
+  const cells = [];
+  const now = new Date();
+  for (let i = 83; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const c = state.activityMap[k] || 0;
+    total += c;
+    const lv = c === 0 ? 0 : (c === 1 ? 1 : (c <= 3 ? 2 : (c <= 6 ? 3 : 4)));
+    cells.push(`<span class="hm-cell lv${lv}" title="${k} · ${c} 次知识沉淀"></span>`);
+  }
+  grid.innerHTML = cells.join('');
+  if (summary) summary.textContent = `近 12 周累计 ${total} 次阅读、笔记与专注沉淀`;
+}
+
+/* ===== RENDER: PROMPT WORKBENCH ===== */
+function extractVars(body) {
+  const vars = [];
+  const re = /\{\{([^{}]+)\}\}/g;
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const v = m[1].trim();
+    if (v && !vars.includes(v)) vars.push(v);
+  }
+  return vars;
+}
+
+function compilePrompt(tpl) {
+  const vals = state.promptValues[tpl.id] || {};
+  return tpl.body.replace(/\{\{([^{}]+)\}\}/g, (_, rawKey) => {
+    const k = rawKey.trim();
+    const v = vals[k] != null ? vals[k] : ((tpl.defaults && tpl.defaults[k]) || '');
+    return v || `[${k}]`;
+  });
+}
+
+function renderPromptWorkbench() {
+  const listEl = $('prompt-template-list');
+  if (!listEl) return;
+  const prompts = getAllPrompts();
+  const active = prompts.find(p => p.id === state.activePromptId) || prompts[0];
+  if (!active) return;
+  state.activePromptId = active.id;
+
+  listEl.innerHTML = prompts.map(tpl => {
+    const vCount = extractVars(tpl.body).length;
+    return `<button type="button" class="wb-tpl-btn${tpl.id === active.id ? ' active' : ''}" data-prompt-id="${escapeHtml(tpl.id)}">` +
+      `<span class="wb-tpl-cat">${escapeHtml(tpl.category)}${tpl._custom ? ' · 自定义' : ''}</span>` +
+      `<span class="wb-tpl-name">${escapeHtml(tpl.title)}</span>` +
+      `<span class="wb-tpl-vars">${vCount} 个可填变量</span>` +
+    `</button>`;
+  }).join('');
+
+  $('wb-category').textContent = active.category;
+  $('wb-title').textContent = active.title;
+  $('wb-delete-btn').hidden = !active._custom;
+
+  const vars = extractVars(active.body);
+  const vals = state.promptValues[active.id] || {};
+  $('wb-vars-grid').innerHTML = vars.map(v => {
+    const cur = vals[v] != null ? vals[v] : ((active.defaults && active.defaults[v]) || '');
+    return `<div class="wb-var-field"><label>{{${escapeHtml(v)}}}</label>` +
+      `<input type="text" data-wb-var="${escapeHtml(v)}" value="${escapeHtml(cur)}" placeholder="输入 ${escapeHtml(v)}..."></div>`;
+  }).join('');
+
+  updatePromptOutput(active);
+}
+
+function updatePromptOutput(tpl) {
+  const compiled = compilePrompt(tpl);
+  $('wb-output-pre').textContent = compiled;
+  $('wb-token-count').textContent = `${compiled.length} 字符 · ~${Math.ceil(compiled.length / 2.2)} tokens`;
+}
+
+/* ===== RENDER: SKILLS ===== */
+function renderSkills() {
+  const filterWrap = $('skills-tag-filters');
+  const grid = $('grid-skills');
+  if (!grid) return;
+
+  const tags = ['全部', ...new Set(state.skills.map(s => s.label).filter(Boolean))];
+  if (filterWrap) {
+    filterWrap.innerHTML = tags.map(t =>
+      `<button type="button" class="chip${state.skillTag === t ? ' active' : ''}" data-skill-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`
+    ).join('');
+  }
+
+  const list = state.skillTag === '全部' ? state.skills : state.skills.filter(s => s.label === state.skillTag);
+  grid.innerHTML = list.map((item, idx) => {
+    const isSaved = state.savedIds.has(item._key);
+    const isFeatured = idx === 0 && state.skillTag === '全部';
+    const tagsHtml = (item.tags || []).slice(0, 3).map(t => `<span class="mini-tag">${escapeHtml(t)}</span>`).join('');
+    return `<article class="skill-card spotlight-card${isFeatured ? ' featured' : ''}" data-open-key="${escapeHtml(item._key)}">` +
+      `<div class="skill-card-top">` +
+        `<span class="skill-id">SKILL // ${String(idx + 1).padStart(2, '0')} · ${escapeHtml(item.label || 'Skill')}</span>` +
+        `<div class="card-actions-inline">` +
+          `<button type="button" class="card-quick-copy" data-quick-copy="${escapeHtml(item._key)}" title="复制 Skill 原文">复制</button>` +
+          `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button>` +
+        `</div>` +
+      `</div>` +
+      `<h3 class="skill-title">${escapeHtml(item.title)}</h3>` +
+      `<p class="skill-desc">${escapeHtml(item.desc || '')}</p>` +
+      `<div class="skill-footer"><div class="tag-row">${tagsHtml}</div><span class="skill-read-cta">${estimateReadTime(item.content)} →</span></div>` +
+    `</article>`;
+  }).join('');
+}
+
+/* ===== RENDER: AI TOOLS RADAR + COMPARE ===== */
+function extractToolDomains(md) {
+  const urls = String(md || '').match(/https?:\/\/[^\s'"<>)]+/g) || [];
+  const seen = new Set();
+  const res = [];
+  for (const u of urls) {
+    if (res.length >= 2) break;
+    try {
+      const host = new URL(u).hostname.replace(/^www\./, '');
+      if (!seen.has(host)) { seen.add(host); res.push({ host, url: u }); }
+    } catch {}
+  }
+  return res;
+}
+
+function renderTools() {
+  const filterWrap = $('tools-cat-filters');
+  const grid = $('grid-tools');
+  if (!grid) return;
+
+  const cats = ['全部', 'S · 主力', 'A · 高频', 'B · 探索', ...new Set(state.tools.map(t => t.label).filter(Boolean))];
+  if (filterWrap) {
+    filterWrap.innerHTML = cats.map(c =>
+      `<button type="button" class="chip${state.toolCat === c ? ' active' : ''}" data-tool-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`
+    ).join('');
+  }
+
+  const list = state.toolCat === '全部'
+    ? state.tools
+    : state.tools.filter(t => t.label === state.toolCat || t.tier === state.toolCat);
+
+  grid.innerHTML = list.map(item => {
+    const isSaved = state.savedIds.has(item._key);
+    const isCompared = state.compareIds.includes(item._key);
+    const links = extractToolDomains(item.content).map(l =>
+      `<a class="tool-ext-pill" href="${escapeHtml(l.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${escapeHtml(l.host)} ↗</a>`
+    ).join('');
+
+    return `<article class="tool-card spotlight-card" data-open-key="${escapeHtml(item._key)}">` +
+      `<div class="tool-head">` +
+        `<div class="card-actions-inline">` +
+          `<span class="tool-badge">${escapeHtml(item.label || 'AI Tool')}</span>` +
+          (item.tier ? `<span class="tool-tier">${escapeHtml(item.tier)}</span>` : '') +
+        `</div>` +
+        `<div class="card-actions-inline">` +
+          `<button type="button" class="compare-toggle-btn${isCompared ? ' selected' : ''}" data-compare="${escapeHtml(item._key)}">${isCompared ? '已选对比' : '对比'}</button>` +
+          `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button>` +
+        `</div>` +
+      `</div>` +
+      `<h3 class="tool-title">${escapeHtml(item.title)}</h3>` +
+      `<p class="tool-desc">${escapeHtml(item.desc || '')}</p>` +
+      (item.bestFor ? `<div class="tool-verdict"><strong>最适合：</strong>${escapeHtml(item.bestFor)}</div>` : '') +
+      `<div class="tool-footer"><div class="tool-ext-links">${links}</div></div>` +
+    `</article>`;
+  }).join('');
+}
+
+function toggleCompare(key) {
+  const idx = state.compareIds.indexOf(key);
+  if (idx !== -1) state.compareIds.splice(idx, 1);
+  else {
+    if (state.compareIds.length >= 2) state.compareIds.shift();
+    state.compareIds.push(key);
+  }
+  renderTools();
+  renderCompareDock();
+}
+
+function renderCompareDock() {
+  const dock = $('compare-dock');
+  if (!dock) return;
+  if (!state.compareIds.length) { dock.hidden = true; return; }
+  dock.hidden = false;
+  const items = state.compareIds.map(findItemByKey).filter(Boolean);
+  $('compare-dock-names').textContent = items.map(x => x.title).join('  vs  ');
+  $('compare-open-btn').disabled = items.length < 2;
+}
+
+function openCompareModal() {
+  const items = state.compareIds.map(findItemByKey).filter(Boolean);
+  if (items.length < 2) return;
+  $('compare-columns').innerHTML = items.map(item =>
+    `<div class="compare-col">` +
+      `<div class="compare-col-head">` +
+        `<div class="card-actions-inline"><span class="tool-badge">${escapeHtml(item.label || '')}</span>` +
+        (item.tier ? `<span class="tool-tier">${escapeHtml(item.tier)}</span>` : '') + `</div>` +
+        `<h4>${escapeHtml(item.title)}</h4>` +
+        `<p>${escapeHtml(item.desc || '')}</p>` +
+        (item.bestFor ? `<p style="margin-top:6px;font-size:12px"><strong>最适合：</strong>${escapeHtml(item.bestFor)} · <strong>定价：</strong>${escapeHtml(item.pricing || '-')}</p>` : '') +
+      `</div>` +
+      `<div class="prose">${mdToHtml(item.content || '').html}</div>` +
+    `</div>`
+  ).join('');
+  openModal('compare-backdrop');
+  bumpActivity(1);
+}
+
+/* ===== RENDER: NOTES (with Obsidian Split-Pane mode) ===== */
+function renderNotes() {
+  const listEl = $('grid-notes');
+  const ws = $('notes-workspace');
+  const readerPane = $('notes-reader-pane');
+  if (!listEl) return;
+
+  const q = state.notesQuery.trim().toLowerCase();
+  const allNotes = getAllNotes().filter(n => {
+    if (!q) return true;
+    return `${n.title} ${n.desc || ''} ${n.label || ''} ${n.content || ''}`.toLowerCase().includes(q);
+  });
+
+  const isSplit = state.view === 'notes';
+  if (ws) ws.classList.toggle('split-mode', isSplit);
+  if (readerPane) readerPane.hidden = !isSplit;
+
+  if (!allNotes.length) {
+    listEl.innerHTML = '<div class="empty-box">没有匹配的笔记，试试清空搜索或新建一条笔记。</div>';
+    if (isSplit) {
+      $('nr-title').textContent = '暂无可阅读笔记';
+      $('nr-body').innerHTML = '';
+    }
+    return;
+  }
+
+  if (isSplit && (!state.selectedNoteKey || !allNotes.some(n => n._key === state.selectedNoteKey))) {
+    state.selectedNoteKey = allNotes[0]._key;
+  }
+
+  listEl.innerHTML = allNotes.map(item => {
+    const isSaved = state.savedIds.has(item._key);
+    const active = isSplit && item._key === state.selectedNoteKey;
+    return `<div class="note-row${active ? ' active-note' : ''}" data-note-click="${escapeHtml(item._key)}">` +
+      `<div class="note-cat"><span>${escapeHtml(item.label || 'Note')}</span>${item._local ? '<span class="note-local-dot">本地</span>' : ''}</div>` +
+      `<div class="note-main"><h3 class="note-title">${escapeHtml(item.title)}</h3><p class="note-desc">${escapeHtml(item.desc || '点击展开阅读完整笔记')}</p></div>` +
+      `<div class="note-right"><span>${estimateReadTime(item.content)}</span>` +
+      `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button></div>` +
+    `</div>`;
+  }).join('');
+
+  if (isSplit) {
+    const activeNote = allNotes.find(n => n._key === state.selectedNoteKey) || allNotes[0];
+    renderSplitNotePane(activeNote);
+  }
+}
+
+function renderSplitNotePane(note) {
+  if (!note) return;
+  $('nr-label').textContent = note.label || 'NOTE';
+  $('nr-title').textContent = note.title || '';
+  const rendered = mdToHtml(note.content || '');
+  const bodyEl = $('nr-body');
+  bodyEl.innerHTML = rendered.html || '<p>暂无正文内容。</p>';
+  bodyEl.querySelectorAll('.code-copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const blk = rendered.codeBlocks[Number(btn.getAttribute('data-code-idx'))];
+      if (blk) copyText(blk.code, '代码已复制');
+    });
+  });
+}
+
+/* ===== RENDER: NEWS ===== */
+function renderNews() {
+  const filterWrap = $('news-category-filters');
+  const feed = $('grid-news');
+  const statusLine = $('news-status-line');
+  const moreWrap = $('news-more-wrap');
+  if (!feed) return;
+
+  feed.classList.toggle('compact', state.newsLayout === 'compact');
+
+  if (filterWrap) {
+    filterWrap.innerHTML = NEWS_CATEGORIES.map(cat =>
+      `<button type="button" class="chip${state.newsCategory === cat ? ' active' : ''}" data-news-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
+    ).join('');
+  }
+
+  if (!state.newsLoaded) {
+    feed.innerHTML = '<div class="empty-box">正在从 Cloudflare Worker 同步最新科技资讯...</div>';
+    if (moreWrap) moreWrap.hidden = true;
+    return;
+  }
+
+  let filtered = filterNewsByCategory(state.news, state.newsCategory);
+  const q = state.newsQuery.trim().toLowerCase();
+  if (q) {
+    filtered = filtered.filter(item =>
+      `${item.title || ''} ${item.summary || ''} ${item.source || ''}`.toLowerCase().includes(q)
+    );
+  }
+  filtered.sort((a, b) => parseTime(b.time) - parseTime(a.time));
+
+  if (statusLine) {
+    statusLine.textContent = `${state.newsCategory} · 共 ${filtered.length} 条${state.newsMeta?.fallback ? '（离线缓存）' : ''}`;
+  }
+
+  if (!filtered.length) {
+    feed.innerHTML = '<div class="empty-box">当前筛选条件下暂无资讯，试试切换分类或清空关键词。</div>';
+    if (moreWrap) moreWrap.hidden = true;
+    return;
+  }
+
+  const limit = state.view === 'overview' ? Math.min(state.newsPageSize, 8) : state.newsPageSize;
+  const visible = filtered.slice(0, limit);
+
+  feed.innerHTML = visible.map(item => {
+    const isSaved = state.savedIds.has(item._key);
+    return `<article class="news-item" data-open-key="${escapeHtml(item._key)}">` +
+      `<div class="news-item-top">` +
+        `<div class="news-meta-left"><span class="news-pill">${escapeHtml(item.category || '资讯')}</span>` +
+        (item.source ? `<span class="news-source">${escapeHtml(item.source)}</span>` : '') + `</div>` +
+        `<div class="news-meta-left"><span class="news-time">${escapeHtml(formatNewsTime(item.time))}</span>` +
+        `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button></div>` +
+      `</div>` +
+      `<h3 class="news-title">${escapeHtml(item.title)}</h3>` +
+      `<p class="news-summary">${escapeHtml(item.summary || '')}</p>` +
+    `</article>`;
+  }).join('');
+
+  if (moreWrap) {
+    if (filtered.length > visible.length) {
+      moreWrap.hidden = false;
+      $('news-load-more').textContent = state.view === 'overview'
+        ? `进入资讯专栏查看全部 ${filtered.length} 条 →`
+        : `加载更多（剩余 ${filtered.length - visible.length} 条）`;
+    } else {
+      moreWrap.hidden = true;
+    }
+  }
+}
+
+/* ===== RENDER: PROJECTS & SAVED ===== */
+function renderProjects() {
+  const grid = $('grid-projects');
+  if (!grid) return;
+  grid.innerHTML = state.projects.map(item => {
+    const hasUrl = Boolean(item.url);
+    const stackHtml = (item.stack || []).slice(0, 3).map(s => `<span class="mini-tag">${escapeHtml(s)}</span>`).join('');
+    return `<article class="project-card spotlight-card" data-open-key="${escapeHtml(item._key)}">` +
+      `<div class="project-status"><span class="status-dot${hasUrl ? ' online' : ''}"></span><span>${escapeHtml(item.status || (hasUrl ? 'LIVE' : 'LOCAL'))}</span></div>` +
+      `<h3 class="tool-title">${escapeHtml(item.title)}</h3>` +
+      `<p class="tool-desc">${escapeHtml(item.desc || '')}</p>` +
+      (stackHtml ? `<div class="tag-row">${stackHtml}</div>` : '') +
+      `<div class="project-link">${hasUrl ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">打开线上站点 ↗</a>` : '查看项目架构 →'}</div>` +
+    `</article>`;
+  }).join('');
+}
+
+function renderSaved() {
+  const grid = $('grid-saved');
+  if (!grid) return;
+  const saved = getAllSearchableItems().filter(item => state.savedIds.has(item._key));
+  if (!saved.length) {
+    grid.innerHTML = '<div class="empty-box">收藏夹还是空的。点击任意卡片右上角的书签图标即可收藏。</div>';
+    return;
+  }
+  grid.innerHTML = saved.map(item =>
+    `<article class="tool-card spotlight-card" data-open-key="${escapeHtml(item._key)}">` +
+      `<div class="tool-head"><span class="tool-badge">${escapeHtml(item.label || item.category || item._kind)}</span>` +
+      `<button type="button" class="card-bookmark is-saved" data-bookmark="${escapeHtml(item._key)}" aria-label="取消收藏">${bookmarkSvg()}</button></div>` +
+      `<h3 class="tool-title">${escapeHtml(item.title)}</h3>` +
+      `<p class="tool-desc">${escapeHtml(item.desc || item.summary || '')}</p>` +
+    `</article>`
+  ).join('');
+}
+
+function renderAllSections() {
+  renderHeroMeta();
+  renderPromptWorkbench();
+  renderSkills();
+  renderTools();
+  renderHeatmap();
+  renderNotes();
+  renderNews();
+  renderProjects();
+  renderSaved();
+}
+
+/* ===== VIEW ROUTING ===== */
+function setView(view, updateHash = true) {
+  const valid = ['overview', 'graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'skills', 'tools', 'notes', 'news', 'projects', 'saved'];
+  if (!valid.includes(view)) view = 'overview';
+  state.view = view;
+
+  document.querySelectorAll('.nav-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-view') === view);
+  });
+
+  if ($('hero-band')) $('hero-band').hidden = view !== 'overview';
+
+  document.querySelectorAll('.kb-section').forEach(sec => {
+    const name = sec.getAttribute('data-section');
+    sec.hidden = view === 'overview' ? (name === 'saved') : (name !== view);
+  });
+
+  if ((view === 'overview' || view === 'graph') && graphController) {
+    setTimeout(() => {
+      graphController.build(getGraphItems());
+      graphController.start();
+    }, 30);
+  }
+
+  renderNotes();
+  renderNews();
+  if (view === 'saved') renderSaved();
+
+  if (updateHash) {
+    const targetHash = view === 'overview' ? '#/' : `#/${view}`;
+    if (window.location.hash !== targetHash) history.replaceState(null, '', targetHash);
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function applyHashRoute() {
+  const hash = window.location.hash || '#/';
+  const catMatch = hash.match(/^#\/category\/(.+)$/);
+  if (catMatch) {
+    const cat = catMatch[1] === 'all' ? '全部' : decodeURIComponent(catMatch[1]);
+    if (NEWS_CATEGORIES.includes(cat)) state.newsCategory = cat;
+    state.newsPageSize = 24;
+    setView('news', false);
+    return;
+  }
+  const viewMatch = hash.match(/^#\/(overview|graph|prompts|sandbox|toolbox|diagram|kanban|skills|tools|notes|news|projects|saved)$/);
+  setView(viewMatch ? viewMatch[1] : 'overview', false);
+}
+
+/* ===== READING DRAWER ===== */
+function syncDrawerBookmarkBtn(isSaved) {
+  $('drawer-bookmark-btn').classList.toggle('is-saved', isSaved);
+  $('drawer-bookmark-label').textContent = isSaved ? '已收藏' : '收藏';
+}
+
+function adjustProseSize(delta) {
+  state.proseSize = Math.max(13, Math.min(20, state.proseSize + delta));
+  document.documentElement.style.setProperty('--prose-size', `${state.proseSize}px`);
+  try { localStorage.setItem(KEYS.proseSize, String(state.proseSize)); } catch {}
+  showToast(`阅读字号：${state.proseSize}px`);
+}
+
+function openDrawerForItem(item) {
+  if (!item) return;
+  recordRecent(item._key);
+  bumpActivity(1);
+
+  const kindMap = { skill: 'AGENT SKILL', tool: 'AI TOOL', note: item._local ? '本地笔记' : 'KNOWLEDGE NOTE', news: '全球资讯', project: 'DEPLOYMENT' };
+  let rawMd = item.content || item.full_content || item.summary || '';
+  if (item._kind === 'news') {
+    const prefix = [];
+    if (item.source) prefix.push(`**来源**：${item.source}${item.time ? ` · ${formatNewsTime(item.time)}` : ''}`);
+    if (item.url) prefix.push(`**原文链接**：[${item.url}](${item.url})`);
+    if (prefix.length) rawMd = `${prefix.join('\n\n')}\n\n---\n\n${rawMd}`;
+  }
+  if (item._kind === 'project' && item.url) rawMd = `**线上地址**：[${item.url}](${item.url})\n\n---\n\n${rawMd}`;
+
+  const rendered = mdToHtml(rawMd);
+  state.activeItem = { key: item._key, item, rawMd, codeBlocks: rendered.codeBlocks };
+
+  $('drawer-type').textContent = kindMap[item._kind] || '文档';
+  $('drawer-readtime').textContent = estimateReadTime(rawMd);
+  $('drawer-title').textContent = item.title || '';
+  $('drawer-subtitle').textContent = item.desc || '';
+  $('drawer-subtitle').hidden = !item.desc;
+
+  const uniqueTags = [...new Set([...(item.tags || []), ...(item.stack || []), item.label, item.tier, item.category].filter(Boolean))];
+  $('drawer-tags').innerHTML = uniqueTags.map(t => `<span class="mini-tag">${escapeHtml(t)}</span>`).join('');
+
+  const bodyEl = $('drawer-body');
+  bodyEl.innerHTML = rendered.html || '<p>暂无正文内容。</p>';
+
+  const headings = bodyEl.querySelectorAll('h2');
+  const tocEl = $('drawer-toc');
+  if (headings.length >= 2) {
+    tocEl.hidden = false;
+    tocEl.innerHTML = [...headings].map(h => `<button type="button" class="toc-pill" data-scroll-id="${h.id}">${escapeHtml(h.textContent)}</button>`).join('');
+  } else {
+    tocEl.hidden = true;
+    tocEl.innerHTML = '';
+  }
+
+  bodyEl.querySelectorAll('.code-copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const blk = rendered.codeBlocks[Number(btn.getAttribute('data-code-idx'))];
+      if (blk) copyText(blk.code, '代码已复制');
+    });
+  });
+
+  const list = getCollectionByKind(item._kind);
+  const curIdx = list.findIndex(x => x._key === item._key);
+  const prevBtn = $('drawer-prev-btn');
+  const nextBtn = $('drawer-next-btn');
+  if (curIdx > 0) {
+    prevBtn.hidden = false;
+    prevBtn.textContent = `← ${list[curIdx - 1].title}`;
+    prevBtn.setAttribute('data-open-key', list[curIdx - 1]._key);
+  } else prevBtn.hidden = true;
+  if (curIdx !== -1 && curIdx < list.length - 1) {
+    nextBtn.hidden = false;
+    nextBtn.textContent = `${list[curIdx + 1].title} →`;
+    nextBtn.setAttribute('data-open-key', list[curIdx + 1]._key);
+  } else nextBtn.hidden = true;
+
+  syncDrawerBookmarkBtn(state.savedIds.has(item._key));
+  $('drawer-edit-btn').hidden = !item._local;
+  $('drawer-delete-btn').hidden = !item._local;
+  $('drawer-scroll').scrollTop = 0;
+  $('reader-progress-bar').style.width = '0%';
+
+  const backdrop = $('drawer-backdrop');
+  backdrop.classList.add('open');
+  backdrop.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+}
+
+function stopSpeech() {
+  try { window.speechSynthesis?.cancel(); } catch {}
+  const btn = $('drawer-speak-btn');
+  if (btn) { btn.classList.remove('active'); btn.textContent = '朗读'; }
+}
+
+function toggleSpeech() {
+  if (!('speechSynthesis' in window)) {
+    showToast('当前浏览器不支持语音朗读');
+    return;
+  }
+  const btn = $('drawer-speak-btn');
+  if (window.speechSynthesis.speaking) {
+    stopSpeech();
+    showToast('已停止朗读');
+    return;
+  }
+  if (!state.activeItem) return;
+  const plain = `${state.activeItem.item.title || ''}。${state.activeItem.rawMd.replace(/```[\s\S]*?```/g, ' 代码块 ').replace(/[#*`>\[\]()]/g, ' ')}`;
+  const utter = new SpeechSynthesisUtterance(plain.slice(0, 4000));
+  utter.lang = 'zh-CN';
+  utter.rate = 1.05;
+  utter.onend = stopSpeech;
+  utter.onerror = stopSpeech;
+  window.speechSynthesis.speak(utter);
+  if (btn) { btn.classList.add('active'); btn.textContent = '停止'; }
+  showToast('开始语音朗读');
+}
+
+function closeDrawer() {
+  stopSpeech();
+  const backdrop = $('drawer-backdrop');
+  backdrop.classList.remove('open');
+  backdrop.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+  state.activeItem = null;
+}
+
+/* ===== COMMAND PALETTE ===== */
+function getQuickCommands() {
+  return [
+    { _kind: 'cmd', title: '⚡ 切换明暗主题', desc: '深色工作室 ↔ 浅色纸质主题 (T)', run: toggleTheme },
+    { _kind: 'cmd', title: '⚡ 开始 / 暂停专注计时', desc: 'Deep Flow 番茄钟', run: toggleTimer },
+    { _kind: 'cmd', title: '⚡ 打开知识关联图谱', desc: '支持缩放、平移与拖拽节点 (G)', run: () => setView('graph') },
+    { _kind: 'cmd', title: '⚡ 打开代码与 Markdown 演算板', desc: 'HTML/CSS/JS 三栏实时沙盒与 Console (S)', run: () => setView('sandbox') },
+    { _kind: 'cmd', title: '⚡ 打开开发者随手工具箱', desc: 'JSON / Token / 正则 / 配色 / Base64 (B)', run: () => setView('toolbox') },
+    { _kind: 'cmd', title: '⚡ 打开架构与流程图绘图板', desc: '极简箭头语法实时生成矢量 SVG (D)', run: () => setView('diagram') },
+    { _kind: 'cmd', title: '⚡ 打开 Vibe 任务看板', desc: '拖拽推进灵感池 / 进行中 / 已上线 (K)', run: () => setView('kanban') },
+    { _kind: 'cmd', title: '⚡ 打开 Prompt 变量工坊', desc: '实时拼装并复制 Vibe Coding 提示词 (P)', run: () => setView('prompts') },
+    { _kind: 'cmd', title: '⚡ 进入分栏笔记工作台', desc: '左侧索引 + 右侧实时阅读', run: () => setView('notes') },
+    { _kind: 'cmd', title: '⚡ 新建个人知识笔记', desc: 'Markdown 编辑器 (N)', run: openNoteEditor }
+  ];
+}
+
+function executeCmdItem(chosen) {
+  if (!chosen) return;
+  if (chosen._kind === 'cmd' && typeof chosen.run === 'function') chosen.run();
+  else openDrawerForItem(chosen);
+}
+
+function openCommandPalette() {
+  openModal('cmd-backdrop');
+  $('cmd-input').value = '';
+  renderCommandResults('');
+  setTimeout(() => $('cmd-input').focus(), 20);
+}
+
+function renderCommandResults(query) {
+  const q = (query || '').trim().toLowerCase();
+  const cmds = getQuickCommands().filter(c => !q || `${c.title} ${c.desc}`.toLowerCase().includes(q));
+  const matches = getAllSearchableItems().filter(item => {
+    if (!q) return item._kind !== 'news';
+    return `${item.title || ''} ${item.desc || ''} ${item.summary || ''} ${item.label || ''} ${item.category || ''} ${(item.tags || []).join(' ')}`.toLowerCase().includes(q);
+  }).slice(0, 12);
+
+  const combined = q ? [...matches, ...cmds] : [...cmds.slice(0, 4), ...matches.slice(0, 10)];
+  state.cmdItems = combined;
+  state.cmdIndex = 0;
+
+  const wrap = $('cmd-results');
+  if (!combined.length) {
+    wrap.innerHTML = `<div class="empty-box" style="margin:8px">没有找到匹配「${escapeHtml(query)}」的内容</div>`;
+    return;
+  }
+
+  const kindNames = { cmd: '命令', skill: 'Skill', tool: '工具', note: '笔记', project: '项目', news: '资讯' };
+  wrap.innerHTML = combined.map((item, idx) =>
+    `<button type="button" class="cmd-item${idx === 0 ? ' selected' : ''}" data-cmd-idx="${idx}">` +
+      `<div><div class="cmd-item-title">${escapeHtml(item.title)}</div><div class="cmd-item-sub">${escapeHtml(item.desc || item.summary || '')}</div></div>` +
+      `<span class="cmd-item-badge">${escapeHtml(kindNames[item._kind] || '文档')}</span>` +
+    `</button>`
+  ).join('');
+}
+
+function updateCmdSelection(delta) {
+  if (!state.cmdItems.length) return;
+  state.cmdIndex = (state.cmdIndex + delta + state.cmdItems.length) % state.cmdItems.length;
+  $('cmd-results').querySelectorAll('.cmd-item').forEach((el, i) => {
+    el.classList.toggle('selected', i === state.cmdIndex);
+    if (i === state.cmdIndex) el.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+/* ===== MODALS & BACKUP ===== */
+function openModal(id) {
+  const el = $(id);
+  if (el) { el.classList.add('open'); el.setAttribute('aria-hidden', 'false'); }
+}
+
+function closeModal(id) {
+  const el = $(id);
+  if (el) { el.classList.remove('open'); el.setAttribute('aria-hidden', 'true'); }
+}
+
+function openNoteEditor(noteToEdit = null) {
+  openModal('note-backdrop');
+  $('note-form').reset();
+  state.editingNoteId = noteToEdit?.id || null;
+  $('editor-heading').textContent = state.editingNoteId ? '编辑本地知识笔记' : '新建个人知识笔记';
+  $('note-title').value = noteToEdit?.title || '';
+  $('note-label').value = noteToEdit?.label || 'Vibe Coding';
+  $('note-desc').value = noteToEdit?.desc || '';
+  $('note-content').value = noteToEdit?.content || '';
+  $('note-preview-box').hidden = true;
+  $('note-content').hidden = false;
+  $('note-preview-toggle').textContent = '预览渲染';
+  setTimeout(() => $('note-title').focus(), 20);
+}
+
+function openPromptModal() {
+  openModal('prompt-backdrop');
+  $('prompt-form').reset();
+  $('prompt-cat').value = 'VIBE CODING';
+  setTimeout(() => $('prompt-title').focus(), 20);
+}
+
+function exportNotesJson() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    localNotes: state.localNotes,
+    customPrompts: state.customPrompts,
+    savedIds: [...state.savedIds],
+    activityMap: state.activityMap,
+    kanbanTasks: kanbanController?.getTasks() || []
+  };
+  downloadFile('vibekb-studio-backup.json', JSON.stringify(payload, null, 2), 'application/json');
+  showToast('已导出完整工作室备份 JSON');
+}
+
+function importNotesJson(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(String(reader.result || '{}'));
+      if (Array.isArray(data.localNotes)) {
+        const ids = new Set(state.localNotes.map(n => n.id));
+        data.localNotes.forEach(n => { if (n?.id && !ids.has(n.id)) state.localNotes.push(n); });
+        persistLocalNotes();
+      }
+      if (Array.isArray(data.customPrompts)) {
+        const ids = new Set(state.customPrompts.map(p => p.id));
+        data.customPrompts.forEach(p => { if (p?.id && !ids.has(p.id)) state.customPrompts.push(p); });
+        persistCustomPrompts();
+      }
+      if (Array.isArray(data.savedIds)) {
+        data.savedIds.forEach(id => state.savedIds.add(id));
+        persistSaved();
+      }
+      if (data.activityMap && typeof data.activityMap === 'object') {
+        Object.keys(data.activityMap).forEach(k => {
+          state.activityMap[k] = Math.max(state.activityMap[k] || 0, Number(data.activityMap[k]) || 0);
+        });
+        try { localStorage.setItem(KEYS.activity, JSON.stringify(state.activityMap)); } catch {}
+      }
+      if (Array.isArray(data.kanbanTasks)) {
+        kanbanController?.importTasks(data.kanbanTasks);
+      }
+      renderAllSections();
+      graphController?.build(getGraphItems());
+      showToast('备份 JSON 导入成功');
+    } catch {
+      showToast('导入失败：JSON 格式无效');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function showMaintenanceGuide() {
+  openDrawerForItem({
+    _key: 'guide:maintenance',
+    _kind: 'note',
+    title: 'VIBE.KB Studio 架构与维护指南',
+    label: 'Architecture',
+    desc: '模块化 ES 结构、受保护 RSS 管线与长期知识沉淀方式。',
+    content: [
+      '## 1. 模块化代码结构',
+      '| 模块 | 职责 |',
+      '| --- | --- |',
+      '| `js/markdown.js` | 离线语法高亮引擎 + 表格/任务列表 Markdown 渲染 |',
+      '| `js/graph.js` | 支持缩放/平移/高亮搜索的 Canvas 力学知识图谱 |',
+      '| `js/sandbox.js` | HTML/CSS/JS 三栏实时沙盒 + Console 日志捕获 + `.html` 导出 |',
+      '| `js/app.js` | 主状态管理、分栏笔记、Prompt 工坊、⌘K 与 RSS 管线 |',
+      '',
+      '## 2. 数据持久维护',
+      '- 内置知识条目统一存放在 `data/knowledge.json`，与 370KB 备用新闻彻底分离。',
+      '- 浏览器本地新建的笔记与 Prompt 模板支持随时导出/导入 JSON 备份。'
+    ].join('\n')
+  });
+}
+
+/* ===== SCROLL RING & SPOTLIGHT ===== */
+function initScrollAndSpotlight() {
+  const btn = $('scroll-top-btn');
+  const ring = $('scroll-ring-fg');
+  window.addEventListener('scroll', () => {
+    const st = window.scrollY || document.documentElement.scrollTop;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const ratio = max > 0 ? Math.min(1, st / max) : 0;
+    if (btn) btn.hidden = st < 260;
+    if (ring) ring.style.strokeDashoffset = String(113.1 * (1 - ratio));
+  }, { passive: true });
+  btn?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+  document.addEventListener('pointermove', (e) => {
+    const card = e.target.closest('.spotlight-card');
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  }, { passive: true });
+}
+
+/* ===== EVENTS ===== */
+function bindEvents() {
+  document.addEventListener('click', (e) => {
+    const accentBtn = e.target.closest('[data-set-accent]');
+    if (accentBtn) { setAccent(accentBtn.getAttribute('data-set-accent')); return; }
+
+    const navBtn = e.target.closest('[data-view]');
+    if (navBtn) { e.preventDefault(); setView(navBtn.getAttribute('data-view')); return; }
+
+    const bmBtn = e.target.closest('[data-bookmark]');
+    if (bmBtn) { e.stopPropagation(); toggleBookmark(bmBtn.getAttribute('data-bookmark')); return; }
+
+    const compareBtn = e.target.closest('[data-compare]');
+    if (compareBtn) { e.stopPropagation(); toggleCompare(compareBtn.getAttribute('data-compare')); return; }
+
+    const copySkillBtn = e.target.closest('[data-quick-copy]');
+    if (copySkillBtn) {
+      e.stopPropagation();
+      const sItem = findItemByKey(copySkillBtn.getAttribute('data-quick-copy'));
+      if (sItem) copyText(sItem.content || sItem.title, '已复制 Skill 内容');
+      return;
+    }
+
+    const sbTabBtn = e.target.closest('[data-sb-tab]');
+    if (sbTabBtn) { sandboxController?.setTab(sbTabBtn.getAttribute('data-sb-tab')); return; }
+
+    const sbVpBtn = e.target.closest('[data-sb-vp]');
+    if (sbVpBtn) { sandboxController?.setViewport(sbVpBtn.getAttribute('data-sb-vp')); return; }
+
+    const skillTagBtn = e.target.closest('[data-skill-tag]');
+    if (skillTagBtn) { state.skillTag = skillTagBtn.getAttribute('data-skill-tag'); renderSkills(); return; }
+
+    const toolCatBtn = e.target.closest('[data-tool-cat]');
+    if (toolCatBtn) { state.toolCat = toolCatBtn.getAttribute('data-tool-cat'); renderTools(); return; }
+
+    const newsCatBtn = e.target.closest('[data-news-cat]');
+    if (newsCatBtn) {
+      state.newsCategory = newsCatBtn.getAttribute('data-news-cat');
+      state.newsPageSize = state.view === 'overview' ? 8 : 18;
+      renderNews();
+      return;
+    }
+
+    const newsLayoutBtn = e.target.closest('[data-news-layout]');
+    if (newsLayoutBtn) {
+      state.newsLayout = newsLayoutBtn.getAttribute('data-news-layout');
+      document.querySelectorAll('[data-news-layout]').forEach(b => b.classList.toggle('active', b === newsLayoutBtn));
+      renderNews();
+      return;
+    }
+
+    const graphFilterBtn = e.target.closest('[data-graph-filter]');
+    if (graphFilterBtn) {
+      document.querySelectorAll('[data-graph-filter]').forEach(b => b.classList.toggle('active', b === graphFilterBtn));
+      graphController?.setFilter(graphFilterBtn.getAttribute('data-graph-filter'), getGraphItems());
+      return;
+    }
+
+    const presetBtn = e.target.closest('.flow-preset');
+    if (presetBtn) { setTimerPreset(parseInt(presetBtn.getAttribute('data-mins'), 10)); return; }
+
+    const soundBtn = e.target.closest('[data-sound]');
+    if (soundBtn) {
+      const m = soundBtn.getAttribute('data-sound');
+      soundscapeController?.setMode(m);
+      document.querySelectorAll('[data-sound]').forEach(b => b.classList.toggle('active', b === soundBtn));
+      const names = { off: '已关闭白噪音', rain: '细雨白噪音已开启', brown: '深海低频白噪音已开启', drone: '工作室氛围音已开启' };
+      showToast(names[m] || m);
+      return;
+    }
+
+    const promptBtn = e.target.closest('[data-prompt-id]');
+    if (promptBtn) { state.activePromptId = promptBtn.getAttribute('data-prompt-id'); renderPromptWorkbench(); return; }
+
+    const tocBtn = e.target.closest('[data-scroll-id]');
+    if (tocBtn) { $(tocBtn.getAttribute('data-scroll-id'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+
+    const cmdBtn = e.target.closest('[data-cmd-idx]');
+    if (cmdBtn) {
+      const chosen = state.cmdItems[Number(cmdBtn.getAttribute('data-cmd-idx'))];
+      closeModal('cmd-backdrop');
+      executeCmdItem(chosen);
+      return;
+    }
+
+    const noteClick = e.target.closest('[data-note-click]');
+    if (noteClick) {
+      const key = noteClick.getAttribute('data-note-click');
+      const item = findItemByKey(key);
+      if (!item) return;
+      if (state.view === 'notes') {
+        state.selectedNoteKey = key;
+        bumpActivity(1);
+        renderNotes();
+      } else {
+        openDrawerForItem(item);
+      }
+      return;
+    }
+
+    const openEl = e.target.closest('[data-open-key]');
+    if (openEl) {
+      const item = findItemByKey(openEl.getAttribute('data-open-key'));
+      if (item) openDrawerForItem(item);
+    }
+  });
+
+  // Graph controls
+  $('graph-search-input').addEventListener('input', e => graphController?.setSearch(e.target.value));
+  $('graph-zoom-in').addEventListener('click', () => graphController?.zoomBy(1.2));
+  $('graph-zoom-out').addEventListener('click', () => graphController?.zoomBy(0.82));
+  $('graph-reset-btn').addEventListener('click', () => {
+    graphController?.resetCamera();
+    graphController?.build(getGraphItems());
+    showToast('已重置知识图谱视图');
+  });
+
+  // Prompt Workbench
+  $('wb-vars-grid').addEventListener('input', (e) => {
+    const varName = e.target.getAttribute('data-wb-var');
+    if (!varName) return;
+    const active = getAllPrompts().find(p => p.id === state.activePromptId);
+    if (!active) return;
+    state.promptValues[active.id] = state.promptValues[active.id] || {};
+    state.promptValues[active.id][varName] = e.target.value;
+    updatePromptOutput(active);
+  });
+  function renderPromptHistory() {
+    const bar = $('wb-history-bar');
+    const pills = $('wb-history-pills');
+    if (!bar || !pills) return;
+    if (!state.promptHistory.length) { bar.hidden = true; return; }
+    bar.hidden = false;
+    pills.innerHTML = state.promptHistory.map((h, i) =>
+      `<button type="button" class="recent-pill" data-wb-hist="${i}">${escapeHtml(h.title)} · ${escapeHtml(h.time)}</button>`
+    ).join('');
+  }
+
+  $('wb-history-pills')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-wb-hist]');
+    if (!btn) return;
+    const h = state.promptHistory[Number(btn.getAttribute('data-wb-hist'))];
+    if (h) copyText(h.text, `已重新复制「${h.title}」`);
+  });
+
+  $('wb-copy-btn').addEventListener('click', () => {
+    const active = getAllPrompts().find(p => p.id === state.activePromptId);
+    if (active) {
+      const compiled = compilePrompt(active);
+      copyText(compiled, '已复制最终 Prompt');
+      state.promptHistory = [
+        { title: active.title, text: compiled, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
+        ...state.promptHistory
+      ].slice(0, 4);
+      renderPromptHistory();
+      bumpActivity(1);
+    }
+  });
+  $('wb-delete-btn').addEventListener('click', () => {
+    state.customPrompts = state.customPrompts.filter(p => p.id !== state.activePromptId);
+    persistCustomPrompts();
+    state.activePromptId = DEFAULT_PROMPTS[0].id;
+    renderPromptWorkbench();
+    showToast('已删除自定义模板');
+  });
+
+  // Sandbox buttons
+  $('sb-preset-btn').addEventListener('click', () => sandboxController?.cyclePreset());
+  $('sb-copy-btn').addEventListener('click', () => copyText(sandboxController?.getActiveCode() || '', '已复制当前代码'));
+  $('sb-download-btn').addEventListener('click', () => sandboxController?.downloadHtml());
+  $('sb-save-note-btn').addEventListener('click', () => sandboxController?.saveAsNote());
+  $('sb-clear-console').addEventListener('click', () => sandboxController?.clearConsole());
+
+  // Notes split-pane & search & backup
+  $('notes-search-input').addEventListener('input', e => { state.notesQuery = e.target.value; renderNotes(); });
+  $('nr-download-md').addEventListener('click', () => {
+    const note = findItemByKey(state.selectedNoteKey);
+    if (note) { downloadFile(`${note.title || 'note'}.md`, `# ${note.title}\n\n${note.content || ''}`); showToast('已导出 .md 文件'); }
+  });
+  $('nr-open-drawer').addEventListener('click', () => {
+    const note = findItemByKey(state.selectedNoteKey);
+    if (note) openDrawerForItem(note);
+  });
+  $('export-notes-btn').addEventListener('click', exportNotesJson);
+  $('import-notes-btn').addEventListener('click', () => $('import-json-input').click());
+  $('import-json-input').addEventListener('change', (e) => {
+    if (e.target.files?.[0]) { importNotesJson(e.target.files[0]); e.target.value = ''; }
+  });
+
+  // Topbar & Hero & Timer
+  $('theme-toggle').addEventListener('click', toggleTheme);
+  $('cmd-trigger').addEventListener('click', openCommandPalette);
+  $('hero-search-btn').addEventListener('click', openCommandPalette);
+  $('shortcuts-btn').addEventListener('click', () => openModal('shortcuts-backdrop'));
+  $('shortcuts-close-btn').addEventListener('click', () => closeModal('shortcuts-backdrop'));
+  $('shortcuts-backdrop').addEventListener('click', e => { if (e.target === $('shortcuts-backdrop')) closeModal('shortcuts-backdrop'); });
+  $('topbar-timer-pill').addEventListener('click', toggleTimer);
+  $('flow-toggle-btn').addEventListener('click', toggleTimer);
+  $('flow-reset-btn').addEventListener('click', () => setTimerPreset(Math.round(state.timerTotal / 60)));
+  $('sound-volume')?.addEventListener('input', e => soundscapeController?.setVolume(e.target.value));
+  $('open-note-editor').addEventListener('click', () => openNoteEditor());
+  $('section-add-note-btn').addEventListener('click', () => openNoteEditor());
+  $('add-prompt-btn').addEventListener('click', openPromptModal);
+  $('add-guide-btn').addEventListener('click', showMaintenanceGuide);
+
+  // Compare dock & modal
+  $('compare-clear-btn').addEventListener('click', () => { state.compareIds = []; renderTools(); renderCompareDock(); });
+  $('compare-open-btn').addEventListener('click', openCompareModal);
+  $('compare-close-btn').addEventListener('click', () => closeModal('compare-backdrop'));
+  $('compare-backdrop').addEventListener('click', e => { if (e.target === $('compare-backdrop')) closeModal('compare-backdrop'); });
+
+  // News controls
+  $('news-search-input').addEventListener('input', e => { state.newsQuery = e.target.value; renderNews(); });
+  $('news-load-more').addEventListener('click', () => {
+    if (state.view === 'overview') { state.newsPageSize = 24; setView('news'); }
+    else { state.newsPageSize += 16; renderNews(); }
+  });
+  $('news-refresh-btn').addEventListener('click', () => {
+    const btn = $('news-refresh-btn');
+    const icon = btn.querySelector('.refresh-icon');
+    btn.disabled = true;
+    icon?.classList.add('spinning');
+    loadNews(true).then(() => { renderNews(); showToast('已同步最新全球资讯'); })
+      .finally(() => { btn.disabled = false; icon?.classList.remove('spinning'); });
+  });
+
+  // Drawer
+  $('drawer-close-btn').addEventListener('click', closeDrawer);
+  $('drawer-backdrop').addEventListener('click', e => { if (e.target === $('drawer-backdrop')) closeDrawer(); });
+  $('drawer-font-dec').addEventListener('click', () => adjustProseSize(-1));
+  $('drawer-font-inc').addEventListener('click', () => adjustProseSize(1));
+  $('drawer-wide-btn').addEventListener('click', () => {
+    const w = $('reader-drawer').classList.toggle('wide');
+    $('drawer-wide-btn').classList.toggle('active', w);
+  });
+  $('drawer-bookmark-btn').addEventListener('click', () => { if (state.activeItem) toggleBookmark(state.activeItem.key); });
+  $('drawer-copy-btn').addEventListener('click', () => { if (state.activeItem) copyText(state.activeItem.rawMd, '已复制 Markdown 原文'); });
+  $('drawer-speak-btn')?.addEventListener('click', toggleSpeech);
+  $('drawer-download-btn').addEventListener('click', () => {
+    if (!state.activeItem) return;
+    const title = state.activeItem.item.title || 'document';
+    downloadFile(`${title}.md`, `# ${title}\n\n${state.activeItem.rawMd}`);
+    showToast('已下载 .md 文件');
+  });
+  $('drawer-print-btn')?.addEventListener('click', () => window.print());
+  $('drawer-edit-btn')?.addEventListener('click', () => {
+    if (!state.activeItem?.item?._local) return;
+    const note = state.activeItem.item;
+    closeDrawer();
+    openNoteEditor(note);
+  });
+  $('drawer-delete-btn').addEventListener('click', () => {
+    if (!state.activeItem?.item?._local) return;
+    const id = state.activeItem.item.id;
+    state.localNotes = state.localNotes.filter(n => n.id !== id);
+    state.savedIds.delete(`local:${id}`);
+    persistLocalNotes();
+    persistSaved();
+    closeDrawer();
+    renderAllSections();
+    graphController?.build(getGraphItems());
+    showToast('已删除本地笔记');
+  });
+  $('drawer-scroll').addEventListener('scroll', () => {
+    const el = $('drawer-scroll');
+    const max = el.scrollHeight - el.clientHeight;
+    $('reader-progress-bar').style.width = `${max > 0 ? Math.min(100, (el.scrollTop / max) * 100) : 0}%`;
+  });
+
+  // Command palette
+  $('cmd-backdrop').addEventListener('click', e => { if (e.target === $('cmd-backdrop')) closeModal('cmd-backdrop'); });
+  $('cmd-input').addEventListener('input', e => renderCommandResults(e.target.value));
+  $('cmd-input').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); updateCmdSelection(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); updateCmdSelection(-1); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      const item = state.cmdItems[state.cmdIndex];
+      closeModal('cmd-backdrop');
+      executeCmdItem(item);
+    }
+  });
+
+  // Note editor
+  $('note-close-btn').addEventListener('click', () => closeModal('note-backdrop'));
+  $('note-cancel-btn').addEventListener('click', () => closeModal('note-backdrop'));
+  $('note-backdrop').addEventListener('click', e => { if (e.target === $('note-backdrop')) closeModal('note-backdrop'); });
+  $('note-preview-toggle').addEventListener('click', () => {
+    const ta = $('note-content');
+    const preview = $('note-preview-box');
+    if (!preview.hidden) {
+      preview.hidden = true; ta.hidden = false; $('note-preview-toggle').textContent = '预览渲染';
+    } else {
+      preview.innerHTML = mdToHtml(ta.value).html || '<p style="color:var(--text-muted)">暂无内容</p>';
+      preview.hidden = false; ta.hidden = true; $('note-preview-toggle').textContent = '返回编辑';
+    }
+  });
+  $('note-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = $('note-title').value.trim();
+    const label = $('note-label').value.trim() || 'Vibe Coding';
+    const desc = $('note-desc').value.trim();
+    const content = $('note-content').value.trim();
+    if (!title || !content) return;
+    const resolvedDesc = desc || content.replace(/[#*`>\-]/g, '').slice(0, 72);
+    if (state.editingNoteId) {
+      const idx = state.localNotes.findIndex(n => n.id === state.editingNoteId);
+      if (idx !== -1) {
+        state.localNotes[idx] = { ...state.localNotes[idx], title, label, desc: resolvedDesc, content, updatedAt: new Date().toISOString() };
+      }
+      state.editingNoteId = null;
+      showToast('本地笔记已更新');
+    } else {
+      state.localNotes.unshift({
+        id: `local-${Date.now()}`,
+        title, label, desc: resolvedDesc, content,
+        createdAt: new Date().toISOString()
+      });
+      showToast('新笔记已保存到本地并加入知识图谱');
+    }
+    persistLocalNotes();
+    bumpActivity(2);
+    closeModal('note-backdrop');
+    renderAllSections();
+    graphController?.build(getGraphItems());
+  });
+
+  // Prompt template editor
+  $('prompt-close-btn').addEventListener('click', () => closeModal('prompt-backdrop'));
+  $('prompt-cancel-btn').addEventListener('click', () => closeModal('prompt-backdrop'));
+  $('prompt-backdrop').addEventListener('click', e => { if (e.target === $('prompt-backdrop')) closeModal('prompt-backdrop'); });
+  $('prompt-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = $('prompt-title').value.trim();
+    const cat = $('prompt-cat').value.trim() || 'VIBE CODING';
+    const body = $('prompt-body').value.trim();
+    if (!title || !body) return;
+    const tpl = { id: `custom-${Date.now()}`, category: cat.toUpperCase(), title, body, _custom: true };
+    state.customPrompts.unshift(tpl);
+    persistCustomPrompts();
+    bumpActivity(2);
+    state.activePromptId = tpl.id;
+    closeModal('prompt-backdrop');
+    renderPromptWorkbench();
+    showToast('自定义 Prompt 模板已保存');
+  });
+
+  // Global keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    const tag = e.target?.tagName || '';
+    const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable;
+
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if ($('cmd-backdrop').classList.contains('open')) closeModal('cmd-backdrop');
+      else openCommandPalette();
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      ['cmd-backdrop', 'note-backdrop', 'prompt-backdrop', 'compare-backdrop', 'shortcuts-backdrop'].forEach(id => {
+        if ($(id)?.classList.contains('open')) closeModal(id);
+      });
+      if ($('drawer-backdrop')?.classList.contains('open')) closeDrawer();
+      return;
+    }
+
+    if (inInput) return;
+
+    const k = e.key.toLowerCase();
+    if (e.key === '/') { e.preventDefault(); openCommandPalette(); }
+    else if (e.key === '?') { e.preventDefault(); openModal('shortcuts-backdrop'); }
+    else if (k === 'n') { e.preventDefault(); openNoteEditor(); }
+    else if (k === 't') { e.preventDefault(); toggleTheme(); }
+    else if (k === 'g') { e.preventDefault(); setView('graph'); }
+    else if (k === 'p') { e.preventDefault(); setView('prompts'); }
+    else if (k === 's') { e.preventDefault(); setView('sandbox'); }
+    else if (k === 'b') { e.preventDefault(); setView('toolbox'); }
+    else if (k === 'd') { e.preventDefault(); setView('diagram'); }
+    else if (k === 'k') { e.preventDefault(); setView('kanban'); }
+    else if (k === 'h') { e.preventDefault(); setView('overview'); }
+  });
+
+  window.addEventListener('hashchange', applyHashRoute);
+}
+
+/* ===== INIT ===== */
+function init() {
+  loadLocalState();
+  persistSaved();
+  renderTimerUI();
+  initScrollAndSpotlight();
+
+  graphController = createKnowledgeGraph({
+    canvas: $('knowledge-graph-canvas'),
+    tooltip: $('graph-tooltip'),
+    onSelectItem: openDrawerForItem
+  });
+
+  sandboxController = createSandbox({
+    editor: $('sb-editor'),
+    iframe: $('sb-iframe'),
+    mdPreview: $('sb-md-preview'),
+    consoleEl: $('sb-console'),
+    statusEl: $('sb-status'),
+    onToast: showToast,
+    onSaveAsNote: ({ title, label, desc, content }) => {
+      state.localNotes.unshift({ id: `local-${Date.now()}`, title, label, desc, content, createdAt: new Date().toISOString() });
+      persistLocalNotes();
+      bumpActivity(2);
+      renderAllSections();
+      graphController?.build(getGraphItems());
+      showToast('已将演算板内容存为本地笔记');
+    }
+  });
+
+  createToolbox({
+    container: $('vibe-toolbox'),
+    onCopy: copyText,
+    onToast: showToast
+  });
+
+  soundscapeController = createSoundscape();
+
+  kanbanController = createKanban({
+    container: $('vibe-kanban'),
+    onShip: () => bumpActivity(2),
+    onToast: showToast
+  });
+
+  createDiagramStudio({
+    container: $('vibe-diagram'),
+    onToast: showToast,
+    onSaveAsNote: ({ title, label, desc, content }) => {
+      state.localNotes.unshift({ id: `local-${Date.now()}`, title, label, desc, content, createdAt: new Date().toISOString() });
+      persistLocalNotes();
+      bumpActivity(2);
+      renderAllSections();
+      graphController?.build(getGraphItems());
+      showToast('已将架构图 DSL 存为本地笔记');
+    }
+  });
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  bindEvents();
+
+  loadKnowledgeData().then(() => {
+    applyHashRoute();
+    renderAllSections();
+    graphController.build(getGraphItems());
+    graphController.start();
+  });
+
+  loadNews(false).then(() => renderNews());
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();

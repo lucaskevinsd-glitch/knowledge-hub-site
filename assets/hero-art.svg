@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 640" fill="none" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="amberGlow" cx="78%" cy="32%" r="52%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
+      <stop offset="45%" stop-color="#d97706" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#0b0c0e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="emeraldGlow" cx="22%" cy="82%" r="44%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0b0c0e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassPlane1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.01"/>
+    </linearGradient>
+    <linearGradient id="amberEdge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.65"/>
+      <stop offset="50%" stop-color="#f59e0b" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="archGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(255,255,255,0.035)" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1440" height="640" fill="url(#archGrid)"/>
+  <rect width="1440" height="640" fill="url(#amberGlow)"/>
+  <rect width="1440" height="640" fill="url(#emeraldGlow)"/>
+
+  <!-- Architectural Smoked Glass Monoliths -->
+  <g opacity="0.85">
+    <polygon points="820,40 1240,120 1160,540 740,460" fill="url(#glassPlane1)" stroke="url(#amberEdge)" stroke-width="1"/>
+    <polygon points="940,-20 1380,80 1290,480 850,380" fill="url(#glassPlane1)" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+    <circle cx="1090" cy="240" r="190" stroke="rgba(245,158,11,0.16)" stroke-width="1" stroke-dasharray="4 8"/>
+    <circle cx="1090" cy="240" r="126" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+    <line x1="680" y1="620" x2="1360" y2="60" stroke="url(#amberEdge)" stroke-width="1.2"/>
+    <circle cx="1090" cy="240" r="4" fill="#f59e0b"/>
+    <circle cx="964" cy="240" r="2.5" fill="#fbbf24" opacity="0.7"/>
+    <circle cx="1216" cy="240" r="2.5" fill="#10b981" opacity="0.7"/>
+  </g>
+</svg>

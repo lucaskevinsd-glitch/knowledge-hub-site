@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { escapeHtml, estimateReadTime, highlightCode, mdToHtml } from '../js/markdown.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, '..');
+
+test('data/knowledge.json has valid structured collections', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'data/knowledge.json'), 'utf8'));
+  assert.ok(Array.isArray(data.ai_skills) && data.ai_skills.length >= 5);
+  assert.ok(Array.isArray(data.ai_tools) && data.ai_tools.length >= 6);
+  assert.ok(Array.isArray(data.knowledge_base) && data.knowledge_base.length >= 6);
+  assert.ok(Array.isArray(data.deployments) && data.deployments.length >= 4);
+
+  for (const tool of data.ai_tools) {
+    assert.ok(tool.title && tool.label && tool.tier && tool.bestFor, `tool ${tool.id} missing structured fields`);
+  }
+  for (const dep of data.deployments) {
+    assert.ok(dep.title && dep.desc && Array.isArray(dep.stack), `deployment ${dep.id} missing fields`);
+  }
+});
+
+test('data/fallback-news.json is a non-empty array', () => {
+  const news = JSON.parse(fs.readFileSync(path.join(root, 'data/fallback-news.json'), 'utf8'));
+  assert.ok(Array.isArray(news) && news.length > 50);
+});
+
+test('markdown engine escapes XSS and renders headings, tables, tasks, and syntax highlighted code', () => {
+  assert.equal(escapeHtml('<script>alert("x")</script>'), '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
+  assert.match(estimateReadTime('hello world'), /min read$/);
+
+  const hl = highlightCode('const x = "vibe"; // ok', 'js');
+  assert.ok(hl.includes('tok-keyword'));
+  assert.ok(hl.includes('tok-string'));
+  assert.ok(hl.includes('tok-comment'));
+
+  const md = [
+    '## Section One',
+    '- [x] Done task',
+    '- [ ] Open task',
+    '',
+    '| Key | Val |',
+    '| --- | --- |',
+    '| A | 1 |',
+    '',
+    '```js',
+    'const ok = true;',
+    '```'
+  ].join('\n');
+
+  const { html, codeBlocks } = mdToHtml(md);
+  assert.ok(html.includes('<h2 id="doc-h-0">Section One</h2>'));
+  assert.ok(html.includes('task-box checked'));
+  assert.ok(html.includes('<table class="md-table">'));
+  assert.ok(html.includes('tok-keyword'));
+  assert.equal(codeBlocks.length, 1);
+  assert.equal(codeBlocks[0].lang, 'js');
+});
+
+test('index.html wires ES module entry and all critical studio anchors', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(html.includes('type="module" src="js/app.js'));
+  const requiredIds = [
+    'knowledge-graph-canvas',
+    'prompt-template-list',
+    'sb-editor',
+    'sb-iframe',
+    'sb-console',
+    'heatmap-grid',
+    'notes-reader-pane',
+    'compare-dock',
+    'compare-backdrop',
+    'drawer-backdrop',
+    'cmd-backdrop'
+  ];
+  for (const id of requiredIds) {
+    assert.ok(html.includes(`id="${id}"`), `Missing DOM element #${id}`);
+  }
+});
+
+import { formatJsonSafe, estimateTokens, testRegexSafe, hexToRgb, contrastRatio } from '../js/toolbox.js';
+
+test('toolbox utilities: JSON, tokens, regex, and WCAG contrast ratio', () => {
+  const okJson = formatJsonSafe('{"a":1,"b":2}', 2);
+  assert.equal(okJson.ok, true);
+  assert.equal(okJson.keys, 2);
+  assert.equal(formatJsonSafe('{bad}').ok, false);
+
+  const tok = estimateTokens('你好世界 hello world');
+  assert.equal(tok.cjk, 4);
+  assert.ok(tok.tokens >= 6);
+  assert.equal(tok.costs.length, 3);
+
+  const rx = testRegexSafe('\\{\\{([^{}]+)\\}\\}', 'g', 'Hello {{name}} from {{city}}');
+  assert.equal(rx.ok, true);
+  assert.equal(rx.matches.length, 2);
+  assert.ok(rx.highlighted.includes('<mark class="rx-hit">{{name}}</mark>'));
+  assert.equal(testRegexSafe('[unclosed', 'g', 'abc').ok, false);
+
+  assert.deepEqual(hexToRgb('#f59e0b'), { r: 245, g: 158, b: 11 });
+  const ratio = contrastRatio('#f59e0b', '#0b0c0e');
+  assert.ok(ratio > 8, `Expected high contrast ratio on obsidian, got ${ratio}`);
+});
+
+import { moveTaskInList } from '../js/tasks.js';
+
+test('kanban task movement & PWA manifest integrity', () => {
+  const sample = [{ id: '1', col: 'backlog' }, { id: '2', col: 'doing' }];
+  const moved = moveTaskInList(sample, '1', 'done');
+  assert.equal(moved[0].col, 'done');
+  assert.equal(moved[1].col, 'doing');
+  assert.equal(sample[0].col, 'backlog'); // immutable
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.short_name, 'VIBE.KB');
+  assert.ok(fs.existsSync(path.join(root, 'assets/favicon.svg')));
+});
+
+import { parseDiagramDsl, renderDiagramSvg } from '../js/diagram.js';
+
+test('architecture diagram DSL parser & vector SVG renderer + service worker', () => {
+  const parsed = parseDiagramDsl('Client [Browser] -> API [Worker] -> DB [KV]');
+  assert.equal(parsed.nodes.length, 3);
+  assert.equal(parsed.edges.length, 2);
+  assert.equal(parsed.nodes[0].sub, 'Browser');
+
+  const svg = renderDiagramSvg('A [Start] -> B [End]', 'LR');
+  assert.ok(svg.startsWith('<svg '));
+  assert.ok(svg.includes('Start') && svg.includes('End') && svg.includes('dg-arrow'));
+  assert.ok(fs.existsSync(path.join(root, 'sw.js')));
+});

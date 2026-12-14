@@ -1,0 +1,331 @@
+{
+  "ai_skills": [
+    {
+      "id": "vibe-website-design",
+      "label": "Vibe Web Design",
+      "label_color": "#0f766e",
+      "title": "Vibe 网站设计生产线",
+      "desc": "从 vibe coding 视频提炼：审美参考 → 骨架 → AI 迭代 → 签名动效 → 上线。个人站/落地页/作品集一键可复用。",
+      "tags": [
+        "VibeCoding",
+        "Stitch",
+        "Codex",
+        "Claude Code",
+        "Kimi",
+        "GSAP",
+        "Portfolio",
+        "Landing"
+      ],
+      "gradient": "linear-gradient(135deg, #0f766e 0%, #2dd4bf 45%, #99f6e4 100%)",
+      "content": "## 技能定位\n\n把 vibe coding 视频里的「好看网站」做法，收成可复用的建站生产线：\n\n**审美参考 → 信息架构骨架 → AI 搭建 → 截图迭代打磨 → 单一签名动效 → 性能与上线**\n\n适合：个人作品集、落地页、创意展示站。不适合：重表单后台 / 企业级 CRUD。\n\n---\n\n## 核心原则\n\n好看的网站不是一次生成的，而是：\n\n1. **明确审美方向**（1 句话能说清）\n2. **模块结构先于装饰**\n3. **用截图 + 参考图反复喂 AI**\n4. **只保留 1 个签名交互**\n5. **上线前压体积与移动端**\n\n---\n\n## 六阶段工作流\n\n### Phase 0 · Brief（2 分钟）\n\n开工前先锁定：\n\n- **Purpose**：求职 / 卖产品 / 作品展示 / 品牌气质\n- **Audience**：3 秒内谁会看懂\n- **Tone（只选 1 个主调）**：editorial / dark tech / soft luxury / playful experimental / brutalist\n- **Modules**：如 Hero · Work · About · Process · Contact\n- **Signature moment**：用户记住的那一个点（视频 Hero、蜘蛛指针、液体网格、滚动叙事…）\n\n缺一项就默认补齐，不要空着开工。\n\n### Phase 1 · 偷审美，不偷布局\n\n不要凭空发明「高级感」：\n\n1. 收 2～5 个参考（Awwwards、个人站、品牌站、Linear/Apple 级质感）\n2. 每个参考只抽取：色板 / 字号对比 / 疏密 / 一个动效点子\n3. 用一句话命名方向，例如：*dark editorial portfolio with sticky work rail*\n\n### Phase 2 · 先骨架（可以丑）\n\n对 Codex / Claude Code / Kimi / Cursor 明确说：**STRUCTURE ONLY**。\n\n- 语义分区、CSS 变量、响应式单栏\n- 不纠结动效、插图、花活\n- 检查：H1 层级、模块顺序、移动端可滚动、有 CTA\n\n### Phase 3 · 视觉迭代环（好看发生在这里）\n\n循环 3～8 轮：\n\n1. 截当前界面\n2. 附 1 张参考图或风格备注\n3. 用标注式反馈（一次只改一类：字体 / 颜色 / 间距 / 构图）\n4. 再生成 → 再截图\n\n### Phase 4 · 签名动效 / 媒体\n\n只加 **一个** 主交互：\n\n- **全幅循环视频** — 品牌 / 产品 / 生活方式\n- **Canvas / WebGL / 指针特效** — 实验个人站\n- **滚动叙事（pin + scrub）** — 案例型作品集\n- **GSAP 过渡 + 磁吸按钮** — 机构 / SaaS 营销\n- **改造开源视觉组件** — 要速度也要独特\n\n规则：自定义缓动；优先 transform/opacity；遵守 `prefers-reduced-motion`；视频静音循环 + poster。\n\n### Phase 5 · 性能与上线\n\n- 压缩 Hero 媒体、字体子集\n- 移动端无横向溢出，点击区域够大\n- 正文对比度可读\n- 部署 Vercel / Cloudflare Pages / 静态托管\n- 真实文案替换 lorem\n\n---\n\n## 工具路由\n\n- **提示词/草图出 UI** → Google Stitch → 导出代码/Figma\n- **从 Brief 到整站迭代** → Codex / Claude Code / Kimi / Cursor\n- **更深视觉系统** → frontend-design / high-end-visual-design\n- **组件色板查询** → ui-ux-pro-max\n- **实验特效** → 开源 demo 改造（按需署名）\n\n### Stitch 快路径\n\n1. 打开 stitch.withgoogle.com 并登录\n2. 选 Web / Mobile；Standard（文本）或 Experimental（线框）\n3. 结构化 Prompt → 生成 → 对话式改\n4. 导出 HTML/CSS 或 Figma → 用代码 Agent 收尾\n\n---\n\n## 页面配方\n\n### 个人作品集\n\nNav · Hero · Selected Work · About · Contact\n\n签名可选：自定义指针、作品 hover 预览、滚动进度\n\n### SaaS / 产品落地页\n\nNav+CTA · Hero · Logo bar · Features · Social proof · Pricing · Final CTA\n\n签名可选：产品视频、mesh 渐变、island 导航\n\n### 实验展示站\n\n全屏舞台 + 极简 chrome + 主交互即产品\n\n**先做交互原型，再包内容壳**\n\n---\n\n## Prompt 速用包\n\n### 审美锁定\n\n```\nYou are a senior web designer-engineer.\nAesthetic: [一句话方向].\nReferences: [色/字/间距/动效].\nAvoid: Inter, Roboto, 紫白 AI SaaS 模板, 普通三列 feature, 硬阴影.\n```\n\n### 只搭骨架\n\n```\nSTRUCTURE ONLY. Semantic HTML + CSS variables:\n--bg --fg --muted --accent --radius --space-1..6 --font-display --font-body\nSections: [...]. Mobile-first. No animation libraries.\n```\n\n### 视觉精修\n\n```\nVisual pass only. Keep IA.\nIncrease type contrast, airy spacing, nested card shells,\nhairline borders, soft ambient shadows only.\n```\n\n### 加签名动效\n\n```\nAdd ONE signature interaction: [描述].\nUse [GSAP/CSS/canvas]. Honor prefers-reduced-motion. Target 60fps mid mobile.\n```\n\n---\n\n## 反模式（立刻失败）\n\n- 没有参考就开始「做高级」\n- 只说「做一个好看的现代网站」却不写模块/调性\n- 先装饰后结构\n- 五个动效抢戏\n- 未压缩的自动播放视频\n- 1:1 抄商业品牌给客户用\n- 带着 lorem 和坏掉的移动端上线\n- 相信 AI 一稿过\n\n---\n\n## 交付自检\n\n1. 审美方向能一句话说清\n2. 模块与 Brief 对齐\n3. 只有一个签名瞬间\n4. 移动端 OK\n5. 性能 OK\n6. 一键可构建/可部署\n\n---\n\n## 来源笔记\n\n提炼自 vibe 建站视频与实操：\n\n- DesignTim / Viktor Oddy 路线 · **Google Stitch** 出 UI 再落地\n- 小羊同学 · **Codex** 作品集：需求 → 骨架 → 截图标注迭代 → 动效 → 部署\n- 瑞哥那 · 找高级参考 → AI 复刻方向 → 视频材质 → 细节\n- Eiddie · 实验站：**vibe + 开源交互**，一个强签名比满屏模板更有记忆点\n\n---\n\n## Agent 输出约定\n\n用户说「帮我做网站」时，回复按此顺序：\n\n1. **Direction**（一句审美）\n2. **IA**（模块列表）\n3. **Signature moment**\n4. **Stack**\n5. **Build**（代码或迭代计划）\n6. **Next polish**（下一轮改什么）\n\n不要丢一堆无样式 boilerplate 就说做完了。\n"
+    },
+    {
+      "id": "cangjie-skill",
+      "label": "Cangjie / 仓颉",
+      "label_color": "#b45309",
+      "title": "Cangjie：长内容蒸馏成 Agent Skills",
+      "desc": "把书、长视频、播客等高价值内容蒸馏成可执行、可组合、可压测的 AI Skill 包（RIA-TV++）。",
+      "tags": [
+        "Cangjie",
+        "拆书",
+        "知识蒸馏",
+        "RIA-TV++",
+        "Agent Skills",
+        "Claude Code",
+        "Cursor",
+        "MIT"
+      ],
+      "gradient": "linear-gradient(135deg, #92400e 0%, #f59e0b 50%, #fde68a 100%)",
+      "content": "## 这是什么\n\n**Cangjie Skill（仓颉）** 是一个「元 Skill」：把高价值长内容蒸馏成 **Agent 可直接调用的技能包**。\n\n仓库：https://github.com/kangarooking/cangjie-skill  \nStars：约 4.5k · License：MIT · 平台：Claude Code / Cursor / OpenClaw 等\n\n一句话：\n\n> **不是写读后感，而是把书里的方法论拆成可执行、可组合、可压力测试的 AI Skills。**\n\n「书」在这里泛指：纸书、长视频转写、播客稿、课程、访谈、长文、资料集。\n\n---\n\n## 解决什么痛点\n\n- 读了很多书 / 看了很多视频，知识停在「看过」，决策时用不上\n- 摘要/笔记只是压缩，不是结构化复用——仍不知道「什么时候用什么」\n- 一本书里真正值得做成工具的只有一小部分，需要严格筛选\n- 传统读书法服务人类阅读；Agent 需要的是 **触发条件 + 执行步骤 + 边界**\n\n---\n\n## 和相近项目的区别\n\n| 项目 | 做什么 |\n|------|--------|\n| **cangjie-skill** | 蒸馏「写下来的方法论」→ 可调用 skill 包 |\n| nuwa-skill | 蒸馏「人」→ 风格/人设角色扮演 |\n| darwin-skill | skill 自动进化 / 测试迭代 |\n| 普通摘要 | 压缩文本，不产出可执行模块 |\n\n---\n\n## 核心方法：RIA-TV++\n\n七阶段流水线（严格按序）：\n\n1. **Adler 整书理解** → `BOOK_OVERVIEW.md`（结构/解释/批判/应用）\n2. **5 路并行提取** → 框架 / 原则 / 案例 / 反例 / 术语候选池\n3. **三重验证筛选** → 交叉证据 ≥2、可预测新问题、非常识；通过率约 25–50%\n4. **RIA++ 构造** → 每个 skill 六维：R 原句 / I 转述 / A1 书中案例 / A2 未来触发场景 / E 执行步骤 / B 边界盲点\n5. **Zettelkasten 链接** → `INDEX.md` 依赖与组合关系\n6. **压力测试** → `test-prompts.json`（含诱饵题）；失败回炉\n7. **交付** → `DIGEST.md` 精华长文 + 安装到 skills 目录\n\n命名拆解：\n\n- **RIA**：阅读 / 阐释 / 据为己用\n- **TV**：Triple Verification 三重验证\n- **++**：面向 Agent 的 E（执行）+ B（边界）\n\n---\n\n## 典型输入 / 输出\n\n### 你说\n\n「把《穷查理宝典》拆成 skill」  \n「把这个 B 站长视频蒸馏成可复用技能」  \n「distill this book into skills」\n\n### 它产出（不是一篇总结）\n\n```\nbooks/<slug>/\n├── BOOK_OVERVIEW.md\n├── INDEX.md\n├── GLOSSARY.md\n├── DIGEST.md\n├── verified.md\n├── <skill-a>/SKILL.md + test-prompts.json\n├── <skill-b>/...\n```\n\n每个原子 skill 带：何时触发、怎么做、边界在哪、和别的 skill 如何组合。\n\n---\n\n## 已蒸馏示例（官方列表节选）\n\n- 巴菲特股东信 → 20 skills\n- 穷查理宝典 / 影响力 / 传染 / 1000 个铁杆粉丝\n- 段永平问答、爆款文案、X 增长实战\n- 毛选、孙子兵法、周易、黄帝内经 等\n\n完整列表见仓库 README。\n\n---\n\n## 怎么用（Agent 侧）\n\n1. 安装到 Claude Code / Cursor 的 skills 目录（克隆或复制 `SKILL.md` + `methodology/` + `extractors/` + `templates/`）\n2. 准备 **源文本**（PDF/EPUB/TXT/字幕/转写）；视频建议先转写再蒸馏\n3. 对 Agent 说：把《XX》/ 这份转写 **蒸馏成 skill 包**\n4. 按阶段确认骨架 → 筛选 → 测试 → 安装\n\n**不要**在没有源文本时让模型「凭记忆拆书」。\n\n---\n\n## 什么时候值得用\n\n- 你想把某本书的框架真正嵌进日常 Agent 工作流\n- 长视频/播客里有可迁移的决策方法，不想只当收藏\n- 需要可测试、可组合的方法论模块，而不是又一篇笔记\n\n## 什么时候别用\n\n- 只要三分钟摘要 / 书评\n- 想让 AI 扮演作者本人说话（用 nuwa-skill）\n- 没有源文本、也拿不到合法文本\n\n---\n\n## 在本站的定位\n\n本条目是 **知识库卡片**：说明 Cangjie 是什么、怎么工作、适合什么场景。  \n真正执行蒸馏仍在 Claude Code / Cursor 等 Agent 环境中运行完整 skill。\n\n相关链接：\n\n- 项目主页：https://github.com/kangarooking/cangjie-skill\n- 元 skill 规格：仓库内 `SKILL.md`\n- 方法论文档：`methodology/` · 提取器：`extractors/` · 模板：`templates/`\n"
+    },
+    {
+      "id": "model-training",
+      "label": "Model Training",
+      "label_color": "#a737ff",
+      "title": "模型训练与微调",
+      "desc": "LoRA、QLoRA、RLHF、SFT 等微调方法的实践记录。",
+      "tags": [
+        "PyTorch",
+        "Transformers",
+        "PEFT",
+        "Accelerate",
+        "vLLM",
+        "Ollama"
+      ],
+      "content": "## LoRA / QLoRA\n- 低秩适配，只需训练少量参数\n- QLoRA 通过 4-bit 量化进一步降低显存需求\n\n## RLHF\n- 人类反馈强化学习\n- 流程: SFT -> Reward Model -> PPO\n\n## 我的笔记\n- 入门推荐从 Ollama + Llama 3 开始\n- 微调用 PEFT + Transformers 组合\n- 推理部署用 vLLM 性能最优"
+    },
+    {
+      "id": "prompt-eng",
+      "label": "Prompt Engineering",
+      "label_color": "#1060ff",
+      "title": "提示词工程",
+      "desc": "结构化 Prompt 设计、Few-shot、CoT、ReAct 等高级技巧。",
+      "tags": [
+        "Chain-of-Thought",
+        "RAG",
+        "Function Calling",
+        "Prompt Templates"
+      ],
+      "content": "## Chain of Thought\n- 让模型逐步推理\n\n## Few-shot Learning\n- 提供几个示例让模型学习模式\n\n## RAG (检索增强生成)\n- 结合向量数据库，让模型引用外部知识\n- 工具: LangChain, LlamaIndex\n\n## Function Calling\n- 让模型输出结构化函数调用"
+    },
+    {
+      "id": "ai-app",
+      "label": "AI Application",
+      "label_color": "#bb5a00",
+      "title": "AI 应用开发",
+      "desc": "将 AI 能力集成到实际产品中，从 API 调用到完整应用部署。",
+      "tags": [
+        "OpenAI API",
+        "LangChain",
+        "LlamaIndex",
+        "Streamlit",
+        "Gradio",
+        "FastAPI"
+      ],
+      "content": "## 快速原型\n- Streamlit / Gradio 快速搭建演示\n\n## 生产级应用\n- FastAPI 提供后端服务\n- React/Vue 构建前端\n\n## 核心模式\n1. API 调用模式\n2. RAG 模式\n3. Agent 模式\n4. Fine-tune 模式"
+    }
+  ],
+  "knowledge_base": [
+    {
+      "id": "vibe-coding-playbook",
+      "label": "Vibe Playbook",
+      "label_color": "#f59e0b",
+      "title": "Vibe Coding 全流程心法：从一句话想法到线上产品",
+      "desc": "拆解高质量 Vibe Coding 的五个核心阶段：边界定义、视觉克制、渐进验证、上下文卫生与零成本部署。",
+      "tags": [
+        "Vibe Coding",
+        "Workflow",
+        "Spec"
+      ],
+      "content": "## 1. 先定边界，再写第一行代码\n很多 Vibe Coding 项目中途失控，不是模型不够强，而是**没有明确架构边界**。开工前用 5 分钟写清三件事：\n- **目标用户与核心场景**：每天打开这个网站到底为了干什么？（例如：3 秒内用 `⌘K` 搜到一条 Prompt 或笔记）\n- **受保护的生产行为**：哪些接口、数据结构或部署配置绝对不能在无关改动里被破坏？写进 `AGENTS.md`。\n- **最小交付切片**：先让数据流跑通，再雕琢交互，最后做视觉微调。\n\n## 2. 上下文卫生（Context Hygiene）\n- 把超大的静态数据（如上千条缓存资讯）从 `index.html` 抽离到独立 JSON，既加速首屏，又避免 Agent 每次读文件浪费 Token。\n- 将前端拆分为职责清晰的 ES 模块：`markdown.js`、`graph.js`、`sandbox.js`、`app.js`，单文件不超过 500 行最利于持续迭代。\n\n## 3. 验收闭环\n```bash\n# 每次改动后至少执行三步自检\nnode --check js/app.js\nnode --test tests/*.test.*\ngit status --short\n```\n> 真正的 Vibe Coding 不是盲目抽卡，而是把审美品味、系统约束和快速验证结合起来。"
+    },
+    {
+      "id": "anti-ai-slop-design",
+      "label": "Design System",
+      "label_color": "#10b981",
+      "title": "前端审美「去 AI 味」实战清单",
+      "desc": "为什么一眼就能看出 AI 生成的网页？总结 7 条可落地的视觉与交互重构法则。",
+      "tags": [
+        "UI Design",
+        "Typography",
+        "CSS"
+      ],
+      "content": "## 为什么很多 AI 网站显得廉价？\n- 滥用紫/青霓虹渐变、发光大圆球、全屏阻断式粒子欢迎页。\n- 所有模块都套用同一种三栏渐变卡片，没有信息密度变化。\n- 缺乏真实的交互反馈：没有键盘快捷键、没有阅读进度、没有状态持久化。\n\n## 7 条高质感工作室设计法则\n1. **克制色板**：深色背景用 `#0B0C0E` 炭墨黑 + 1px `rgba(255,255,255,0.08)` 细线 + 单一主强调色（如信号琥珀 `#F59E0B`）。\n2. **字体三角**：几何展示体 (`Space Grotesk`) + 杂志斜体衬线 (`Instrument Serif`) + 等宽元数据 (`JetBrains Mono`) + 清晰中文 (`Noto Sans SC`)。\n3. **差异化组件结构**：Skills 用 Bento 终端卡，笔记用分栏工作台，工具用带官网直达胶囊的雷达卡，资讯用紧凑信息流。\n4. **触感微交互**：鼠标追光 Spotlight、滑出式阅读抽屉、带进度的返回顶部环、丝滑的主题色切换。\n5. **键盘优先**：`⌘K` 命令面板、`?` 快捷键面板、`ESC` 逐层关闭弹窗。\n6. **真实可用性**：本地笔记、自定义 Prompt 模板、代码演算板、JSON 双向导入导出。\n7. **明暗双主题并重**：浅色主题用温润纸白 `#F7F6F2`，而非刺眼纯白 `#FFFFFF`。"
+    },
+    {
+      "id": "cloudflare-zero-cost-stack",
+      "label": "Architecture",
+      "label_color": "#38bdf8",
+      "title": "Cloudflare Pages + Workers 零成本个人全栈架构",
+      "desc": "用纯静态前端 + Cloudflare Workers Cron + KV 缓存，零服务器运维搭建实时个人知识库与资讯聚合站。",
+      "tags": [
+        "Cloudflare",
+        "Workers",
+        "KV",
+        "Serverless"
+      ],
+      "content": "## 架构拓扑\n- **前端托管**：Cloudflare Pages 直接绑定 GitHub 仓库，Push 即自动全球边缘部署，自定义域名免费 HTTPS。\n- **定时采集**：Cloudflare Workers `crons = [\"0 */3 * * *\"]` 每 3 小时拉取 22 个国际 RSS/Atom 源。\n- **边缘缓存**：Cloudflare KV 存储标准化中文文章列表与翻译缓存，毫秒级响应 `/api/news`。\n- **离线兜底**：前端自带 `data/fallback-news.json`，即便 Worker 维护也不白屏。\n\n## 关键配置示例\n```toml\nname = \"knowledge-hub-rss\"\nmain = \"./worker.mjs\"\ncompatibility_flags = [\"nodejs_compat\"]\n\n[triggers]\ncrons = [\"0 */3 * * *\"]\n```\n## 经验总结\n- 生产级 Worker 管线与前端 UI 彻底解耦，前端改版 100 次也不会影响后端定时抓取。"
+    },
+    {
+      "id": "dev-notes",
+      "label": "Development",
+      "label_color": "#2d6a4f",
+      "title": "开发技术笔记",
+      "desc": "前端、后端、数据库、DevOps 等技术点的记录和总结。",
+      "gradient": "linear-gradient(135deg, #2d6a4f 0%, #40916c 100%)",
+      "content": "## 前端技术栈\n- React + TypeScript + Tailwind\n- Next.js 用于 SSR 和全栈开发\n\n## 后端技术栈\n- Python FastAPI 用于 AI 相关服务\n- Go 用于高性能微服务\n\n## 数据库\n- PostgreSQL 为主力关系型数据库\n- Redis 用于缓存和队列\n- ChromaDB 用于向量存储"
+    },
+    {
+      "id": "reading-notes",
+      "label": "Reading Notes",
+      "label_color": "#7209b7",
+      "title": "读书笔记",
+      "desc": "技术书籍、行业报告的阅读笔记和核心观点提炼。",
+      "gradient": "linear-gradient(135deg, #7209b7 0%, #b5179e 100%)",
+      "content": "## 必读 AI 书籍\n- 《Hands-On Machine Learning》\n- 《Deep Learning》(花书)\n- 《Designing Machine Learning Systems》\n\n## 技术趋势\n- 2024-2025: 多模态、Agent、小模型崛起\n- 关注方向: 端侧 AI、AI Native 应用"
+    },
+    {
+      "id": "tools-collection",
+      "label": "Tool Collection",
+      "label_color": "#f72585",
+      "title": "工具收藏",
+      "desc": "好用的在线工具、Chrome 插件、资源站点的整理和推荐。",
+      "gradient": "linear-gradient(135deg, #f72585 0%, #4361ee 100%)",
+      "content": "## 必装 Chrome 插件\n- React Developer Tools\n- JSON Viewer\n- Octotree\n\n## 在线工具\n- Excalidraw: 手绘风格白板\n- Raycast: Mac 效率工具\n- Notion: 知识库管理"
+    }
+  ],
+  "deployments": [
+    {
+      "id": "vibe-kb-studio",
+      "label": "Knowledge OS",
+      "label_color": "#f59e0b",
+      "title": "VIBE.KB — 个人 Vibe Coding 知识工作室",
+      "desc": "集知识图谱、Prompt 变量工坊、代码实时演算板、Agent Skills 与全球 AI 资讯于一体的个人知识工作台。",
+      "url": "https://lucaskevin.eu.cc/",
+      "stack": [
+        "Vanilla ES Modules",
+        "Canvas Graph",
+        "Cloudflare Pages",
+        "Workers + KV"
+      ],
+      "status": "LIVE",
+      "content": "## 项目定位\n个人日常使用的 Vibe Coding 知识中枢与研发工具台。\n\n## 核心能力\n- **交互式知识关联图谱**：支持缩放、平移、拖拽节点与聚类筛选\n- **Vibe Prompt 变量工坊**：自动识别 `{{变量}}` 实时拼装与复制\n- **代码与 Markdown 演算板**：HTML/CSS/JS 三栏实时沙盒 + Console 输出\n- **全球实时资讯**：Cloudflare Worker 每 3 小时自动采集并翻译 22 个科技 RSS 源"
+    },
+    {
+      "id": "china-travel-atlas",
+      "label": "Travel PWA",
+      "label_color": "#10b981",
+      "title": "中国旅行图鉴 · China Travel Atlas",
+      "desc": "面向深度自由行的交互式中国地理与城市旅行图鉴，支持离线 PWA 访问、景点路线规划与手绘级视觉体验。",
+      "url": "",
+      "stack": [
+        "PWA",
+        "Service Worker",
+        "Interactive Map",
+        "JSON Schema"
+      ],
+      "status": "LOCAL REPO",
+      "content": "## 项目简介\n本地仓库路径：`C:\\Users\\Administrator\\china-travel-atlas`\n\n## 核心特性\n- 结构化中国省市与目的地数据（带完整 Schema 校验与自动化测试）\n- 支持 PWA 离线缓存与移动端手势浏览\n- 持续迭代中的 B6 交互体验升级"
+    },
+    {
+      "id": "food-atlas-recipe",
+      "label": "Culinary PWA",
+      "label_color": "#f97316",
+      "title": "FoodAtlas · 全球美食与菜谱图鉴",
+      "desc": "融合视觉摄影感与结构化菜谱数据的个人美食知识库，支持食材检索、离线 PWA 与风味分类浏览。",
+      "url": "",
+      "stack": [
+        "PWA",
+        "Node Server",
+        "Editorial UI",
+        "Structured Data"
+      ],
+      "status": "LOCAL REPO",
+      "content": "## 项目简介\n本地仓库路径：`C:\\Users\\Administrator\\recipe`\n\n## 核心特性\n- 精排食谱卡片与步骤拆解视图\n- 支持本地服务与 PWA 离线收藏\n- 完整的 Specs 规格文档驱动开发"
+    },
+    {
+      "id": "particle-christmas-tree",
+      "label": "WebGL / Canvas",
+      "label_color": "#38bdf8",
+      "title": "交互式粒子圣诞树 · Particle Tree",
+      "desc": "高帧率实时交互粒子视觉艺术实验，支持鼠标引力扰动、光晕动态演化与节日氛围动效。",
+      "url": "",
+      "stack": [
+        "HTML5 Canvas",
+        "Particle Physics",
+        "Generative Art"
+      ],
+      "status": "LOCAL REPO",
+      "content": "## 项目简介\n本地仓库路径：`C:\\Users\\Administrator\\christmas-tree-site`\n\n## 核心特性\n- 数千级发光粒子实时物理插值与星尘轨迹\n- 零第三方重框架，单页极速加载"
+    }
+  ],
+  "ai_tools": [
+    {
+      "id": "llm-platform",
+      "label": "LLM Platform",
+      "gradient": "linear-gradient(135deg, #7b42bc 0%, #911ced 100%)",
+      "label_color": "#7b42bc",
+      "desc": "GPT、Claude、Gemini、Llama 等大模型的对比评测、使用技巧与最佳实践。",
+      "title": "大语言模型平台",
+      "content": "## GPT-4 / GPT-4o\n- **官网**: https://chat.openai.com\n- **特点**: 多模态理解能力强，代码生成优秀\n- **适用场景**: 通用对话、代码编写、文档分析\n\n## Claude (Anthropic)\n- **官网**: https://claude.ai\n- **特点**: 长上下文窗口，写作风格自然\n- **适用场景**: 长文档分析、创意写作\n\n## Gemini (Google)\n- **官网**: https://gemini.google.com\n- **特点**: 原生多模态，与 Google 生态整合\n- **适用场景**: Google Workspace 集成\n\n## Llama 3 (Meta)\n- **官网**: https://llama.meta.com\n- **特点**: 开源可自部署，社区生态丰富\n- **适用场景**: 私有化部署、微调训练",
+      "tier": "S · 主力",
+      "pricing": "Freemium / API",
+      "bestFor": "架构推演、长文档分析、复杂代码重构",
+      "stack": [
+        "Claude",
+        "GPT-5",
+        "Gemini",
+        "Llama"
+      ]
+    },
+    {
+      "id": "image-gen",
+      "label": "Image Generation",
+      "gradient": "linear-gradient(135deg, #bb5a00 0%, #f5576c 100%)",
+      "label_color": "#bb5a00",
+      "desc": "Midjourney、DALL-E、Stable Diffusion 等图像生成工具的提示词库和参数调优笔记。",
+      "title": "图像生成工具",
+      "content": "## Midjourney\n- **官网**: https://midjourney.com\n- **特点**: 艺术感最强，出图质量高\n- **常用参数**: --ar 16:9, --v 6.1, --style raw\n\n## DALL-E 3\n- **官网**: https://openai.com/dall-e-3\n- **特点**: 理解自然语言能力强\n\n## Stable Diffusion\n- **官网**: https://stability.ai\n- **特点**: 开源可自部署，ControlNet 精确控制\n- **推荐模型**: Realistic Vision, Juggernaut XL",
+      "tier": "A · 高频",
+      "pricing": "订阅 / 开源本地",
+      "bestFor": "网站主视觉、图标概念稿、产品渲染图",
+      "stack": [
+        "Midjourney",
+        "Flux",
+        "SDXL",
+        "ControlNet"
+      ]
+    },
+    {
+      "id": "code-assistant",
+      "label": "Code Assistant",
+      "gradient": "linear-gradient(135deg, #1060ff 0%, #14c6cb 100%)",
+      "label_color": "#1060ff",
+      "desc": "Copilot、Cursor、Windsurf 等编程辅助工具的配置、插件生态和工作流记录。",
+      "title": "AI 编程助手",
+      "content": "## GitHub Copilot\n- **官网**: https://github.com/features/copilot\n- **IDE 支持**: VS Code, JetBrains, Vim\n\n## Cursor\n- **官网**: https://cursor.com\n- **特点**: 基于 VS Code fork，深度集成 AI\n- **特色**: Composer 模式可跨文件编辑\n\n## Windsurf (Codeium)\n- **官网**: https://windsurf.com\n- **特点**: Cascade 上下文感知引擎\n\n## 推荐工作流\n1. 日常编码用 Cursor + Codebase Index\n2. 快速脚本用 Copilot Chat\n3. 代码审查用 Claude",
+      "tier": "S · 主力",
+      "pricing": "订阅制 / 免费额度",
+      "bestFor": "日常 Vibe Coding、跨文件编辑、自动化测试",
+      "stack": [
+        "Cursor",
+        "Claude Code",
+        "Antigravity",
+        "Windsurf"
+      ]
+    },
+    {
+      "id": "voice-gen",
+      "label": "Voice & Speech",
+      "gradient": "linear-gradient(135deg, #1868f2 0%, #667eea 100%)",
+      "label_color": "#1868f2",
+      "desc": "ElevenLabs、Fish Audio、ChatTTS 等语音生成与克隆工具的对比和使用记录。",
+      "title": "语音合成工具",
+      "content": "## ElevenLabs\n- **官网**: https://elevenlabs.io\n- **特点**: 最自然的语音合成，支持声音克隆\n\n## Fish Audio\n- **官网**: https://fish.audio\n- **特点**: 中文支持好，免费额度充足\n\n## ChatTTS\n- **GitHub**: https://github.com/2noise/ChatTTS\n- **特点**: 专为对话场景优化，支持笑声、停顿\n\n## 我的推荐\n- 视频配音首选 ElevenLabs\n- 中文场景 Fish Audio 性价比最高\n- 对话场景 ChatTTS 效果意外的好",
+      "tier": "B · 探索",
+      "pricing": "按量 / 开源",
+      "bestFor": "播客配音、多语言口播与实时语音交互",
+      "stack": [
+        "ElevenLabs",
+        "Fish Audio",
+        "ChatTTS"
+      ]
+    },
+    {
+      "id": "video-gen",
+      "label": "Video Generation",
+      "gradient": "linear-gradient(135deg, #00b4d8 0%, #0077b6 100%)",
+      "label_color": "#00b4d8",
+      "desc": "Sora、Runway、Pika、HeyGen 等视频生成工具的评测和使用方法。",
+      "title": "视频生成工具",
+      "content": "## Runway Gen-3\n- **官网**: https://runwayml.com\n- **特点**: 当前工业级最强，可控性高\n\n## Pika\n- **官网**: https://pika.art\n- **特点**: 操作简单，效果不错，支持 Lip Sync\n\n## HeyGen\n- **官网**: https://heygen.com\n- **特点**: 数字人视频，口型精准\n\n## 我的推荐\n- 创意视频用 Runway Gen-3\n- 口播视频用 HeyGen\n- 短视频特效用 Pika",
+      "tier": "B · 探索",
+      "pricing": "积分制",
+      "bestFor": "产品演示动效、短视频与数字人口播",
+      "stack": [
+        "Runway",
+        "Sora",
+        "HeyGen",
+        "Pika"
+      ]
+    },
+    {
+      "id": "ai-agents",
+      "label": "Agent & Automation",
+      "gradient": "linear-gradient(135deg, #e63946 0%, #a8dadc 100%)",
+      "label_color": "#a8dadc",
+      "desc": "LangChain、AutoGPT、CrewAI、Dify 等 Agent 框架的学习笔记和搭建教程。",
+      "title": "AI Agent 框架",
+      "content": "## LangChain\n- **官网**: https://python.langchain.com\n- **特点**: 最成熟的 LLM 应用框架\n\n## CrewAI\n- **官网**: https://crewai.com\n- **特点**: 多 Agent 协作框架\n\n## Dify\n- **官网**: https://dify.ai\n- **特点**: 可视化 AI 应用开发平台，无需代码\n\n## AutoGPT\n- **官网**: https://agpt.co\n- **特点**: 自主 AI Agent\n\n## 我的推荐\n- 快速原型用 Dify\n- 复杂工作流用 LangChain\n- 多角色任务用 CrewAI",
+      "tier": "A · 高频",
+      "pricing": "开源 / 云托管",
+      "bestFor": "多步骤自动化流水线、RAG 与知识检索",
+      "stack": [
+        "MCP",
+        "Dify",
+        "LangGraph",
+        "CrewAI"
+      ]
+    }
+  ]
+}
