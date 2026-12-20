@@ -907,26 +907,39 @@ function renderAllSections() {
 }
 
 /* ===== VIEW ROUTING ===== */
+const LAB_VIEWS = new Set(['graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'forge', 'flashcards', 'projects', 'saved']);
+
+function setLabsDropdown(open) {
+  const wrap = $('labs-dropdown');
+  const btn = $('labs-dropdown-btn');
+  const panel = $('labs-dropdown-panel');
+  if (!wrap || !btn || !panel) return;
+  wrap.classList.toggle('open', open);
+  panel.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
 function setView(view, updateHash = true) {
   const valid = ['overview', 'graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'forge', 'flashcards', 'skills', 'tools', 'notes', 'news', 'projects', 'saved'];
   if (!valid.includes(view)) view = 'overview';
   state.view = view;
 
-  document.querySelectorAll('.nav-pill').forEach(btn => {
-    const isAct = btn.getAttribute('data-view') === view;
-    btn.classList.toggle('active', isAct);
-    if (isAct && $('bc-current')) {
-      $('bc-current').textContent = btn.getAttribute('data-title') || view;
-    }
+  setLabsDropdown(false);
+
+  document.querySelectorAll('.nav-pill[data-view]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-view') === view);
   });
-  document.body.classList.remove('mobile-sidebar-open');
+  $('labs-dropdown-btn')?.classList.toggle('active', LAB_VIEWS.has(view));
+  document.querySelectorAll('.dd-item[data-view]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-view') === view);
+  });
 
   if ($('hero-band')) $('hero-band').hidden = view !== 'overview';
-  if ($('marquee-band')) $('marquee-band').hidden = view !== 'overview';
-  if ($('labs-dock-section')) $('labs-dock-section').hidden = view !== 'overview';
   if ($('cta-band')) $('cta-band').hidden = view !== 'overview';
+  if ($('heatmap-card')) $('heatmap-card').hidden = view !== 'notes';
+  if ($('notes-search-wrap')) $('notes-search-wrap').hidden = view !== 'notes';
 
-  const overviewVisible = new Set(['skills', 'tools', 'notes', 'news', 'projects']);
+  const overviewVisible = new Set(['skills', 'tools', 'notes', 'news']);
   document.querySelectorAll('.kb-section').forEach(sec => {
     const name = sec.getAttribute('data-section');
     sec.hidden = view === 'overview' ? !overviewVisible.has(name) : (name !== view);
@@ -942,10 +955,6 @@ function setView(view, updateHash = true) {
   renderNotes();
   renderNews();
   if (view === 'saved') renderSaved();
-
-  navGlider?.sync();
-  triggerViewEntrance(document.querySelector('.workspace'));
-  requestAnimationFrame(() => staggerCards());
 
   if (updateHash) {
     const targetHash = view === 'overview' ? '#/' : `#/${view}`;
@@ -1514,17 +1523,42 @@ function bindEvents() {
     if (e.target.files?.[0]) { importNotesJson(e.target.files[0]); e.target.value = ''; }
   });
 
-  // Topbar & Hero & Timer
-  $('sidebar-collapse-btn')?.addEventListener('click', toggleSidebarCollapse);
-  $('mobile-menu-btn')?.addEventListener('click', () => document.body.classList.toggle('mobile-sidebar-open'));
-  $('sidebar-scrim')?.addEventListener('click', () => document.body.classList.remove('mobile-sidebar-open'));
-  $('theme-toggle').addEventListener('click', toggleTheme);
-  $('cmd-trigger').addEventListener('click', openCommandPalette);
-  $('hero-search-btn').addEventListener('click', openCommandPalette);
-  $('shortcuts-btn').addEventListener('click', () => openModal('shortcuts-backdrop'));
-  $('shortcuts-close-btn').addEventListener('click', () => closeModal('shortcuts-backdrop'));
-  $('shortcuts-backdrop').addEventListener('click', e => { if (e.target === $('shortcuts-backdrop')) closeModal('shortcuts-backdrop'); });
-  $('topbar-timer-pill').addEventListener('click', () => {
+  // Topbar, Labs Dropdown, Drawer More Menu & Timer
+  $('labs-dropdown-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = $('labs-dropdown')?.classList.contains('open');
+    setLabsDropdown(!isOpen);
+  });
+  $('hero-labs-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setLabsDropdown(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $('drawer-more-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const menu = $('drawer-more-menu');
+    if (menu) menu.hidden = !menu.hidden;
+  });
+  $('drawer-more-menu')?.addEventListener('click', () => {
+    if ($('drawer-more-menu')) $('drawer-more-menu').hidden = true;
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#labs-dropdown') && !e.target.closest('#hero-labs-btn')) {
+      setLabsDropdown(false);
+    }
+    if (!e.target.closest('.drawer-more-wrap') && $('drawer-more-menu')) {
+      $('drawer-more-menu').hidden = true;
+    }
+  });
+
+  $('theme-toggle')?.addEventListener('click', toggleTheme);
+  $('cmd-trigger')?.addEventListener('click', openCommandPalette);
+  $('hero-search-btn')?.addEventListener('click', openCommandPalette);
+  $('shortcuts-btn')?.addEventListener('click', () => { setLabsDropdown(false); openModal('shortcuts-backdrop'); });
+  $('shortcuts-close-btn')?.addEventListener('click', () => closeModal('shortcuts-backdrop'));
+  $('shortcuts-backdrop')?.addEventListener('click', e => { if (e.target === $('shortcuts-backdrop')) closeModal('shortcuts-backdrop'); });
+  $('topbar-timer-pill')?.addEventListener('click', () => {
+    setLabsDropdown(false);
     const pop = $('flow-popover');
     if (pop) pop.hidden = !pop.hidden;
   });
@@ -1532,13 +1566,13 @@ function bindEvents() {
     if ($('flow-popover')) $('flow-popover').hidden = true;
   });
   $('cta-new-note-btn')?.addEventListener('click', () => openNoteEditor());
-  $('flow-toggle-btn').addEventListener('click', toggleTimer);
-  $('flow-reset-btn').addEventListener('click', () => setTimerPreset(Math.round(state.timerTotal / 60)));
+  $('flow-toggle-btn')?.addEventListener('click', toggleTimer);
+  $('flow-reset-btn')?.addEventListener('click', () => setTimerPreset(Math.round(state.timerTotal / 60)));
   $('sound-volume')?.addEventListener('input', e => soundscapeController?.setVolume(e.target.value));
-  $('open-note-editor').addEventListener('click', () => openNoteEditor());
-  $('section-add-note-btn').addEventListener('click', () => openNoteEditor());
-  $('add-prompt-btn').addEventListener('click', openPromptModal);
-  $('add-guide-btn').addEventListener('click', showMaintenanceGuide);
+  $('open-note-editor')?.addEventListener('click', () => openNoteEditor());
+  $('section-add-note-btn')?.addEventListener('click', () => openNoteEditor());
+  $('add-prompt-btn')?.addEventListener('click', openPromptModal);
+  $('add-guide-btn')?.addEventListener('click', showMaintenanceGuide);
 
   // Compare dock & modal
   $('compare-clear-btn').addEventListener('click', () => { state.compareIds = []; renderTools(); renderCompareDock(); });
@@ -1727,6 +1761,8 @@ function bindEvents() {
     }
 
     if (e.key === 'Escape') {
+      setLabsDropdown(false);
+      if ($('drawer-more-menu')) $('drawer-more-menu').hidden = true;
       ['cmd-backdrop', 'note-backdrop', 'prompt-backdrop', 'compare-backdrop', 'shortcuts-backdrop'].forEach(id => {
         if ($(id)?.classList.contains('open')) closeModal(id);
       });
@@ -1762,8 +1798,6 @@ function init() {
   persistSaved();
   renderTimerUI();
   initScrollAndSpotlight();
-  initHeroPosterCanvas($('hero-poster-canvas'));
-  initMagneticButtons();
 
   graphController = createKnowledgeGraph({
     canvas: $('knowledge-graph-canvas'),
