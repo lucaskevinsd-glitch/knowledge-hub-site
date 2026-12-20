@@ -23,7 +23,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261214-v8">
+  <link rel="stylesheet" href="style.css?v=20261220-v9">
 </head>
 <body>
   <div class="grain-overlay" aria-hidden="true"></div>
@@ -50,6 +50,7 @@
         <button class="nav-pill" data-view="toolbox">工具箱</button>
         <button class="nav-pill" data-view="diagram">架构图</button>
         <button class="nav-pill" data-view="kanban">看板</button>
+        <button class="nav-pill" data-view="forge">锻造台</button>
         <button class="nav-pill" data-view="skills">Skills</button>
         <button class="nav-pill" data-view="tools">工具库</button>
         <button class="nav-pill" data-view="notes">笔记</button>
@@ -111,6 +112,7 @@
       <button class="nav-pill" data-view="toolbox">工具箱</button>
       <button class="nav-pill" data-view="diagram">架构图</button>
       <button class="nav-pill" data-view="kanban">看板</button>
+      <button class="nav-pill" data-view="forge">锻造台</button>
       <button class="nav-pill" data-view="skills">Skills</button>
       <button class="nav-pill" data-view="tools">工具库</button>
       <button class="nav-pill" data-view="notes">笔记</button>
@@ -230,6 +232,54 @@
             </div>
           </div>
         </aside>
+      </div>
+    </section>
+
+    <!-- STUDIO LABS DOCK (Overview quick launcher for all 7 interactive workspaces) -->
+    <section class="labs-dock-section" id="labs-dock-section">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">INTERACTIVE WORKSPACES</div>
+          <h2 class="section-title">工作室交互实验室</h2>
+        </div>
+        <span class="section-meta">点击任意卡片或按对应快捷键进入专注全屏工作台</span>
+      </div>
+      <div class="labs-dock-grid">
+        <button type="button" class="lab-tile spotlight-card" data-view="graph">
+          <div class="lab-tile-top"><span class="lab-tag">CANVAS</span><kbd>G</kbd></div>
+          <strong>知识关联图谱</strong>
+          <span>缩放、平移与拖拽节点探索关联</span>
+        </button>
+        <button type="button" class="lab-tile spotlight-card" data-view="prompts">
+          <div class="lab-tile-top"><span class="lab-tag">TEMPLATES</span><kbd>P</kbd></div>
+          <strong>Prompt 变量工坊</strong>
+          <span>自动识别 {{变量}} 实时拼装复用</span>
+        </button>
+        <button type="button" class="lab-tile spotlight-card" data-view="sandbox">
+          <div class="lab-tile-top"><span class="lab-tag">LIVE IDE</span><kbd>S</kbd></div>
+          <strong>代码与 MD 演算板</strong>
+          <span>HTML/CSS/JS 沙盒与 Console 捕获</span>
+        </button>
+        <button type="button" class="lab-tile spotlight-card" data-view="forge">
+          <div class="lab-tile-top"><span class="lab-tag">SKILL.MD</span><kbd>F</kbd></div>
+          <strong>Agent Skill 锻造台</strong>
+          <span>可视化编排、导出与发布 SKILL.md</span>
+        </button>
+        <button type="button" class="lab-tile spotlight-card" data-view="toolbox">
+          <div class="lab-tile-top"><span class="lab-tag">UTILITIES</span><kbd>B</kbd></div>
+          <strong>开发者工具箱</strong>
+          <span>JSON / Token / 正则 / 对比度 / UUID</span>
+        </button>
+        <button type="button" class="lab-tile spotlight-card" data-view="diagram">
+          <div class="lab-tile-top"><span class="lab-tag">VECTOR SVG</span><kbd>D</kbd></div>
+          <strong>架构绘图板</strong>
+          <span>极简箭头 DSL 实时生成矢量架构图</span>
+        </button>
+        <button type="button" class="lab-tile spotlight-card" data-view="kanban">
+          <div class="lab-tile-top"><span class="lab-tag">SPRINT</span><kbd>K</kbd></div>
+          <strong>Vibe 任务看板</strong>
+          <span>拖拽推进灵感池、进行中与已上线</span>
+        </button>
       </div>
     </section>
 
@@ -416,6 +466,20 @@
         </div>
       </div>
       <div id="vibe-kanban"></div>
+    </section>
+
+    <!-- SECTION: AGENT SKILL FORGER -->
+    <section class="kb-section" id="sec-forge" data-section="forge" hidden>
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">AUTHORING // AGENT SKILL FORGER</div>
+          <h2 class="section-title">Agent Skill 锻造台</h2>
+        </div>
+        <div class="section-controls">
+          <span class="section-meta">可视化生成标准 SKILL.md 并一键发布到本地技能库 · 快捷键 <kbd>F</kbd></span>
+        </div>
+      </div>
+      <div id="vibe-skill-forger"></div>
     </section>
 
     <!-- SECTION: AI SKILLS -->
@@ -646,6 +710,12 @@
         </header>
         <div class="drawer-body prose" id="drawer-body"></div>
 
+        <!-- Backlinks & Related Knowledge -->
+        <section class="drawer-related" id="drawer-related" hidden>
+          <div class="drawer-related-head">相关关联 &amp; 反向链接</div>
+          <div class="drawer-related-pills" id="drawer-related-pills"></div>
+        </section>
+
         <nav class="drawer-nav-footer" id="drawer-nav-footer">
           <button type="button" class="drawer-nav-btn" id="drawer-prev-btn" hidden>← 上一篇</button>
           <button type="button" class="drawer-nav-btn" id="drawer-next-btn" hidden>下一篇 →</button>
@@ -776,6 +846,7 @@
         <div class="sc-row"><span>打开开发者工具箱</span><div><kbd>B</kbd></div></div>
         <div class="sc-row"><span>打开架构绘图板</span><div><kbd>D</kbd></div></div>
         <div class="sc-row"><span>打开 Vibe 任务看板</span><div><kbd>K</kbd></div></div>
+        <div class="sc-row"><span>打开 Skill 锻造台</span><div><kbd>F</kbd></div></div>
         <div class="sc-row"><span>返回工作台总览</span><div><kbd>H</kbd></div></div>
         <div class="sc-row"><span>打开本快捷键面板</span><div><kbd>?</kbd></div></div>
         <div class="sc-row"><span>关闭当前弹窗或抽屉</span><div><kbd>ESC</kbd></div></div>
@@ -813,6 +884,6 @@
   <!-- TOAST -->
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261214-v8"></script>
+  <script type="module" src="js/app.js?v=20261220-v9"></script>
 </body>
 </html>

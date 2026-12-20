@@ -132,3 +132,23 @@ test('architecture diagram DSL parser & vector SVG renderer + service worker', (
   assert.ok(svg.includes('Start') && svg.includes('End') && svg.includes('dg-arrow'));
   assert.ok(fs.existsSync(path.join(root, 'sw.js')));
 });
+
+import { compileSkillMarkdown } from '../js/skill-builder.js';
+
+test('skill forger compiles SKILL.md frontmatter and markdown renders [[wiki-links]]', () => {
+  const md = compileSkillMarkdown({
+    slug: 'Test Skill!',
+    title: 'My Skill',
+    description: 'Desc',
+    triggers: 'When testing',
+    steps: ['Step A', 'Step B'],
+    antiPatterns: ['Avoid X'],
+    verifyCmd: 'npm test'
+  });
+  assert.ok(md.startsWith('---\nname: test-skill-\ndescription: Desc\n---'));
+  assert.ok(md.includes('1. Step A') && md.includes('2. Step B'));
+  assert.ok(md.includes('```bash\nnpm test\n```'));
+
+  const rendered = mdToHtml('参考 [[AI 编程助手]] 获取更多信息');
+  assert.ok(rendered.html.includes('data-wiki-link="AI 编程助手"'));
+});

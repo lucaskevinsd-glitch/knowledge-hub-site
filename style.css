@@ -2942,3 +2942,179 @@ html[data-accent="vermilion"] {
 @media (max-width: 920px) {
   .diagram-shell { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+   V9 STUDIO UPGRADES: Labs Dock · Skill Forger · Wiki-Links · Backlinks
+   ========================================================= */
+
+.labs-dock-section {
+  margin-bottom: 52px;
+}
+
+.labs-dock-section[hidden] { display: none !important; }
+
+.labs-dock-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.lab-tile {
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.16s var(--ease), transform 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.lab-tile:hover {
+  border-color: var(--border-accent);
+  background: var(--surface-hover);
+  transform: translateY(-2px);
+}
+
+.lab-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.lab-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.lab-tile strong {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lab-tile span {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* Skill Forger */
+.sf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.sf-form-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sf-preview-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.sf-raw {
+  flex: 1;
+  max-height: none;
+  min-height: 360px;
+  background: var(--code-bg);
+}
+
+.sf-rendered {
+  flex: 1;
+  padding: 20px 22px;
+  overflow-y: auto;
+  max-height: 460px;
+}
+
+.sf-actions-bar {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Obsidian-style [[Wiki-Link]] Pill */
+.wiki-link {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.9em;
+  font-weight: 500;
+  padding: 0 7px;
+  border-radius: 6px;
+  vertical-align: baseline;
+  transition: background 0.14s, color 0.14s;
+}
+
+.wiki-link:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Drawer Related & Backlinks */
+.drawer-related {
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--border);
+}
+
+.drawer-related-head {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+.drawer-related-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.related-card-pill {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.related-card-pill:hover {
+  border-color: var(--border-accent);
+  color: var(--accent);
+}
+
+@media (max-width: 960px) {
+  .sf-grid { grid-template-columns: 1fr; }
+}

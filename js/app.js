@@ -10,6 +10,7 @@ import { createToolbox } from './toolbox.js';
 import { createSoundscape } from './soundscape.js';
 import { createKanban } from './tasks.js';
 import { createDiagramStudio } from './diagram.js';
+import { createSkillForger } from './skill-builder.js';
 
 /* ===== PROTECTED RSS WORKER CONFIG ===== */
 const RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
@@ -24,7 +25,8 @@ const KEYS = {
   recent: 'vibekb_recent_v1',
   prompts: 'vibekb_custom_prompts_v1',
   proseSize: 'vibekb_prose_size_v1',
-  activity: 'vibekb_activity_v1'
+  activity: 'vibekb_activity_v1',
+  localSkills: 'vibekb_local_skills_v1'
 };
 
 const DEFAULT_PROMPTS = [
@@ -69,6 +71,7 @@ const state = {
   newsLayout: 'grid',
   newsPageSize: 12,
   skills: [],
+  localSkills: [],
   tools: [],
   notes: [],
   localNotes: [],
@@ -176,6 +179,7 @@ function loadLocalState() {
   };
   state.savedIds = new Set(readJson(KEYS.saved, []));
   state.localNotes = readJson(KEYS.notes, []);
+  state.localSkills = readJson(KEYS.localSkills, []);
   state.recentKeys = readJson(KEYS.recent, []);
   state.customPrompts = readJson(KEYS.prompts, []);
   state.activityMap = readJson(KEYS.activity, {});
@@ -193,6 +197,7 @@ const persistSaved = () => {
   if (badge) { badge.textContent = String(state.savedIds.size); badge.hidden = state.savedIds.size === 0; }
 };
 const persistLocalNotes = () => { try { localStorage.setItem(KEYS.notes, JSON.stringify(state.localNotes)); } catch {} };
+const persistLocalSkills = () => { try { localStorage.setItem(KEYS.localSkills, JSON.stringify(state.localSkills)); } catch {} };
 const persistRecent = () => { try { localStorage.setItem(KEYS.recent, JSON.stringify(state.recentKeys.slice(0, 5))); } catch {} };
 const persistCustomPrompts = () => { try { localStorage.setItem(KEYS.prompts, JSON.stringify(state.customPrompts)); } catch {} };
 
@@ -400,16 +405,20 @@ function updateSyncStatus(isFallback) {
 }
 
 /* ===== COLLECTIONS & HELPERS ===== */
+const getAllSkills = () => [
+  ...state.localSkills.map(x => ({ ...x, _kind: 'skill', _local: true, _key: `local-skill:${x.id}` })),
+  ...state.skills
+];
 const getAllNotes = () => [
   ...state.localNotes.map(x => ({ ...x, _kind: 'note', _local: true, _key: `local:${x.id}` })),
   ...state.notes
 ];
 const getAllPrompts = () => [...state.customPrompts, ...DEFAULT_PROMPTS];
-const getGraphItems = () => [...state.skills, ...state.tools, ...getAllNotes(), ...state.projects];
+const getGraphItems = () => [...getAllSkills(), ...state.tools, ...getAllNotes(), ...state.projects];
 const getAllSearchableItems = () => [...getGraphItems(), ...state.news];
 const findItemByKey = (key) => getAllSearchableItems().find(x => x._key === key) || null;
 const getCollectionByKind = (kind) => ({
-  skill: state.skills,
+  skill: getAllSkills(),
   tool: state.tools,
   note: getAllNotes(),
   project: state.projects,
@@ -448,14 +457,14 @@ function renderRecentStrip() {
 }
 
 function renderHeroMeta() {
-  animateNumber($('stat-skills'), state.skills.length);
+  animateNumber($('stat-skills'), getAllSkills().length);
   animateNumber($('stat-tools'), state.tools.length);
   animateNumber($('stat-notes'), getAllNotes().length);
   if (state.newsLoaded) animateNumber($('stat-news'), state.news.length);
 
   const pinnedEl = $('pinned-list');
   if (pinnedEl) {
-    const featured = [...state.skills.slice(0, 2), ...getAllNotes().slice(0, 1)];
+    const featured = [...getAllSkills().slice(0, 2), ...getAllNotes().slice(0, 1)];
     pinnedEl.innerHTML = featured.map(item =>
       `<button type="button" class="pinned-row" data-open-key="${escapeHtml(item._key)}">` +
         `<div><div class="pinned-row-title">${escapeHtml(item.title)}</div>` +
@@ -552,14 +561,15 @@ function renderSkills() {
   const grid = $('grid-skills');
   if (!grid) return;
 
-  const tags = ['全部', ...new Set(state.skills.map(s => s.label).filter(Boolean))];
+  const allSkills = getAllSkills();
+  const tags = ['全部', ...new Set(allSkills.map(s => s.label).filter(Boolean))];
   if (filterWrap) {
     filterWrap.innerHTML = tags.map(t =>
       `<button type="button" class="chip${state.skillTag === t ? ' active' : ''}" data-skill-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`
     ).join('');
   }
 
-  const list = state.skillTag === '全部' ? state.skills : state.skills.filter(s => s.label === state.skillTag);
+  const list = state.skillTag === '全部' ? allSkills : allSkills.filter(s => s.label === state.skillTag);
   grid.innerHTML = list.map((item, idx) => {
     const isSaved = state.savedIds.has(item._key);
     const isFeatured = idx === 0 && state.skillTag === '全部';
@@ -857,7 +867,7 @@ function renderAllSections() {
 
 /* ===== VIEW ROUTING ===== */
 function setView(view, updateHash = true) {
-  const valid = ['overview', 'graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'skills', 'tools', 'notes', 'news', 'projects', 'saved'];
+  const valid = ['overview', 'graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'forge', 'skills', 'tools', 'notes', 'news', 'projects', 'saved'];
   if (!valid.includes(view)) view = 'overview';
   state.view = view;
 
@@ -866,13 +876,15 @@ function setView(view, updateHash = true) {
   });
 
   if ($('hero-band')) $('hero-band').hidden = view !== 'overview';
+  if ($('labs-dock-section')) $('labs-dock-section').hidden = view !== 'overview';
 
+  const overviewVisible = new Set(['skills', 'tools', 'notes', 'news', 'projects']);
   document.querySelectorAll('.kb-section').forEach(sec => {
     const name = sec.getAttribute('data-section');
-    sec.hidden = view === 'overview' ? (name === 'saved') : (name !== view);
+    sec.hidden = view === 'overview' ? !overviewVisible.has(name) : (name !== view);
   });
 
-  if ((view === 'overview' || view === 'graph') && graphController) {
+  if (view === 'graph' && graphController) {
     setTimeout(() => {
       graphController.build(getGraphItems());
       graphController.start();
@@ -900,7 +912,7 @@ function applyHashRoute() {
     setView('news', false);
     return;
   }
-  const viewMatch = hash.match(/^#\/(overview|graph|prompts|sandbox|toolbox|diagram|kanban|skills|tools|notes|news|projects|saved)$/);
+  const viewMatch = hash.match(/^#\/(overview|graph|prompts|sandbox|toolbox|diagram|kanban|forge|skills|tools|notes|news|projects|saved)$/);
   setView(viewMatch ? viewMatch[1] : 'overview', false);
 }
 
@@ -980,8 +992,30 @@ function openDrawerForItem(item) {
   } else nextBtn.hidden = true;
 
   syncDrawerBookmarkBtn(state.savedIds.has(item._key));
-  $('drawer-edit-btn').hidden = !item._local;
+  $('drawer-edit-btn').hidden = !(item._local && item._kind === 'note');
   $('drawer-delete-btn').hidden = !item._local;
+
+  // Compute Backlinks & Related Knowledge
+  const relWrap = $('drawer-related');
+  const relPills = $('drawer-related-pills');
+  if (relWrap && relPills) {
+    const itemTokens = new Set([...(item.tags || []), ...(item.stack || []), item.label, item.category].filter(Boolean).map(s => String(s).toLowerCase()));
+    const related = getGraphItems().filter(other => {
+      if (other._key === item._key) return false;
+      const body = String(other.content || '');
+      if (item.title && body.includes(`[[${item.title}]]`)) return true;
+      const otherTokens = [...(other.tags || []), ...(other.stack || []), other.label].filter(Boolean).map(s => String(s).toLowerCase());
+      return otherTokens.some(t => itemTokens.has(t)) || other._kind === item._kind;
+    }).slice(0, 4);
+    if (related.length) {
+      relWrap.hidden = false;
+      relPills.innerHTML = related.map(r =>
+        `<button type="button" class="related-card-pill" data-open-key="${escapeHtml(r._key)}"><span class="lab-tag">${escapeHtml(r.label || r._kind)}</span><span>${escapeHtml(r.title)}</span></button>`
+      ).join('');
+    } else {
+      relWrap.hidden = true;
+    }
+  }
   $('drawer-scroll').scrollTop = 0;
   $('reader-progress-bar').style.width = '0%';
 
@@ -1039,6 +1073,7 @@ function getQuickCommands() {
     { _kind: 'cmd', title: '⚡ 打开开发者随手工具箱', desc: 'JSON / Token / 正则 / 配色 / Base64 (B)', run: () => setView('toolbox') },
     { _kind: 'cmd', title: '⚡ 打开架构与流程图绘图板', desc: '极简箭头语法实时生成矢量 SVG (D)', run: () => setView('diagram') },
     { _kind: 'cmd', title: '⚡ 打开 Vibe 任务看板', desc: '拖拽推进灵感池 / 进行中 / 已上线 (K)', run: () => setView('kanban') },
+    { _kind: 'cmd', title: '⚡ 打开 Agent Skill 锻造台', desc: '可视化编排、导出与发布 SKILL.md (F)', run: () => setView('forge') },
     { _kind: 'cmd', title: '⚡ 打开 Prompt 变量工坊', desc: '实时拼装并复制 Vibe Coding 提示词 (P)', run: () => setView('prompts') },
     { _kind: 'cmd', title: '⚡ 进入分栏笔记工作台', desc: '左侧索引 + 右侧实时阅读', run: () => setView('notes') },
     { _kind: 'cmd', title: '⚡ 新建个人知识笔记', desc: 'Markdown 编辑器 (N)', run: openNoteEditor }
@@ -1328,6 +1363,17 @@ function bindEvents() {
     if (openEl) {
       const item = findItemByKey(openEl.getAttribute('data-open-key'));
       if (item) openDrawerForItem(item);
+      return;
+    }
+
+    const wikiEl = e.target.closest('[data-wiki-link]');
+    if (wikiEl) {
+      const target = wikiEl.getAttribute('data-wiki-link').trim().toLowerCase();
+      const found = getAllSearchableItems().find(x =>
+        (x.title || '').toLowerCase() === target || (x.title || '').toLowerCase().includes(target)
+      );
+      if (found) openDrawerForItem(found);
+      else showToast(`未找到词条「${wikiEl.getAttribute('data-wiki-link')}」`);
     }
   });
 
@@ -1477,15 +1523,21 @@ function bindEvents() {
   });
   $('drawer-delete-btn').addEventListener('click', () => {
     if (!state.activeItem?.item?._local) return;
-    const id = state.activeItem.item.id;
-    state.localNotes = state.localNotes.filter(n => n.id !== id);
-    state.savedIds.delete(`local:${id}`);
-    persistLocalNotes();
+    const item = state.activeItem.item;
+    if (item._kind === 'skill') {
+      state.localSkills = state.localSkills.filter(s => s.id !== item.id);
+      state.savedIds.delete(`local-skill:${item.id}`);
+      persistLocalSkills();
+    } else {
+      state.localNotes = state.localNotes.filter(n => n.id !== item.id);
+      state.savedIds.delete(`local:${item.id}`);
+      persistLocalNotes();
+    }
     persistSaved();
     closeDrawer();
     renderAllSections();
     graphController?.build(getGraphItems());
-    showToast('已删除本地笔记');
+    showToast(item._kind === 'skill' ? '已删除本地 Skill' : '已删除本地笔记');
   });
   $('drawer-scroll').addEventListener('scroll', () => {
     const el = $('drawer-scroll');
@@ -1604,6 +1656,7 @@ function bindEvents() {
     else if (k === 'b') { e.preventDefault(); setView('toolbox'); }
     else if (k === 'd') { e.preventDefault(); setView('diagram'); }
     else if (k === 'k') { e.preventDefault(); setView('kanban'); }
+    else if (k === 'f') { e.preventDefault(); setView('forge'); }
     else if (k === 'h') { e.preventDefault(); setView('overview'); }
   });
 
@@ -1664,6 +1717,21 @@ function init() {
       renderAllSections();
       graphController?.build(getGraphItems());
       showToast('已将架构图 DSL 存为本地笔记');
+    }
+  });
+
+  createSkillForger({
+    container: $('vibe-skill-forger'),
+    onCopy: copyText,
+    onDownload: (name, content) => downloadFile(name, content),
+    onToast: showToast,
+    onPublishSkill: (skill) => {
+      state.localSkills.unshift(skill);
+      persistLocalSkills();
+      bumpActivity(2);
+      renderAllSections();
+      graphController?.build(getGraphItems());
+      showToast(`已发布 Skill「${skill.title}」到本地技能库`);
     }
   });
 

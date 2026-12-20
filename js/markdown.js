@@ -103,6 +103,7 @@ export function mdToHtml(md) {
   const inline = (s) => {
     let safe = escapeHtml(s);
     safe = safe.replace(/`([^`]+)`/g, '<code>$1</code>');
+    safe = safe.replace(/\[\[([^\[\]]+)\]\]/g, (_, target) => `<button type="button" class="wiki-link" data-wiki-link="${target}">${target}</button>`);
     safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
     safe = safe.replace(/(^|[\s(>])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
     safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
