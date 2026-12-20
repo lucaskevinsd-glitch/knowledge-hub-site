@@ -99,7 +99,8 @@ const state = {
   timerRunning: false,
   timerInterval: null,
   editingNoteId: null,
-  promptHistory: []
+  promptHistory: [],
+  toolTier: '全部'
 };
 
 let graphController = null;
@@ -110,19 +111,32 @@ let navGlider = null;
 
 const $ = (id) => document.getElementById(id);
 
-function showToast(msg) {
+function showToast(msg, action = null) {
   const stack = $('toast-stack');
   if (!stack) return;
   const el = document.createElement('div');
   el.className = 'toast';
-  el.textContent = msg;
+  const span = document.createElement('span');
+  span.textContent = msg;
+  el.appendChild(span);
+  if (action?.label && typeof action.onClick === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => {
+      action.onClick();
+      el.remove();
+    });
+    el.appendChild(btn);
+  }
   stack.appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
     el.style.transform = 'translateY(6px)';
     el.style.transition = 'opacity 0.2s, transform 0.2s';
     setTimeout(() => el.remove(), 220);
-  }, 2400);
+  }, action ? 4200 : 2400);
 }
 
 function copyText(text, okMsg = '已复制到剪贴板') {
@@ -634,16 +648,20 @@ function renderTools() {
   const grid = $('grid-tools');
   if (!grid) return;
 
-  const cats = ['全部', 'S · 主力', 'A · 高频', 'B · 探索', ...new Set(state.tools.map(t => t.label).filter(Boolean))];
+  const cats = ['全部', ...new Set(state.tools.map(t => t.label).filter(Boolean))];
   if (filterWrap) {
     filterWrap.innerHTML = cats.map(c =>
       `<button type="button" class="chip${state.toolCat === c ? ' active' : ''}" data-tool-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`
     ).join('');
   }
 
-  const list = state.toolCat === '全部'
-    ? state.tools
-    : state.tools.filter(t => t.label === state.toolCat || t.tier === state.toolCat);
+  let list = state.tools;
+  if (state.toolTier !== '全部') {
+    list = list.filter(t => String(t.tier || '').startsWith(state.toolTier));
+  }
+  if (state.toolCat !== '全部') {
+    list = list.filter(t => t.label === state.toolCat);
+  }
 
   const toolColors = ['#f59e0b', '#38bdf8', '#a78bfa', '#10b981', '#fb7185', '#fb923c'];
   grid.innerHTML = list.map((item, idx) => {
@@ -813,7 +831,14 @@ function saveNewsToNote(item) {
   bumpActivity(2);
   renderAllSections();
   graphController?.build(getGraphItems());
-  showToast('已将资讯转存为本地笔记并加入图谱');
+  const savedKey = `local:${noteId}`;
+  showToast('已将资讯转存为本地笔记', {
+    label: '立即打开 →',
+    onClick: () => {
+      const found = findItemByKey(savedKey);
+      if (found) openDrawerForItem(found);
+    }
+  });
 }
 
 function renderNews() {
@@ -1454,6 +1479,14 @@ function bindEvents() {
     const skillTagBtn = e.target.closest('[data-skill-tag]');
     if (skillTagBtn) { state.skillTag = skillTagBtn.getAttribute('data-skill-tag'); renderSkills(); return; }
 
+    const toolTierBtn = e.target.closest('[data-tool-tier]');
+    if (toolTierBtn) {
+      state.toolTier = toolTierBtn.getAttribute('data-tool-tier');
+      document.querySelectorAll('[data-tool-tier]').forEach(b => b.classList.toggle('active', b === toolTierBtn));
+      renderTools();
+      return;
+    }
+
     const toolCatBtn = e.target.closest('[data-tool-cat]');
     if (toolCatBtn) { state.toolCat = toolCatBtn.getAttribute('data-tool-cat'); renderTools(); return; }
 
@@ -1718,6 +1751,71 @@ function bindEvents() {
   $('compare-open-btn').addEventListener('click', openCompareModal);
   $('compare-close-btn').addEventListener('click', () => closeModal('compare-backdrop'));
   $('compare-backdrop').addEventListener('click', e => { if (e.target === $('compare-backdrop')) closeModal('compare-backdrop'); });
+  $('compare-export-md')?.addEventListener('click', () => {
+    const items = state.compareIds.map(findItemByKey).filter(Boolean);
+    if (items.length < 2) return;
+    const [a, b] = items;
+    const md = [
+      `| 维度 | ${a.title} | ${b.title} |`,
+      '| --- | --- | --- |',
+      `| 分类 | ${a.label || '-'} | ${b.label || '-'} |`,
+      `| 主力分级 | ${a.tier || '-'} | ${b.tier || '-'} |`,
+      `| 定价模式 | ${a.pricing || '-'} | ${b.pricing || '-'} |`,
+      `| 最适合场景 | ${a.bestFor || '-'} | ${b.bestFor || '-'} |`,
+      `| 代表生态 | ${(a.stack || []).join(', ') || '-'} | ${(b.stack || []).join(', ') || '-'} |`
+    ].join('\n');
+    copyText(md, '已复制 Markdown 工具对比表');
+  });
+
+  // Quick-Capture Scratchpad (Q)
+  const SCRATCH_KEY = 'vibekb_scratchpad_v1';
+  const spEl = $('scratchpad-popover');
+  const spInput = $('scratchpad-input');
+  const spCount = $('scratchpad-count');
+  const syncScratchCount = () => {
+    if (spCount && spInput) spCount.textContent = `${spInput.value.length} 字`;
+  };
+  if (spInput) {
+    try { spInput.value = localStorage.getItem(SCRATCH_KEY) || ''; } catch {}
+    syncScratchCount();
+    spInput.addEventListener('input', () => {
+      try { localStorage.setItem(SCRATCH_KEY, spInput.value); } catch {}
+      syncScratchCount();
+    });
+  }
+  const toggleScratchpad = (force) => {
+    if (!spEl) return;
+    const nextOpen = typeof force === 'boolean' ? force : spEl.hidden;
+    spEl.hidden = !nextOpen;
+    if (nextOpen) setTimeout(() => spInput?.focus(), 20);
+  };
+  $('open-scratchpad-btn')?.addEventListener('click', () => { setLabsDropdown(false); toggleScratchpad(true); });
+  $('scratchpad-close-btn')?.addEventListener('click', () => toggleScratchpad(false));
+  $('scratchpad-clear-btn')?.addEventListener('click', () => {
+    if (!spInput) return;
+    spInput.value = '';
+    try { localStorage.setItem(SCRATCH_KEY, ''); } catch {}
+    syncScratchCount();
+    showToast('闪念便签已清空');
+  });
+  $('scratchpad-to-note')?.addEventListener('click', () => {
+    const text = (spInput?.value || '').trim();
+    if (!text) { showToast('请先写点内容再转为笔记'); return; }
+    const firstLine = text.split(/\r?\n/)[0].replace(/^#+\s*/, '').slice(0, 42);
+    toggleScratchpad(false);
+    openNoteEditor();
+    $('note-title').value = firstLine || '闪念灵感整理';
+    $('note-label').value = 'Scratchpad';
+    $('note-content').value = text;
+  });
+  $('scratchpad-to-kanban')?.addEventListener('click', () => {
+    const text = (spInput?.value || '').trim();
+    if (!text) { showToast('请先写点内容再发到看板'); return; }
+    const title = text.split(/\r?\n/)[0].slice(0, 60);
+    const existing = kanbanController?.getTasks() || [];
+    kanbanController?.importTasks([{ id: `kb-${Date.now()}`, title, tag: 'Scratchpad', prio: 'p1', col: 'backlog' }, ...existing]);
+    showToast('已发送到 Vibe 任务看板 · 灵感池', { label: '去看板 →', onClick: () => setView('kanban') });
+  });
 
   // News controls
   $('news-search-input').addEventListener('input', e => { state.newsQuery = e.target.value; renderNews(); });
@@ -1901,6 +1999,7 @@ function bindEvents() {
 
     if (e.key === 'Escape') {
       setLabsDropdown(false);
+      if ($('scratchpad-popover')) $('scratchpad-popover').hidden = true;
       if ($('drawer-more-menu')) $('drawer-more-menu').hidden = true;
       ['cmd-backdrop', 'note-backdrop', 'prompt-backdrop', 'compare-backdrop', 'shortcuts-backdrop'].forEach(id => {
         if ($(id)?.classList.contains('open')) closeModal(id);
@@ -1911,10 +2010,24 @@ function bindEvents() {
 
     if (inInput) return;
 
+    if ($('drawer-backdrop')?.classList.contains('open')) {
+      if (e.key === 'ArrowLeft' && !$('drawer-prev-btn')?.hidden) {
+        e.preventDefault();
+        $('drawer-prev-btn').click();
+        return;
+      }
+      if (e.key === 'ArrowRight' && !$('drawer-next-btn')?.hidden) {
+        e.preventDefault();
+        $('drawer-next-btn').click();
+        return;
+      }
+    }
+
     const k = e.key.toLowerCase();
     if (e.key === '/') { e.preventDefault(); openCommandPalette(); }
     else if (e.key === '[') { e.preventDefault(); toggleSidebarCollapse(); }
     else if (e.key === '?') { e.preventDefault(); openModal('shortcuts-backdrop'); }
+    else if (k === 'q') { e.preventDefault(); toggleScratchpad(); }
     else if (k === 'n') { e.preventDefault(); openNoteEditor(); }
     else if (k === 't') { e.preventDefault(); toggleTheme(); }
     else if (k === 'g') { e.preventDefault(); setView('graph'); }

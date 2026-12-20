@@ -1987,6 +1987,77 @@ kbd {
   flex-wrap: wrap;
 }
 
+/* Quick-Capture Scratchpad (Q) */
+.scratchpad-popover {
+  position: fixed;
+  right: 24px;
+  bottom: 72px;
+  z-index: 88;
+  width: min(370px, calc(100vw - 32px));
+  background: rgba(15, 17, 21, 0.96);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg), var(--specular);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: sectionFade 0.18s var(--ease);
+}
+.scratchpad-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.scratchpad-textarea {
+  width: 100%;
+  min-height: 150px;
+  max-height: 280px;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--code-bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  padding: 11px 12px;
+  outline: none;
+}
+.scratchpad-textarea:focus { border-color: var(--accent); }
+.scratchpad-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scratchpad-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.toast-action {
+  border: 1px solid var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+.toast-action:hover {
+  background: var(--accent-solid);
+  color: #ffffff;
+}
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 960px) {
   .skills-bento, .tools-grid, .projects-grid, .saved-grid, .kanban-grid {

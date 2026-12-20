@@ -83,6 +83,35 @@
         "FastAPI"
       ],
       "content": "## 快速原型\n- Streamlit / Gradio 快速搭建演示\n\n## 生产级应用\n- FastAPI 提供后端服务\n- React/Vue 构建前端\n\n## 核心模式\n1. API 调用模式\n2. RAG 模式\n3. Agent 模式\n4. Fine-tune 模式"
+    },
+    {
+      "id": "mcp-server-blueprint",
+      "label": "MCP Protocol",
+      "label_color": "#7c86f2",
+      "title": "MCP Server 极速脚手架与工具规范",
+      "desc": "为 Claude Code、Cursor 与 Antigravity 编写高可靠 MCP 工具服务的标准设计清单与权限边界。",
+      "tags": [
+        "MCP",
+        "TypeScript",
+        "Tool Use",
+        "Claude Code",
+        "Agent Skills"
+      ],
+      "content": "## 技能定位\n帮助 Agent 在 10 分钟内把本地脚本、内部 API 或数据库能力封装为标准 **Model Context Protocol (MCP)** 服务。\n\n关联参考：[[AI Agent 框架]] · [[Cloudflare Pages + Workers 零成本个人全栈架构]]\n\n## 设计铁律\n1. **单一职责工具**：每个 tool 只做一件事，参数 Schema 尽量扁平并附带清晰 `description`。\n2. **明确只读与写操作**：查询类工具标记为幂等无副作用；写操作必须返回变更前后摘要。\n3. **控制返回体体积**：单次响应不超过 20KB，超长列表强制分页或返回摘要 + ID。\n\n## 验收清单\n- [x] `stdio` 或 `Streamable HTTP` 传输层正常握手\n- [x] 异常输入返回可读错误信息而非静默崩溃\n- [x] 敏感凭据仅从环境变量读取，绝不硬编码"
+    },
+    {
+      "id": "frontend-perf-audit",
+      "label": "Performance",
+      "label_color": "#22c55e",
+      "title": "前端性能与 60fps 交互体检工作流",
+      "desc": "上线前的轻量性能体检：首屏体积、零布局偏移、GPU 合成层动画与离线 PWA 缓存验证。",
+      "tags": [
+        "Performance",
+        "CSS",
+        "PWA",
+        "Core Web Vitals"
+      ],
+      "content": "## 为什么需要上线前体检\n结合 [[Vibe 网站设计生产线]] 与 [[前端审美「去 AI 味」实战清单]]，再好看的界面如果首屏卡顿或掉帧也会瞬间失去高级感。\n\n## 四项必查指标\n| 指标 | 目标值 | 核心手段 |\n| --- | --- | --- |\n| LCP (最大内容绘制) | < 1.2s | 静态 JSON 异步加载，首屏零阻塞脚本 |\n| CLS (累计布局偏移) | < 0.05 | 骨架屏占位 + 固定顶栏高度 |\n| 交互动画帧率 | 60fps | 仅动画 `transform` 与 `opacity` |\n| 离线韧性 | 100% | Service Worker 静态壳缓存 + 离线降级数据 |\n\n## 常见雷区\n- 在高频 `scroll` / `pointermove` 中直接读写 `offsetHeight` 触发布局抖动\n- 忘记在 `sw.js` 更新 `CACHE_NAME` 导致用户停留在旧版样式"
     }
   ],
   "knowledge_base": [
@@ -152,6 +181,34 @@
       "desc": "好用的在线工具、Chrome 插件、资源站点的整理和推荐。",
       "gradient": "linear-gradient(135deg, #f72585 0%, #4361ee 100%)",
       "content": "## 必装 Chrome 插件\n- React Developer Tools\n- JSON Viewer\n- Octotree\n\n## 在线工具\n- Excalidraw: 手绘风格白板\n- Raycast: Mac 效率工具\n- Notion: 知识库管理"
+    },
+    {
+      "id": "linear-dark-ui-tokens",
+      "label": "Design Tokens",
+      "label_color": "#7c86f2",
+      "title": "Linear / Vercel 旗舰深色视觉 Token 拆解",
+      "desc": "为什么 Linear 与 Vercel 的暗色页面如此耐看？拆解黑阶层次、1px 顶部微高光与银白渐变字体的精确数值。",
+      "tags": [
+        "UI Design",
+        "Linear",
+        "Vercel",
+        "CSS"
+      ],
+      "content": "## 1. 不要用纯黑 #000000 铺满一切\n延伸阅读：[[前端审美「去 AI 味」实战清单]] · [[Vibe 网站设计生产线]]\n\n- **画布底色**：`#08090A`（深空黑，比纯黑更柔和）\n- **卡片表层**：`#0F1114`，悬停抬升至 `#14171C`\n- **细线边框**：`rgba(255, 255, 255, 0.08)`，搭配 `inset 0 1px 0 rgba(255, 255, 255, 0.06)` 模拟玻璃顶部微弱受光。\n\n## 2. 克制的按钮对比度\n主按钮直接用**纯白底 + 深黑字**（Vercel 经典高对比），次级按钮用低透明毛玻璃，避免整屏到处都是高饱和彩色按钮。\n\n## 3. 信息降噪原则\n卡片常态只展示「标题 + 核心摘要 + 关键元数据」，收藏 / 复制 / 对比等操作在 `:hover` 时再平滑浮现。"
+    },
+    {
+      "id": "cursor-claude-rules-patterns",
+      "label": "Agent Rules",
+      "label_color": "#38bdf8",
+      "title": "AGENTS.md 与 .cursorrules 高效编写范式",
+      "desc": "如何用 30 行精炼规则让 AI 编程助手零幻觉、不破坏生产管线并一次输出高质量代码。",
+      "tags": [
+        "AGENTS.md",
+        "Cursor",
+        "Claude Code",
+        "Vibe Coding"
+      ],
+      "content": "## 为什么规则文件越短越有效？\n参考 [[Vibe Coding 全流程心法：从一句话想法到线上产品]] 与 [[AI 编程助手]]。\n\n超过 300 行的规则文件会让模型注意力稀释。最佳实践是把项目级规则控制在 **40 行以内**，只写四块：\n1. **技术栈与目录地图**：告诉 Agent 哪类代码放在哪。\n2. **绝对红线（Protected Files）**：明确哪些文件禁止擅自重构（如 `worker.mjs`、数据库迁移脚本）。\n3. **视觉与代码约束**：例如「零多余依赖」「统一使用 CSS 变量」。\n4. **交付前必跑命令**：`node --check` + `node --test`。\n\n> 可以直接打开本站 `实验室 ▾ → Skill 锻造台` 切换到「项目规则」模式一键生成！"
     }
   ],
   "deployments": [
@@ -325,6 +382,41 @@
         "Dify",
         "LangGraph",
         "CrewAI"
+      ]
+    },
+    {
+      "id": "ui-prototyping",
+      "label": "UI Prototyping",
+      "gradient": "linear-gradient(135deg, #5e6ad2 0%, #38bdf8 100%)",
+      "label_color": "#7c86f2",
+      "desc": "Vercel v0、Google Stitch、Bolt.new 等自然语言直出前端原型与交互组件的工具对比。",
+      "title": "AI 界面与原型生成",
+      "content": "## Vercel v0\n- **官网**: https://v0.dev\n- **特点**: React + Tailwind + shadcn/ui 组件出图极稳，适合 SaaS 界面\n\n## Google Stitch\n- **官网**: https://stitch.withgoogle.com\n- **特点**: 支持线框与高保真设计稿导出 Figma / HTML\n\n## Bolt.new / Lovable\n- **官网**: https://bolt.new\n- **特点**: 浏览器内全栈实时预览，适合 10 分钟验证 MVP\n\n关联工作流：[[Vibe 网站设计生产线]] · [[Linear / Vercel 旗舰深色视觉 Token 拆解]]",
+      "tier": "A · 高频",
+      "pricing": "Freemium / 订阅",
+      "bestFor": "冷启动 UI 灵感、组件原型验证、落地页草图",
+      "stack": [
+        "v0",
+        "Stitch",
+        "Bolt.new",
+        "Lovable"
+      ]
+    },
+    {
+      "id": "research-knowledge",
+      "label": "AI Research",
+      "gradient": "linear-gradient(135deg, #10b981 0%, #0ea5e9 100%)",
+      "label_color": "#10b981",
+      "desc": "Perplexity、NotebookLM、Raycast AI 等面向深度技术调研与个人知识管理的效率工具。",
+      "title": "AI 调研与知识引擎",
+      "content": "## Perplexity\n- **官网**: https://perplexity.ai\n- **特点**: 带溯源引用的实时联网搜索，排查报错与技术选型极快\n\n## NotebookLM\n- **官网**: https://notebooklm.google.com\n- **特点**: 严守上传资料来源，支持长文档问答与双人播客音频总结\n\n## Raycast AI\n- **官网**: https://raycast.com\n- **特点**: 全局快捷键唤起，配合自定义 Snippet 与剪贴板历史\n\n关联方法论：[[Cangjie：长内容蒸馏成 Agent Skills]]",
+      "tier": "S · 主力",
+      "pricing": "免费 / Pro 订阅",
+      "bestFor": "技术选型调研、长文档拆解、高频命令检索",
+      "stack": [
+        "Perplexity",
+        "NotebookLM",
+        "Raycast"
       ]
     }
   ]

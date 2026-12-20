@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261220-v15">
+  <link rel="stylesheet" href="style.css?v=20261220-v16">
 </head>
 <body>
   <!-- Subtle Linear/Vercel Top Horizon Light -->
@@ -82,6 +82,7 @@
             <div class="dropdown-footer">
               <button type="button" class="dd-foot-link" data-view="projects">上线项目</button>
               <button type="button" class="dd-foot-link" data-view="saved">我的收藏 <span class="nav-count" id="saved-count-badge" hidden>0</span></button>
+              <button type="button" class="dd-foot-link" id="open-scratchpad-btn">闪念便签 <kbd>Q</kbd></button>
               <button type="button" class="dd-foot-link" id="topbar-timer-pill">专注钟 <span id="topbar-timer-text">25:00</span></button>
               <button type="button" class="dd-foot-link" id="shortcuts-btn">快捷键 ?</button>
             </div>
@@ -177,6 +178,12 @@
           <p class="section-sub">按主力分级整理的模型、编程助手与自动化框架</p>
         </div>
         <div class="section-controls">
+          <div class="chip-group" id="tools-tier-filters">
+            <button type="button" class="chip active" data-tool-tier="全部">全部分级</button>
+            <button type="button" class="chip" data-tool-tier="S">S · 主力</button>
+            <button type="button" class="chip" data-tool-tier="A">A · 高频</button>
+            <button type="button" class="chip" data-tool-tier="B">B · 探索</button>
+          </div>
           <div class="chip-group" id="tools-cat-filters"></div>
         </div>
       </div>
@@ -517,6 +524,25 @@
     </div>
   </div>
 
+  <!-- QUICK-CAPTURE SCRATCHPAD (Q) -->
+  <aside class="scratchpad-popover" id="scratchpad-popover" hidden aria-label="闪念便签">
+    <div class="panel-header">
+      <div class="scratchpad-head-left">
+        <span class="panel-kicker">SCRATCHPAD</span>
+        <span class="mono-dim" id="scratchpad-count">0 字</span>
+      </div>
+      <button type="button" class="drawer-close-btn" id="scratchpad-close-btn" aria-label="关闭">×</button>
+    </div>
+    <textarea id="scratchpad-input" class="scratchpad-textarea" placeholder="按 Q 随时记下灵感、报错、Prompt 碎片或待办，自动本地保存..."></textarea>
+    <div class="scratchpad-actions">
+      <button type="button" class="btn-subtle" id="scratchpad-clear-btn">清空</button>
+      <div class="scratchpad-actions-right">
+        <button type="button" class="btn-subtle" id="scratchpad-to-kanban">→ 看板</button>
+        <button type="button" class="btn-white-sm" id="scratchpad-to-note">转为笔记</button>
+      </div>
+    </div>
+  </aside>
+
   <!-- SCROLL-TO-TOP -->
   <button class="scroll-top-btn" id="scroll-top-btn" type="button" aria-label="回到顶部" hidden>
     <svg class="progress-ring" width="40" height="40" viewBox="0 0 42 42">
@@ -670,7 +696,8 @@
       </div>
       <div class="shortcuts-grid">
         <div class="sc-row"><span>全局命令与检索</span><div><kbd>⌘K</kbd> / <kbd>/</kbd></div></div>
-        <div class="sc-row"><span>新建笔记</span><div><kbd>N</kbd></div></div>
+        <div class="sc-row"><span>新建笔记 / 闪念便签</span><div><kbd>N</kbd> <kbd>Q</kbd></div></div>
+        <div class="sc-row"><span>抽屉内切换上 / 下一篇</span><div><kbd>←</kbd> <kbd>→</kbd></div></div>
         <div class="sc-row"><span>知识图谱 / Prompt / 演算板</span><div><kbd>G</kbd> <kbd>P</kbd> <kbd>S</kbd></div></div>
         <div class="sc-row"><span>锻造台 / 闪卡 / 工具箱</span><div><kbd>F</kbd> <kbd>R</kbd> <kbd>B</kbd></div></div>
         <div class="sc-row"><span>架构图 / 看板 / 返回首页</span><div><kbd>D</kbd> <kbd>K</kbd> <kbd>H</kbd></div></div>
@@ -691,7 +718,10 @@
     <div class="compare-dialog" role="dialog" aria-modal="true" aria-label="AI 工具横向对比">
       <div class="editor-head">
         <h3>AI 工具横向对比</h3>
-        <button class="drawer-close-btn" id="compare-close-btn" type="button" aria-label="关闭">×</button>
+        <div class="drawer-actions">
+          <button type="button" class="btn-subtle" id="compare-export-md">复制 Markdown 表格</button>
+          <button class="drawer-close-btn" id="compare-close-btn" type="button" aria-label="关闭">×</button>
+        </div>
       </div>
       <div class="compare-columns" id="compare-columns"></div>
     </div>
@@ -699,6 +729,6 @@
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261220-v15"></script>
+  <script type="module" src="js/app.js?v=20261220-v16"></script>
 </body>
 </html>
