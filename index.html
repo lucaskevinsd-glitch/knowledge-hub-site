@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261220-v14">
+  <link rel="stylesheet" href="style.css?v=20261220-v15">
 </head>
 <body>
   <!-- Subtle Linear/Vercel Top Horizon Light -->
@@ -259,6 +259,7 @@
 
       <div class="news-toolbar">
         <div class="chip-group" id="news-category-filters"></div>
+        <div class="news-topics-bar" id="news-topics-bar" hidden></div>
       </div>
 
       <div class="news-feed" id="grid-news"></div>
@@ -563,6 +564,10 @@
           <div class="drawer-toc" id="drawer-toc" hidden></div>
         </header>
         <div class="drawer-body prose" id="drawer-body"></div>
+        <section class="backlinks-box" id="drawer-backlinks" hidden>
+          <div class="backlinks-head"><span>反向链接 · BACKLINKS</span><span id="drawer-backlinks-count">0</span></div>
+          <div class="backlinks-list" id="drawer-backlinks-list"></div>
+        </section>
         <section class="drawer-related" id="drawer-related" hidden>
           <div class="drawer-related-head">相关关联</div>
           <div class="drawer-related-pills" id="drawer-related-pills"></div>
@@ -609,6 +614,15 @@
         <label class="field"><span>摘要</span><input type="text" id="note-desc" placeholder="简述这条笔记的核心价值..."></label>
         <div class="field">
           <div class="field-bar"><span>正文 (支持 Markdown / [[双链]])</span><button type="button" class="text-toggle" id="note-preview-toggle">预览</button></div>
+          <div class="md-toolbar" id="note-md-toolbar">
+            <button type="button" class="md-tb-btn" data-md-insert="h2">H2</button>
+            <button type="button" class="md-tb-btn" data-md-insert="bold">**加粗**</button>
+            <button type="button" class="md-tb-btn" data-md-insert="code">代码块</button>
+            <button type="button" class="md-tb-btn" data-md-insert="task">任务</button>
+            <button type="button" class="md-tb-btn" data-md-insert="quote">引用</button>
+            <button type="button" class="md-tb-btn" data-md-insert="table">表格</button>
+            <button type="button" class="md-tb-btn" data-md-insert="wikilink">[[双链]]</button>
+          </div>
           <textarea id="note-content" rows="10" required></textarea>
           <div class="editor-preview prose" id="note-preview-box" hidden></div>
         </div>
@@ -685,6 +699,6 @@
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261220-v14"></script>
+  <script type="module" src="js/app.js?v=20261220-v15"></script>
 </body>
 </html>

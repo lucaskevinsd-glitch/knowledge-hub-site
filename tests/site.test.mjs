@@ -133,9 +133,9 @@ test('architecture diagram DSL parser & vector SVG renderer + service worker', (
   assert.ok(fs.existsSync(path.join(root, 'sw.js')));
 });
 
-import { compileSkillMarkdown } from '../js/skill-builder.js';
+import { compileSkillMarkdown, compileProjectRules } from '../js/skill-builder.js';
 
-test('skill forger compiles SKILL.md frontmatter and markdown renders [[wiki-links]]', () => {
+test('skill forger compiles SKILL.md and project rules (AGENTS.md/.cursorrules) and markdown renders [[wiki-links]]', () => {
   const md = compileSkillMarkdown({
     slug: 'Test Skill!',
     title: 'My Skill',
@@ -148,6 +148,17 @@ test('skill forger compiles SKILL.md frontmatter and markdown renders [[wiki-lin
   assert.ok(md.startsWith('---\nname: test-skill-\ndescription: Desc\n---'));
   assert.ok(md.includes('1. Step A') && md.includes('2. Step B'));
   assert.ok(md.includes('```bash\nnpm test\n```'));
+
+  const rulesMd = compileProjectRules({
+    projectName: 'Demo App',
+    stack: 'Next.js 15, Tailwind',
+    conventions: ['Use Zod'],
+    protectedFiles: ['worker.mjs'],
+    verifyCmd: 'npm test'
+  });
+  assert.ok(rulesMd.includes('# Demo App — AI Coding Agent Rules'));
+  assert.ok(rulesMd.includes('`worker.mjs`'));
+  assert.ok(rulesMd.includes('- Use Zod'));
 
   const rendered = mdToHtml('参考 [[AI 编程助手]] 获取更多信息');
   assert.ok(rendered.html.includes('data-wiki-link="AI 编程助手"'));

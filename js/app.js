@@ -779,8 +779,46 @@ function renderSplitNotePane(note) {
 }
 
 /* ===== RENDER: NEWS ===== */
+const HOT_NEWS_TOPICS = ['Agent', 'Claude', 'OpenAI', 'Gemini', 'Cursor', 'DeepSeek', 'MCP', '开源'];
+
+function saveNewsToNote(item) {
+  if (!item) return;
+  const noteId = `local-news-${item.id || Date.now()}`;
+  const existing = state.localNotes.find(n => n.id === noteId);
+  if (existing) {
+    showToast('该资讯已在你的本地笔记中');
+    openDrawerForItem({ ...existing, _kind: 'note', _local: true, _key: `local:${existing.id}` });
+    return;
+  }
+  const md = [
+    `> 来源：${item.source || '全球资讯'} · ${formatNewsTime(item.time) || '近期'}`,
+    item.url ? `> 原文：[${item.url}](${item.url})` : '',
+    '',
+    '## 核心摘要',
+    item.summary || item.full_content || '暂无摘要',
+    '',
+    '## 我的思考与行动项',
+    '- [ ] 评估是否可应用到当前 Vibe Coding 工作流'
+  ].filter(Boolean).join('\n');
+
+  state.localNotes.unshift({
+    id: noteId,
+    title: item.title,
+    label: '资讯摘录',
+    desc: (item.summary || '').slice(0, 76),
+    content: md,
+    createdAt: new Date().toISOString()
+  });
+  persistLocalNotes();
+  bumpActivity(2);
+  renderAllSections();
+  graphController?.build(getGraphItems());
+  showToast('已将资讯转存为本地笔记并加入图谱');
+}
+
 function renderNews() {
   const filterWrap = $('news-category-filters');
+  const topicsWrap = $('news-topics-bar');
   const feed = $('grid-news');
   const statusLine = $('news-status-line');
   const moreWrap = $('news-more-wrap');
@@ -795,9 +833,31 @@ function renderNews() {
   }
 
   if (!state.newsLoaded) {
-    feed.innerHTML = '<div class="empty-box">正在从 Cloudflare Worker 同步最新科技资讯...</div>';
+    feed.innerHTML = Array.from({ length: 4 }, () =>
+      `<div class="news-skeleton"><div class="skel-line w40"></div><div class="skel-line w85"></div><div class="skel-line w65"></div></div>`
+    ).join('');
+    if (topicsWrap) topicsWrap.hidden = true;
     if (moreWrap) moreWrap.hidden = true;
     return;
+  }
+
+  if (topicsWrap) {
+    const activeTopics = HOT_NEWS_TOPICS.map(topic => {
+      const re = new RegExp(topic, 'i');
+      const count = state.news.filter(a => re.test(`${a.title || ''} ${a.summary || ''}`)).length;
+      return { topic, count };
+    }).filter(t => t.count > 0).slice(0, 7);
+
+    if (activeTopics.length) {
+      topicsWrap.hidden = false;
+      const curQ = state.newsQuery.trim().toLowerCase();
+      topicsWrap.innerHTML = `<span class="topic-label">热门焦点</span>` + activeTopics.map(t => {
+        const isAct = curQ === t.topic.toLowerCase();
+        return `<button type="button" class="topic-pill${isAct ? ' active' : ''}" data-news-topic="${escapeHtml(t.topic)}">${escapeHtml(t.topic)} · ${t.count}</button>`;
+      }).join('');
+    } else {
+      topicsWrap.hidden = true;
+    }
   }
 
   let filtered = filterNewsByCategory(state.news, state.newsCategory);
@@ -819,19 +879,22 @@ function renderNews() {
     return;
   }
 
-  const limit = state.view === 'overview' ? Math.min(state.newsPageSize, 8) : state.newsPageSize;
+  const limit = state.view === 'overview' ? Math.min(state.newsPageSize, 6) : state.newsPageSize;
   const visible = filtered.slice(0, limit);
 
   const newsColors = { AI: '#a78bfa', '科技': '#38bdf8', '财经': '#f59e0b', '股票/投资': '#10b981', '编程': '#fb7185' };
   feed.innerHTML = visible.map(item => {
     const isSaved = state.savedIds.has(item._key);
     const nColor = newsColors[item.category] || 'var(--accent)';
-    return `<article class="news-item" style="--news-accent:${nColor}" data-open-key="${escapeHtml(item._key)}">` +
+    return `<article class="news-item spotlight-card" style="--news-accent:${nColor}" data-open-key="${escapeHtml(item._key)}">` +
       `<div class="news-item-top">` +
         `<div class="news-meta-left"><span class="news-pill" style="color:${nColor}">${escapeHtml(item.category || '资讯')}</span>` +
         (item.source ? `<span class="news-source">${escapeHtml(item.source)}</span>` : '') + `</div>` +
-        `<div class="news-meta-left"><span class="news-time">${escapeHtml(formatNewsTime(item.time))}</span>` +
-        `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button></div>` +
+        `<div class="news-meta-left">` +
+          `<button type="button" class="news-save-note-btn" data-news-to-note="${escapeHtml(item._key)}" title="转存为本地笔记">+ 存笔记</button>` +
+          `<span class="news-time">${escapeHtml(formatNewsTime(item.time))}</span>` +
+          `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button>` +
+        `</div>` +
       `</div>` +
       `<h3 class="news-title">${escapeHtml(item.title)}</h3>` +
       `<p class="news-summary">${escapeHtml(item.summary || '')}</p>` +
@@ -1056,7 +1119,35 @@ function openDrawerForItem(item) {
   $('drawer-edit-btn').hidden = !(item._local && item._kind === 'note');
   $('drawer-delete-btn').hidden = !item._local;
 
-  // Compute Backlinks & Related Knowledge
+  // Compute Explicit Bi-directional Backlinks
+  const blWrap = $('drawer-backlinks');
+  const blList = $('drawer-backlinks-list');
+  const blCount = $('drawer-backlinks-count');
+  if (blWrap && blList) {
+    const titleLower = String(item.title || '').trim().toLowerCase();
+    const backlinks = titleLower.length >= 2
+      ? getGraphItems().filter(other => {
+          if (other._key === item._key) return false;
+          const body = String(other.content || '').toLowerCase();
+          return body.includes(`[[${titleLower}]]`) || body.includes(titleLower);
+        }).slice(0, 6)
+      : [];
+    if (backlinks.length) {
+      blWrap.hidden = false;
+      if (blCount) blCount.textContent = `${backlinks.length} 处提及`;
+      blList.innerHTML = backlinks.map(b =>
+        `<button type="button" class="backlink-item" data-open-key="${escapeHtml(b._key)}">` +
+          `<span class="backlink-title">${escapeHtml(b.title)}</span>` +
+          `<span class="backlink-badge">${escapeHtml(b.label || b._kind)}</span>` +
+        `</button>`
+      ).join('');
+    } else {
+      blWrap.hidden = true;
+      blList.innerHTML = '';
+    }
+  }
+
+  // Compute Related Knowledge
   const relWrap = $('drawer-related');
   const relPills = $('drawer-related-pills');
   if (relWrap && relPills) {
@@ -1176,12 +1267,20 @@ function renderCommandResults(query) {
   }
 
   const kindNames = { cmd: '命令', skill: 'Skill', tool: '工具', note: '笔记', project: '项目', news: '资讯' };
-  wrap.innerHTML = combined.map((item, idx) =>
-    `<button type="button" class="cmd-item${idx === 0 ? ' selected' : ''}" data-cmd-idx="${idx}">` +
+  let html = '';
+  let lastGroup = '';
+  combined.forEach((item, idx) => {
+    const grp = item._kind === 'cmd' ? '快捷命令' : (item._kind === 'news' ? '实时资讯' : '知识库条目');
+    if (grp !== lastGroup) {
+      html += `<div class="cmd-group-label">${grp}</div>`;
+      lastGroup = grp;
+    }
+    html += `<button type="button" class="cmd-item${idx === 0 ? ' selected' : ''}" data-cmd-idx="${idx}">` +
       `<div><div class="cmd-item-title">${escapeHtml(item.title)}</div><div class="cmd-item-sub">${escapeHtml(item.desc || item.summary || '')}</div></div>` +
       `<span class="cmd-item-badge">${escapeHtml(kindNames[item._kind] || '文档')}</span>` +
-    `</button>`
-  ).join('');
+    `</button>`;
+  });
+  wrap.innerHTML = html;
 }
 
 function updateCmdSelection(delta) {
@@ -1357,6 +1456,46 @@ function bindEvents() {
 
     const toolCatBtn = e.target.closest('[data-tool-cat]');
     if (toolCatBtn) { state.toolCat = toolCatBtn.getAttribute('data-tool-cat'); renderTools(); return; }
+
+    const newsTopicBtn = e.target.closest('[data-news-topic]');
+    if (newsTopicBtn) {
+      const topic = newsTopicBtn.getAttribute('data-news-topic');
+      const nextQ = state.newsQuery.trim().toLowerCase() === topic.toLowerCase() ? '' : topic;
+      state.newsQuery = nextQ;
+      if ($('news-search-input')) $('news-search-input').value = nextQ;
+      renderNews();
+      return;
+    }
+
+    const newsToNoteBtn = e.target.closest('[data-news-to-note]');
+    if (newsToNoteBtn) {
+      e.stopPropagation();
+      const item = findItemByKey(newsToNoteBtn.getAttribute('data-news-to-note'));
+      if (item) saveNewsToNote(item);
+      return;
+    }
+
+    const mdInsertBtn = e.target.closest('[data-md-insert]');
+    if (mdInsertBtn) {
+      const ta = $('note-content');
+      if (!ta) return;
+      const snippets = {
+        h2: '\n## 小节标题\n',
+        bold: '**重点内容**',
+        code: '\n```ts\n// code here\n```\n',
+        task: '\n- [ ] 待办事项\n',
+        quote: '\n> 核心观点摘录\n',
+        table: '\n| 维度 | 说明 |\n| --- | --- |\n| 示例 | 内容 |\n',
+        wikilink: '[[关联知识标题]]'
+      };
+      const text = snippets[mdInsertBtn.getAttribute('data-md-insert')] || '';
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = start + text.length;
+      return;
+    }
 
     const newsCatBtn = e.target.closest('[data-news-cat]');
     if (newsCatBtn) {

@@ -3,7 +3,7 @@
    Network-First with Cache Fallback for local static shell
    ========================================================= */
 
-const CACHE_NAME = 'vibekb-studio-v14';
+const CACHE_NAME = 'vibekb-studio-v15';
 const SHELL_ASSETS = [
   './',
   './index.html',
