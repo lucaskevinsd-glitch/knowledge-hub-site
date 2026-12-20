@@ -12,7 +12,7 @@ import { createKanban } from './tasks.js';
 import { createDiagramStudio } from './diagram.js';
 import { createSkillForger } from './skill-builder.js';
 import { createFlashcards } from './flashcards.js';
-import { createNavGlider, initTactileTilt, initHeroParallax, triggerViewEntrance, staggerCards } from './motion.js';
+import { initHeroPosterCanvas, initMagneticButtons, triggerViewEntrance, staggerCards } from './motion.js';
 
 /* ===== PROTECTED RSS WORKER CONFIG ===== */
 const RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
@@ -922,7 +922,9 @@ function setView(view, updateHash = true) {
   document.body.classList.remove('mobile-sidebar-open');
 
   if ($('hero-band')) $('hero-band').hidden = view !== 'overview';
+  if ($('marquee-band')) $('marquee-band').hidden = view !== 'overview';
   if ($('labs-dock-section')) $('labs-dock-section').hidden = view !== 'overview';
+  if ($('cta-band')) $('cta-band').hidden = view !== 'overview';
 
   const overviewVisible = new Set(['skills', 'tools', 'notes', 'news', 'projects']);
   document.querySelectorAll('.kb-section').forEach(sec => {
@@ -1522,7 +1524,14 @@ function bindEvents() {
   $('shortcuts-btn').addEventListener('click', () => openModal('shortcuts-backdrop'));
   $('shortcuts-close-btn').addEventListener('click', () => closeModal('shortcuts-backdrop'));
   $('shortcuts-backdrop').addEventListener('click', e => { if (e.target === $('shortcuts-backdrop')) closeModal('shortcuts-backdrop'); });
-  $('topbar-timer-pill').addEventListener('click', toggleTimer);
+  $('topbar-timer-pill').addEventListener('click', () => {
+    const pop = $('flow-popover');
+    if (pop) pop.hidden = !pop.hidden;
+  });
+  $('flow-popover-close')?.addEventListener('click', () => {
+    if ($('flow-popover')) $('flow-popover').hidden = true;
+  });
+  $('cta-new-note-btn')?.addEventListener('click', () => openNoteEditor());
   $('flow-toggle-btn').addEventListener('click', toggleTimer);
   $('flow-reset-btn').addEventListener('click', () => setTimerPreset(Math.round(state.timerTotal / 60)));
   $('sound-volume')?.addEventListener('input', e => soundscapeController?.setVolume(e.target.value));
@@ -1753,7 +1762,8 @@ function init() {
   persistSaved();
   renderTimerUI();
   initScrollAndSpotlight();
-  initTactileTilt();
+  initHeroPosterCanvas($('hero-poster-canvas'));
+  initMagneticButtons();
 
   graphController = createKnowledgeGraph({
     canvas: $('knowledge-graph-canvas'),

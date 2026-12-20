@@ -1320,3 +1320,236 @@ body.drawer-open .workspace {
   .reader-drawer { position: static !important; width: 100% !important; transform: none !important; border: 0 !important; box-shadow: none !important; }
   .drawer-scroll { overflow: visible !important; padding: 0 !important; }
 }
+
+/* =========================================================
+   V13 COMMERCIAL EDITORIAL POLISH & KINETIC MOTION
+   Interactive Poster Hero · Marquee · Inverted Bento · CTA Band
+   ========================================================= */
+
+.magnetic-btn {
+  transition: transform 0.28s var(--spring), background 0.18s, border-color 0.18s, color 0.18s;
+  will-change: transform;
+}
+
+/* Interactive Swiss Poster Card inside Hero */
+.hero-poster-card {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-md);
+}
+
+.poster-canvas-box {
+  height: 232px;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--bg);
+  position: relative;
+}
+
+#hero-poster-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+
+.poster-pinned-wrap {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Kinetic Editorial Marquee Ticker */
+.marquee-band {
+  margin: -22px 0 46px;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  padding: 11px 0;
+  overflow: hidden;
+  background: var(--surface);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.marquee-band[hidden] { display: none !important; }
+
+.marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  width: max-content;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--text-secondary);
+  animation: marqueeScroll 32s linear infinite;
+}
+
+.marquee-band:hover .marquee-track { animation-play-state: paused; }
+.marquee-track i { font-style: normal; color: var(--accent); font-size: 8px; }
+
+@keyframes marqueeScroll {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+
+/* High-Contrast Inverted Featured Skill Bento Card (Magazine Hero Anchor) */
+html[data-theme="light"] .skill-card.featured {
+  background: #111111;
+  color: #f5f3ee;
+  border-color: #111111;
+}
+
+html[data-theme="light"] .skill-card.featured .skill-visual-strip {
+  background: #1a1a1d;
+  border-bottom-color: rgba(245, 243, 238, 0.12);
+}
+
+html[data-theme="light"] .skill-card.featured .skill-desc {
+  color: #b5b3ac;
+}
+
+html[data-theme="light"] .skill-card.featured .mini-tag {
+  background: rgba(245, 243, 238, 0.08);
+  border-color: rgba(245, 243, 238, 0.16);
+  color: #dfddd6;
+}
+
+html[data-theme="light"] .skill-card.featured .card-quick-copy,
+html[data-theme="light"] .skill-card.featured .card-bookmark,
+html[data-theme="light"] .skill-card.featured .skill-read-cta {
+  color: #b5b3ac;
+}
+
+html[data-theme="light"] .skill-card.featured:hover .skill-read-cta {
+  color: #ff6e5e;
+}
+
+/* Swiss Ink Sweep Hover on Labs Dock Tiles */
+.lab-tile {
+  overflow: hidden;
+  z-index: 1;
+}
+
+.lab-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--text);
+  transform: translateY(102%);
+  transition: transform 0.3s var(--spring);
+  z-index: -1;
+}
+
+.lab-tile:hover::before { transform: translateY(0); }
+.lab-tile:hover strong { color: var(--bg); }
+.lab-tile:hover span { color: rgba(245, 243, 238, 0.72); }
+html[data-theme="dark"] .lab-tile:hover span { color: rgba(17, 17, 17, 0.72); }
+.lab-tile:hover kbd { background: rgba(255, 255, 255, 0.14); color: var(--bg); border-color: transparent; }
+
+/* Commercial Obsidian-Ink CTA Band (cta.gallery inspired) */
+.cta-band {
+  margin-top: 24px;
+  border-radius: var(--radius-md);
+  background: #111111;
+  color: #f5f3ee;
+  border: 1px solid #111111;
+  padding: 52px 44px;
+  position: relative;
+  overflow: hidden;
+  background-image:
+    radial-gradient(circle at 85% 20%, rgba(230, 57, 40, 0.28), transparent 52%),
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: auto, 36px 36px, 36px 36px;
+}
+
+html[data-theme="dark"] .cta-band {
+  border-color: rgba(245, 243, 238, 0.16);
+}
+
+.cta-band[hidden] { display: none !important; }
+
+.cta-band-inner {
+  max-width: 680px;
+  position: relative;
+  z-index: 1;
+}
+
+.cta-kicker {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: #ff6e5e;
+  margin-bottom: 14px;
+}
+
+.cta-title {
+  margin: 0 0 26px;
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 3.8vw, 46px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: #f5f3ee;
+}
+
+.cta-title em {
+  font-style: italic;
+  color: #ff6e5e;
+}
+
+.cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cta-btn-light {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #f5f3ee;
+  background: #f5f3ee;
+  color: #111111;
+  font-size: 14px;
+  font-weight: 700;
+}
+.cta-btn-light:hover { background: #e63928; border-color: #e63928; color: #ffffff; }
+
+.cta-btn-outline {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(245, 243, 238, 0.3);
+  background: transparent;
+  color: #f5f3ee;
+  font-size: 14px;
+  font-weight: 500;
+}
+.cta-btn-outline:hover { border-color: #f5f3ee; background: rgba(255, 255, 255, 0.08); }
+
+/* Floating Deep Flow & Soundscape Popover */
+.flow-popover {
+  position: fixed;
+  left: 16px;
+  bottom: 62px;
+  z-index: 95;
+  width: 310px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: var(--shadow-lg);
+  animation: swissFadeIn 0.2s var(--spring);
+}
+
+.flow-popover[hidden] { display: none; }
+
+@media (max-width: 680px) {
+  .cta-band { padding: 34px 22px; }
+  .flow-popover { left: 12px; right: 12px; width: auto; }
+}

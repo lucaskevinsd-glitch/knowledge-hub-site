@@ -22,7 +22,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261220-v12-ca">
+  <link rel="stylesheet" href="style.css?v=20261220-v13">
 </head>
 <body>
   <div class="grain-overlay" aria-hidden="true"></div>
@@ -188,14 +188,14 @@
                 以瑞士报刊的清晰秩序与精工桌面工作台的流畅手感，沉淀 Agent Skills、AI 工具评测、工程笔记、Prompt 模板与全球科技脉搏。
               </p>
               <div class="hero-actions">
-                <button class="btn-solid" id="hero-search-btn" type="button">
+                <button class="btn-solid magnetic-btn" id="hero-search-btn" type="button">
                   <span>全局命令与检索</span>
                   <kbd>⌘K</kbd>
                 </button>
-                <button class="btn-ghost" data-view="graph" type="button">
+                <button class="btn-ghost magnetic-btn" data-view="graph" type="button">
                   <span>探索知识图谱 →</span>
                 </button>
-                <button class="btn-ghost" data-view="forge" type="button">
+                <button class="btn-ghost magnetic-btn" data-view="forge" type="button">
                   <span>锻造 SKILL.md</span>
                 </button>
               </div>
@@ -226,46 +226,41 @@
               </div>
             </div>
 
-            <!-- Right Editorial Desk Card: Deep Flow + Pinned Index -->
-            <aside class="hero-panel">
-              <div class="flow-widget">
+            <!-- Right Editorial Poster Sculpture (Interactive Bauhaus Canvas + Pinned Index) -->
+            <aside class="hero-poster-card">
+              <div class="poster-canvas-box">
+                <canvas id="hero-poster-canvas"></canvas>
+              </div>
+              <div class="poster-pinned-wrap">
                 <div class="panel-header">
-                  <span class="panel-kicker">DEEP FLOW // 专注钟</span>
-                  <div class="flow-presets">
-                    <button type="button" class="flow-preset active" data-mins="25">25m</button>
-                    <button type="button" class="flow-preset" data-mins="50">50m</button>
-                    <button type="button" class="flow-preset" data-mins="5">5m</button>
-                  </div>
+                  <span class="panel-kicker">FEATURED ARCHIVE // 置顶索引</span>
+                  <span class="mono-dim">01—03</span>
                 </div>
-                <div class="flow-body">
-                  <div class="flow-time" id="flow-time-display">25:00</div>
-                  <div class="flow-controls">
-                    <button type="button" class="btn-subtle-accent" id="flow-toggle-btn">开始专注</button>
-                    <button type="button" class="btn-subtle" id="flow-reset-btn">重置</button>
-                  </div>
-                </div>
-                <div class="soundscape-bar">
-                  <span class="sound-label">白噪音</span>
-                  <div class="sound-btns">
-                    <button type="button" class="sound-pill active" data-sound="off">关</button>
-                    <button type="button" class="sound-pill" data-sound="rain">细雨</button>
-                    <button type="button" class="sound-pill" data-sound="brown">深海</button>
-                    <button type="button" class="sound-pill" data-sound="drone">氛围</button>
-                  </div>
-                  <input type="range" id="sound-volume" class="sound-vol" min="0" max="0.7" step="0.05" value="0.25" aria-label="音量">
-                </div>
+                <div class="pinned-list" id="pinned-list"></div>
               </div>
-
-              <div class="panel-divider"></div>
-
-              <div class="panel-header">
-                <span class="panel-kicker">PINNED // 置顶精选</span>
-                <span class="mono-dim">INDEX</span>
-              </div>
-              <div class="pinned-list" id="pinned-list"></div>
             </aside>
           </div>
         </section>
+
+        <!-- KINETIC SWISS EDITORIAL MARQUEE -->
+        <div class="marquee-band" id="marquee-band" aria-hidden="true">
+          <div class="marquee-track">
+            <span>VIBE CODING STUDIO</span><i>◆</i>
+            <span>AGENT SKILLS FORGER</span><i>◆</i>
+            <span>KNOWLEDGE GRAPH</span><i>◆</i>
+            <span>PROMPT WORKBENCH</span><i>◆</i>
+            <span>LIVE HTML/JS SANDBOX</span><i>◆</i>
+            <span>CLOUDFLARE EDGE RSS</span><i>◆</i>
+            <span>3D ACTIVE RECALL</span><i>◆</i>
+            <span>VIBE CODING STUDIO</span><i>◆</i>
+            <span>AGENT SKILLS FORGER</span><i>◆</i>
+            <span>KNOWLEDGE GRAPH</span><i>◆</i>
+            <span>PROMPT WORKBENCH</span><i>◆</i>
+            <span>LIVE HTML/JS SANDBOX</span><i>◆</i>
+            <span>CLOUDFLARE EDGE RSS</span><i>◆</i>
+            <span>3D ACTIVE RECALL</span><i>◆</i>
+          </div>
+        </div>
 
         <!-- STUDIO LABS DOCK (Swiss Catalog Grid) -->
         <section class="labs-dock-section" id="labs-dock-section">
@@ -648,6 +643,18 @@
           <div class="saved-grid" id="grid-saved"></div>
         </section>
 
+        <!-- COMMERCIAL EDITORIAL CTA BAND (cta.gallery inspired) -->
+        <section class="cta-band" id="cta-band">
+          <div class="cta-band-inner">
+            <div class="cta-kicker">NEXT ACTION // BUILD IN PUBLIC</div>
+            <h2 class="cta-title">把每一次 <em>Vibe Coding</em> 灵感，<br>沉淀为可复用的工程资产。</h2>
+            <div class="cta-actions">
+              <button type="button" class="cta-btn-light magnetic-btn" id="cta-new-note-btn">+ 立即记录新笔记</button>
+              <button type="button" class="cta-btn-outline magnetic-btn" data-view="forge">进入 Skill 锻造台 →</button>
+            </div>
+          </div>
+        </section>
+
       </main>
 
       <footer class="site-footer">
@@ -664,6 +671,36 @@
           </div>
         </div>
       </footer>
+    </div>
+  </div>
+
+  <!-- FLOATING DEEP FLOW & SOUNDSCAPE POPOVER -->
+  <div class="flow-popover" id="flow-popover" hidden>
+    <div class="panel-header">
+      <span class="panel-kicker">DEEP FLOW // 专注工作室</span>
+      <button type="button" class="drawer-close-btn" id="flow-popover-close" aria-label="关闭">×</button>
+    </div>
+    <div class="flow-presets" style="margin-top:10px">
+      <button type="button" class="flow-preset active" data-mins="25">25m 专注</button>
+      <button type="button" class="flow-preset" data-mins="50">50m 深度</button>
+      <button type="button" class="flow-preset" data-mins="5">5m 休息</button>
+    </div>
+    <div class="flow-body">
+      <div class="flow-time" id="flow-time-display">25:00</div>
+      <div class="flow-controls">
+        <button type="button" class="btn-subtle-accent" id="flow-toggle-btn">开始专注</button>
+        <button type="button" class="btn-subtle" id="flow-reset-btn">重置</button>
+      </div>
+    </div>
+    <div class="soundscape-bar">
+      <span class="sound-label">白噪音</span>
+      <div class="sound-btns">
+        <button type="button" class="sound-pill active" data-sound="off">关</button>
+        <button type="button" class="sound-pill" data-sound="rain">细雨</button>
+        <button type="button" class="sound-pill" data-sound="brown">深海</button>
+        <button type="button" class="sound-pill" data-sound="drone">氛围</button>
+      </div>
+      <input type="range" id="sound-volume" class="sound-vol" min="0" max="0.7" step="0.05" value="0.25" aria-label="音量">
     </div>
   </div>
 
@@ -838,6 +875,6 @@
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261220-v12-ca"></script>
+  <script type="module" src="js/app.js?v=20261220-v13"></script>
 </body>
 </html>
