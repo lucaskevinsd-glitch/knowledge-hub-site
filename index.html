@@ -23,7 +23,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261220-v9">
+  <link rel="stylesheet" href="style.css?v=20261220-v10">
 </head>
 <body>
   <div class="grain-overlay" aria-hidden="true"></div>
@@ -45,12 +45,6 @@
       <nav class="main-nav" aria-label="主导航">
         <button class="nav-pill active" data-view="overview">总览</button>
         <button class="nav-pill" data-view="graph">图谱</button>
-        <button class="nav-pill" data-view="prompts">Prompt 工坊</button>
-        <button class="nav-pill" data-view="sandbox">演算板</button>
-        <button class="nav-pill" data-view="toolbox">工具箱</button>
-        <button class="nav-pill" data-view="diagram">架构图</button>
-        <button class="nav-pill" data-view="kanban">看板</button>
-        <button class="nav-pill" data-view="forge">锻造台</button>
         <button class="nav-pill" data-view="skills">Skills</button>
         <button class="nav-pill" data-view="tools">工具库</button>
         <button class="nav-pill" data-view="notes">笔记</button>
@@ -280,6 +274,11 @@
           <strong>Vibe 任务看板</strong>
           <span>拖拽推进灵感池、进行中与已上线</span>
         </button>
+        <button type="button" class="lab-tile spotlight-card" data-view="flashcards">
+          <div class="lab-tile-top"><span class="lab-tag">ACTIVE RECALL</span><kbd>R</kbd></div>
+          <strong>3D 闪卡复习</strong>
+          <span>翻转卡片主动回忆核心工程心法</span>
+        </button>
       </div>
     </section>
 
@@ -480,6 +479,20 @@
         </div>
       </div>
       <div id="vibe-skill-forger"></div>
+    </section>
+
+    <!-- SECTION: 3D FLASHCARDS ACTIVE RECALL -->
+    <section class="kb-section" id="sec-flashcards" data-section="flashcards" hidden>
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">MEMORY // SPACED RECALL FLASHCARDS</div>
+          <h2 class="section-title">3D 知识闪卡复习</h2>
+        </div>
+        <div class="section-controls">
+          <button type="button" class="btn-subtle" data-view="overview">← 返回总览</button>
+        </div>
+      </div>
+      <div id="vibe-flashcards"></div>
     </section>
 
     <!-- SECTION: AI SKILLS -->
@@ -688,6 +701,7 @@
             <span id="drawer-bookmark-label">收藏</span>
           </button>
           <button class="icon-btn-sm" id="drawer-speak-btn" type="button" title="语音朗读全文">朗读</button>
+          <button class="icon-btn-sm" id="drawer-quote-btn" type="button" title="摘录选中文本或摘要到灵感摘录本">摘录</button>
           <button class="icon-btn-sm" id="drawer-download-btn" type="button" title="下载 .md 文件">导出 .md</button>
           <button class="icon-btn-sm" id="drawer-print-btn" type="button" title="打印 / 存为 PDF">打印</button>
           <button class="icon-btn-sm" id="drawer-copy-btn" type="button" title="复制 Markdown 原文">复制</button>
@@ -847,6 +861,7 @@
         <div class="sc-row"><span>打开架构绘图板</span><div><kbd>D</kbd></div></div>
         <div class="sc-row"><span>打开 Vibe 任务看板</span><div><kbd>K</kbd></div></div>
         <div class="sc-row"><span>打开 Skill 锻造台</span><div><kbd>F</kbd></div></div>
+        <div class="sc-row"><span>打开 3D 闪卡复习</span><div><kbd>R</kbd></div></div>
         <div class="sc-row"><span>返回工作台总览</span><div><kbd>H</kbd></div></div>
         <div class="sc-row"><span>打开本快捷键面板</span><div><kbd>?</kbd></div></div>
         <div class="sc-row"><span>关闭当前弹窗或抽屉</span><div><kbd>ESC</kbd></div></div>
@@ -884,6 +899,6 @@
   <!-- TOAST -->
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261220-v9"></script>
+  <script type="module" src="js/app.js?v=20261220-v10"></script>
 </body>
 </html>

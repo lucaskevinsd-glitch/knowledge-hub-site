@@ -152,3 +152,11 @@ test('skill forger compiles SKILL.md frontmatter and markdown renders [[wiki-lin
   const rendered = mdToHtml('参考 [[AI 编程助手]] 获取更多信息');
   assert.ok(rendered.html.includes('data-wiki-link="AI 编程助手"'));
 });
+
+import { computeMasteryStats } from '../js/flashcards.js';
+
+test('flashcards mastery stats calculation', () => {
+  const cards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  const stats = computeMasteryStats(cards, { a: 3, b: 2, c: 3 });
+  assert.deepEqual(stats, { total: 4, mastered: 2, pct: 50 });
+});

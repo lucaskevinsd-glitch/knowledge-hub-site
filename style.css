@@ -3118,3 +3118,167 @@ html[data-accent="vermilion"] {
 @media (max-width: 960px) {
   .sf-grid { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+   V10 STUDIO UPGRADES: 3D Flip Flashcards & Active Recall
+   ========================================================= */
+
+.fc-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.fc-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+}
+
+.fc-progress-info {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fc-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.fc-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.3s var(--ease);
+}
+
+.fc-nav-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fc-stage {
+  perspective: 1200px;
+  display: flex;
+  justify-content: center;
+}
+
+.fc-card {
+  position: relative;
+  width: min(680px, 100%);
+  min-height: 290px;
+  transform-style: preserve-3d;
+  transition: transform 0.55s var(--ease);
+  cursor: pointer;
+}
+
+.fc-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.fc-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: var(--shadow-sm);
+}
+
+.fc-back {
+  transform: rotateY(180deg);
+  border-color: var(--border-accent);
+  background: linear-gradient(150deg, var(--surface) 0%, var(--accent-soft) 100%);
+}
+
+.fc-face-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fc-question {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+  padding: 16px 8px;
+}
+
+.fc-answer {
+  font-size: 14.5px;
+  line-height: 1.8;
+  color: var(--text);
+  padding: 10px 4px;
+}
+
+.fc-hint {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.fc-rate-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fc-rate-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: transform 0.12s, background 0.15s;
+}
+
+.fc-rate-btn:hover { transform: translateY(-1px); }
+.fc-rate-btn.hard { color: var(--danger); border-color: rgba(248, 113, 113, 0.35); }
+.fc-rate-btn.mid { color: var(--text-secondary); }
+.fc-rate-btn.easy { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+
+.fc-add-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fc-add-form input {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  flex: 1;
+  min-width: 180px;
+  outline: none;
+}
+
+.fc-add-form input.kb-tag-input { flex: 0 0 110px; min-width: 110px; }
+.fc-add-form input:focus { border-color: var(--accent); }

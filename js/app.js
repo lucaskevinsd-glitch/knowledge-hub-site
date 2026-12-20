@@ -11,6 +11,7 @@ import { createSoundscape } from './soundscape.js';
 import { createKanban } from './tasks.js';
 import { createDiagramStudio } from './diagram.js';
 import { createSkillForger } from './skill-builder.js';
+import { createFlashcards } from './flashcards.js';
 
 /* ===== PROTECTED RSS WORKER CONFIG ===== */
 const RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
@@ -493,7 +494,16 @@ function renderHeatmap() {
     cells.push(`<span class="hm-cell lv${lv}" title="${k} · ${c} 次知识沉淀"></span>`);
   }
   grid.innerHTML = cells.join('');
-  if (summary) summary.textContent = `近 12 周累计 ${total} 次阅读、笔记与专注沉淀`;
+  let streak = 0;
+  for (let i = 0; i < 84; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if ((state.activityMap[k] || 0) > 0) streak += 1;
+    else if (i > 0) break;
+  }
+  if (summary) {
+    summary.textContent = `近 12 周累计 ${total} 次沉淀${streak > 0 ? ` · 当前连续 ${streak} 天 🔥` : ''}`;
+  }
 }
 
 /* ===== RENDER: PROMPT WORKBENCH ===== */
@@ -867,7 +877,7 @@ function renderAllSections() {
 
 /* ===== VIEW ROUTING ===== */
 function setView(view, updateHash = true) {
-  const valid = ['overview', 'graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'forge', 'skills', 'tools', 'notes', 'news', 'projects', 'saved'];
+  const valid = ['overview', 'graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'forge', 'flashcards', 'skills', 'tools', 'notes', 'news', 'projects', 'saved'];
   if (!valid.includes(view)) view = 'overview';
   state.view = view;
 
@@ -912,7 +922,7 @@ function applyHashRoute() {
     setView('news', false);
     return;
   }
-  const viewMatch = hash.match(/^#\/(overview|graph|prompts|sandbox|toolbox|diagram|kanban|forge|skills|tools|notes|news|projects|saved)$/);
+  const viewMatch = hash.match(/^#\/(overview|graph|prompts|sandbox|toolbox|diagram|kanban|forge|flashcards|skills|tools|notes|news|projects|saved)$/);
   setView(viewMatch ? viewMatch[1] : 'overview', false);
 }
 
@@ -1074,6 +1084,7 @@ function getQuickCommands() {
     { _kind: 'cmd', title: '⚡ 打开架构与流程图绘图板', desc: '极简箭头语法实时生成矢量 SVG (D)', run: () => setView('diagram') },
     { _kind: 'cmd', title: '⚡ 打开 Vibe 任务看板', desc: '拖拽推进灵感池 / 进行中 / 已上线 (K)', run: () => setView('kanban') },
     { _kind: 'cmd', title: '⚡ 打开 Agent Skill 锻造台', desc: '可视化编排、导出与发布 SKILL.md (F)', run: () => setView('forge') },
+    { _kind: 'cmd', title: '⚡ 打开 3D 知识闪卡复习', desc: '翻转卡片主动回忆核心工程心法 (R)', run: () => setView('flashcards') },
     { _kind: 'cmd', title: '⚡ 打开 Prompt 变量工坊', desc: '实时拼装并复制 Vibe Coding 提示词 (P)', run: () => setView('prompts') },
     { _kind: 'cmd', title: '⚡ 进入分栏笔记工作台', desc: '左侧索引 + 右侧实时阅读', run: () => setView('notes') },
     { _kind: 'cmd', title: '⚡ 新建个人知识笔记', desc: 'Markdown 编辑器 (N)', run: openNoteEditor }
@@ -1508,6 +1519,32 @@ function bindEvents() {
   $('drawer-bookmark-btn').addEventListener('click', () => { if (state.activeItem) toggleBookmark(state.activeItem.key); });
   $('drawer-copy-btn').addEventListener('click', () => { if (state.activeItem) copyText(state.activeItem.rawMd, '已复制 Markdown 原文'); });
   $('drawer-speak-btn')?.addEventListener('click', toggleSpeech);
+  $('drawer-quote-btn')?.addEventListener('click', () => {
+    if (!state.activeItem) return;
+    const sel = (window.getSelection && window.getSelection().toString().trim()) || '';
+    const srcTitle = state.activeItem.item.title || '未命名文档';
+    const excerpt = sel || state.activeItem.item.desc || state.activeItem.rawMd.slice(0, 120);
+    const entry = `\n\n> ${excerpt.replace(/\n+/g, ' ')}\n>\n> —— 摘录自 [[${srcTitle}]] (${new Date().toLocaleDateString()})`;
+    const bookId = 'local-quotes-book';
+    const existing = state.localNotes.find(n => n.id === bookId);
+    if (existing) {
+      existing.content = (existing.content || '') + entry;
+      existing.updatedAt = new Date().toISOString();
+    } else {
+      state.localNotes.unshift({
+        id: bookId,
+        title: '灵感摘录本 · Quotes',
+        label: 'Quotes',
+        desc: '阅读过程中一键摘录的核心观点与双链出处',
+        content: `## 我的阅读摘录${entry}`,
+        createdAt: new Date().toISOString()
+      });
+    }
+    persistLocalNotes();
+    bumpActivity(1);
+    renderAllSections();
+    showToast(sel ? '已摘录选中金句到「灵感摘录本」' : '已摘录摘要到「灵感摘录本」');
+  });
   $('drawer-download-btn').addEventListener('click', () => {
     if (!state.activeItem) return;
     const title = state.activeItem.item.title || 'document';
@@ -1657,6 +1694,7 @@ function bindEvents() {
     else if (k === 'd') { e.preventDefault(); setView('diagram'); }
     else if (k === 'k') { e.preventDefault(); setView('kanban'); }
     else if (k === 'f') { e.preventDefault(); setView('forge'); }
+    else if (k === 'r') { e.preventDefault(); setView('flashcards'); }
     else if (k === 'h') { e.preventDefault(); setView('overview'); }
   });
 
@@ -1733,6 +1771,12 @@ function init() {
       graphController?.build(getGraphItems());
       showToast(`已发布 Skill「${skill.title}」到本地技能库`);
     }
+  });
+
+  createFlashcards({
+    container: $('vibe-flashcards'),
+    onReview: () => bumpActivity(1),
+    onToast: showToast
   });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
