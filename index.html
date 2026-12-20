@@ -1,700 +1,671 @@
 ﻿<!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark" data-accent="amber">
+<html lang="zh-CN" data-theme="light" data-accent="vermilion">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VIBE.KB — 个人 Vibe Coding 知识工作室</title>
-  <meta name="description" content="个人 Vibe Coding 知识工作室：知识图谱、Prompt 工坊、HTML/CSS/JS 实时演算板、AI Agent Skills、工具雷达与全球科技资讯。">
-  <meta name="theme-color" content="#0b0c0e">
+  <meta name="description" content="瑞士杂志画廊与精工桌面工作台融合的个人 Vibe Coding 知识库：知识图谱、Prompt 工坊、代码演算板、Skill 锻造台、工具雷达与全球 AI 资讯。">
+  <meta name="theme-color" content="#f5f3ee">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
   <script>
     (function() {
       try {
-        var t = localStorage.getItem('vibekb_theme');
-        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
-        var a = localStorage.getItem('vibekb_accent');
-        if (a && ['amber', 'emerald', 'cyan', 'vermilion'].indexOf(a) !== -1) {
-          document.documentElement.setAttribute('data-accent', a);
+        var t = localStorage.getItem('vibekb_theme_v12');
+        if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+        if (localStorage.getItem('vibekb_sidebar_collapsed') === '1') {
+          document.documentElement.classList.add('sidebar-collapsed');
         }
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261220-v11">
+  <link rel="stylesheet" href="style.css?v=20261220-v12-ca">
 </head>
 <body>
-  <div class="ambient-canvas" aria-hidden="true">
-    <span class="ambient-orb orb-1"></span>
-    <span class="ambient-orb orb-2"></span>
-    <span class="ambient-orb orb-3"></span>
-  </div>
   <div class="grain-overlay" aria-hidden="true"></div>
+  <div class="sidebar-scrim" id="sidebar-scrim" aria-hidden="true"></div>
 
-  <!-- TOP COMMAND BAR -->
-  <header class="topbar" id="topbar">
-    <div class="topbar-inner">
-      <a href="#/" class="brand" data-view="overview">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M2.5 4.2L6.8 8L2.5 11.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M8.5 11.8H13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <div class="app-shell">
+
+    <!-- LEFT PRECISION SIDEBAR (Scheme C) -->
+    <aside class="sidebar" id="sidebar" aria-label="工作台导航">
+      <div class="sidebar-top">
+        <a href="#/" class="brand" data-view="overview">
+          <span class="brand-mark" aria-hidden="true">V</span>
+          <div class="brand-stack">
+            <span class="brand-text">VIBE<span class="brand-dot">.</span>KB</span>
+            <span class="brand-sub">EDITORIAL ATELIER</span>
+          </div>
+        </a>
+        <button type="button" class="sidebar-collapse-btn" id="sidebar-collapse-btn" title="折叠/展开侧边栏 ([)" aria-label="折叠侧边栏">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>
           </svg>
-        </span>
-        <span class="brand-text">VIBE<span class="brand-dot">.</span>KB</span>
-        <span class="brand-badge">STUDIO</span>
-      </a>
-
-      <nav class="main-nav" aria-label="主导航">
-        <button class="nav-pill active" data-view="overview">总览</button>
-        <button class="nav-pill" data-view="graph">图谱</button>
-        <button class="nav-pill" data-view="skills">Skills</button>
-        <button class="nav-pill" data-view="tools">工具库</button>
-        <button class="nav-pill" data-view="notes">笔记</button>
-        <button class="nav-pill" data-view="news">资讯</button>
-        <button class="nav-pill" data-view="projects">项目</button>
-        <button class="nav-pill" data-view="saved">
-          收藏 <span class="nav-count" id="saved-count-badge" hidden>0</span>
         </button>
-      </nav>
+      </div>
 
-      <div class="topbar-actions">
-        <div class="accent-switcher" aria-label="主题强调色">
-          <button type="button" class="accent-dot active" data-set-accent="amber" title="信号琥珀"></button>
-          <button type="button" class="accent-dot" data-set-accent="emerald" title="赛博翡翠"></button>
-          <button type="button" class="accent-dot" data-set-accent="cyan" title="极光冰蓝"></button>
-          <button type="button" class="accent-dot" data-set-accent="vermilion" title="朱砂赤红"></button>
+      <button class="sidebar-search-btn" id="cmd-trigger" type="button" aria-label="打开全局搜索">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span class="sb-label">快速检索与命令...</span>
+        <kbd class="sb-kbd">⌘K</kbd>
+      </button>
+
+      <div class="sidebar-scroll">
+        <div class="sidebar-group">
+          <div class="sidebar-group-title">ARCHIVE // 知识档案</div>
+          <nav class="main-nav" aria-label="主导航">
+            <button class="nav-pill active" data-view="overview" data-title="总览">
+              <span class="nav-idx">01</span><span class="sb-label">总览 Overview</span>
+            </button>
+            <button class="nav-pill" data-view="skills" data-title="AI Skills">
+              <span class="nav-idx">02</span><span class="sb-label">AI Skills</span>
+            </button>
+            <button class="nav-pill" data-view="tools" data-title="AI 工具雷达">
+              <span class="nav-idx">03</span><span class="sb-label">工具雷达</span>
+            </button>
+            <button class="nav-pill" data-view="notes" data-title="工程笔记">
+              <span class="nav-idx">04</span><span class="sb-label">工程笔记</span>
+            </button>
+            <button class="nav-pill" data-view="news" data-title="全球资讯">
+              <span class="nav-idx">05</span><span class="sb-label">全球资讯</span>
+            </button>
+            <button class="nav-pill" data-view="projects" data-title="上线项目">
+              <span class="nav-idx">06</span><span class="sb-label">上线项目</span>
+            </button>
+            <button class="nav-pill" data-view="saved" data-title="我的收藏">
+              <span class="nav-idx">07</span><span class="sb-label">我的收藏</span>
+              <span class="nav-count" id="saved-count-badge" hidden>0</span>
+            </button>
+          </nav>
         </div>
 
+        <div class="sidebar-group">
+          <div class="sidebar-group-title">ATELIER // 交互实验室</div>
+          <div class="sidebar-labs">
+            <button class="nav-pill lab-nav-pill" data-view="graph" data-title="知识关联图谱">
+              <span class="lab-dot" style="--c:#E63928"></span><span class="sb-label">知识图谱</span><kbd class="sb-kbd">G</kbd>
+            </button>
+            <button class="nav-pill lab-nav-pill" data-view="prompts" data-title="Prompt 工坊">
+              <span class="lab-dot" style="--c:#7C3AED"></span><span class="sb-label">Prompt 工坊</span><kbd class="sb-kbd">P</kbd>
+            </button>
+            <button class="nav-pill lab-nav-pill" data-view="sandbox" data-title="代码演算板">
+              <span class="lab-dot" style="--c:#0284C7"></span><span class="sb-label">代码演算板</span><kbd class="sb-kbd">S</kbd>
+            </button>
+            <button class="nav-pill lab-nav-pill" data-view="forge" data-title="Skill 锻造台">
+              <span class="lab-dot" style="--c:#059669"></span><span class="sb-label">Skill 锻造台</span><kbd class="sb-kbd">F</kbd>
+            </button>
+            <button class="nav-pill lab-nav-pill" data-view="flashcards" data-title="3D 闪卡复习">
+              <span class="lab-dot" style="--c:#D97706"></span><span class="sb-label">3D 闪卡复习</span><kbd class="sb-kbd">R</kbd>
+            </button>
+            <button class="nav-pill lab-nav-pill" data-view="toolbox" data-title="开发者工具箱">
+              <span class="lab-dot" style="--c:#2563EB"></span><span class="sb-label">开发者工具箱</span><kbd class="sb-kbd">B</kbd>
+            </button>
+            <button class="nav-pill lab-nav-pill" data-view="diagram" data-title="架构绘图板">
+              <span class="lab-dot" style="--c:#DB2777"></span><span class="sb-label">架构绘图板</span><kbd class="sb-kbd">D</kbd>
+            </button>
+            <button class="nav-pill lab-nav-pill" data-view="kanban" data-title="Vibe 任务看板">
+              <span class="lab-dot" style="--c:#EA580C"></span><span class="sb-label">Vibe 任务看板</span><kbd class="sb-kbd">K</kbd>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer: Focus Timer + Theme -->
+      <div class="sidebar-footer">
         <button class="timer-pill" id="topbar-timer-pill" type="button" title="点击开始/暂停专注计时">
           <span class="timer-dot" id="topbar-timer-dot"></span>
           <span class="timer-readout" id="topbar-timer-text">25:00</span>
+          <span class="sb-label timer-caption">FLOW</span>
         </button>
-
-        <button class="cmd-trigger" id="cmd-trigger" type="button" aria-label="打开全局搜索">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-          </svg>
-          <span class="cmd-trigger-text">检索...</span>
-          <kbd>⌘K</kbd>
-        </button>
-
-        <button class="icon-btn" id="shortcuts-btn" type="button" title="快捷键指南 (?)" aria-label="快捷键指南">
-          <span class="mono-q">?</span>
-        </button>
-
-        <button class="icon-btn" id="theme-toggle" type="button" title="切换明暗主题 (T)" aria-label="切换明暗主题">
-          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
-          </svg>
-          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-          </svg>
-        </button>
-
-        <button class="btn-primary-sm" id="open-note-editor" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 5v14"/><path d="M5 12h14"/>
-          </svg>
-          <span>记笔记</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="mobile-nav-strip" aria-label="移动端导航">
-      <button class="nav-pill active" data-view="overview">总览</button>
-      <button class="nav-pill" data-view="graph">图谱</button>
-      <button class="nav-pill" data-view="prompts">Prompt 工坊</button>
-      <button class="nav-pill" data-view="sandbox">演算板</button>
-      <button class="nav-pill" data-view="toolbox">工具箱</button>
-      <button class="nav-pill" data-view="diagram">架构图</button>
-      <button class="nav-pill" data-view="kanban">看板</button>
-      <button class="nav-pill" data-view="forge">锻造台</button>
-      <button class="nav-pill" data-view="skills">Skills</button>
-      <button class="nav-pill" data-view="tools">工具库</button>
-      <button class="nav-pill" data-view="notes">笔记</button>
-      <button class="nav-pill" data-view="news">资讯</button>
-      <button class="nav-pill" data-view="projects">项目</button>
-      <button class="nav-pill" data-view="saved">收藏</button>
-    </div>
-  </header>
-
-  <main class="workspace">
-
-    <!-- HERO STAGE -->
-    <section class="hero-stage" id="hero-band">
-      <div class="hero-backdrop-art" aria-hidden="true">
-        <img src="assets/hero-art.svg" alt="" loading="eager">
-      </div>
-      <div class="hero-band">
-        <div class="hero-main">
-          <div class="hero-eyebrow">
-            <span class="live-dot"></span>
-            <span>PERSONAL VIBE CODING OS</span>
-            <span class="sep">/</span>
-            <span class="mono-dim" id="hero-sync-status">RSS 同步中...</span>
-          </div>
-          <h1 class="hero-title">
-            构建属于自己的<br>
-            <em class="hero-serif">Vibe Coding</em> 知识工作室
-          </h1>
-          <p class="hero-desc">
-            融合可缩放知识图谱、Prompt 变量工坊、HTML/CSS/JS 实时演算板、Agent Skills、AI 工具雷达与全球科技动态。像趁手的 IDE 一样沉淀每一次工程灵感。
-          </p>
-          <div class="hero-actions">
-            <button class="btn-solid" id="hero-search-btn" type="button">
-              <span>全局命令与检索</span>
-              <kbd>⌘K</kbd>
-            </button>
-            <button class="btn-ghost" data-view="sandbox" type="button">
-              <span>打开代码演算板</span>
-            </button>
-            <button class="btn-ghost" data-view="prompts" type="button">
-              <span>Prompt 工坊</span>
-            </button>
-          </div>
-
-          <div class="hero-metrics" id="hero-metrics">
-            <div class="metric-item" data-view="skills">
-              <span class="metric-value" id="stat-skills">0</span>
-              <span class="metric-label">Agent Skills</span>
-            </div>
-            <div class="metric-divider"></div>
-            <div class="metric-item" data-view="tools">
-              <span class="metric-value" id="stat-tools">0</span>
-              <span class="metric-label">AI 工具雷达</span>
-            </div>
-            <div class="metric-divider"></div>
-            <div class="metric-item" data-view="notes">
-              <span class="metric-value" id="stat-notes">0</span>
-              <span class="metric-label">工程笔记</span>
-            </div>
-            <div class="metric-divider"></div>
-            <div class="metric-item" data-view="news">
-              <span class="metric-value" id="stat-news">0</span>
-              <span class="metric-label">实时资讯</span>
-            </div>
-          </div>
-
-          <div class="recent-strip" id="recent-strip" hidden>
-            <span class="recent-label">最近阅读</span>
-            <div class="recent-pills" id="recent-pills"></div>
-          </div>
-        </div>
-
-        <aside class="hero-panel">
-          <div class="flow-widget">
-            <div class="panel-header">
-              <span class="panel-kicker">DEEP FLOW TIMER</span>
-              <div class="flow-presets">
-                <button type="button" class="flow-preset active" data-mins="25">25m</button>
-                <button type="button" class="flow-preset" data-mins="50">50m</button>
-                <button type="button" class="flow-preset" data-mins="5">5m</button>
-              </div>
-            </div>
-            <div class="flow-body">
-              <div class="flow-time" id="flow-time-display">25:00</div>
-              <div class="flow-controls">
-                <button type="button" class="btn-subtle-accent" id="flow-toggle-btn">开始专注</button>
-                <button type="button" class="btn-subtle" id="flow-reset-btn">重置</button>
-              </div>
-            </div>
-            <div class="soundscape-bar">
-              <span class="sound-label">白噪音</span>
-              <div class="sound-btns">
-                <button type="button" class="sound-pill active" data-sound="off">关</button>
-                <button type="button" class="sound-pill" data-sound="rain">细雨</button>
-                <button type="button" class="sound-pill" data-sound="brown">深海</button>
-                <button type="button" class="sound-pill" data-sound="drone">氛围</button>
-              </div>
-              <input type="range" id="sound-volume" class="sound-vol" min="0" max="0.7" step="0.05" value="0.25" aria-label="音量">
-            </div>
-          </div>
-
-          <div class="panel-divider"></div>
-
-          <div class="panel-header">
-            <span class="panel-kicker">PINNED WORKFLOWS</span>
-            <span class="mono-dim">QUICK ACCESS</span>
-          </div>
-          <div class="pinned-list" id="pinned-list"></div>
-
-          <div class="panel-footer">
-            <div class="shortcut-hint">
-              <kbd>⌘K</kbd> 检索
-              <kbd>G</kbd> 图谱
-              <kbd>P</kbd> Prompt
-              <kbd>S</kbd> 演算板
-              <kbd>?</kbd> 更多
-            </div>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- STUDIO LABS DOCK (Overview quick launcher for all 7 interactive workspaces) -->
-    <section class="labs-dock-section" id="labs-dock-section">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">INTERACTIVE WORKSPACES</div>
-          <h2 class="section-title">工作室交互实验室</h2>
-        </div>
-        <span class="section-meta">点击任意卡片或按对应快捷键进入专注全屏工作台</span>
-      </div>
-      <div class="labs-dock-grid">
-        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#f59e0b" data-view="graph">
-          <div class="lab-tile-top">
-            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M14.2 9.8 17.5 6.5"/><path d="M9.8 14.2 6.5 17.5"/><path d="M14.2 14.2 17.5 17.5"/></svg></span>
-            <kbd>G</kbd>
-          </div>
-          <strong>知识关联图谱</strong>
-          <span>缩放、平移与拖拽节点探索关联</span>
-        </button>
-        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#a78bfa" data-view="prompts">
-          <div class="lab-tile-top">
-            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span>
-            <kbd>P</kbd>
-          </div>
-          <strong>Prompt 变量工坊</strong>
-          <span>自动识别 {{变量}} 实时拼装复用</span>
-        </button>
-        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#38bdf8" data-view="sandbox">
-          <div class="lab-tile-top">
-            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span>
-            <kbd>S</kbd>
-          </div>
-          <strong>代码与 MD 演算板</strong>
-          <span>HTML/CSS/JS 沙盒与 Console 捕获</span>
-        </button>
-        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#10b981" data-view="forge">
-          <div class="lab-tile-top">
-            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
-            <kbd>F</kbd>
-          </div>
-          <strong>Agent Skill 锻造台</strong>
-          <span>可视化编排、导出与发布 SKILL.md</span>
-        </button>
-        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#60a5fa" data-view="toolbox">
-          <div class="lab-tile-top">
-            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg></span>
-            <kbd>B</kbd>
-          </div>
-          <strong>开发者工具箱</strong>
-          <span>JSON / Token / 正则 / 对比度 / UUID</span>
-        </button>
-        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#fb7185" data-view="diagram">
-          <div class="lab-tile-top">
-            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M9 6h6v9"/></svg></span>
-            <kbd>D</kbd>
-          </div>
-          <strong>架构绘图板</strong>
-          <span>极简箭头 DSL 实时生成矢量架构图</span>
-        </button>
-        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#fb923c" data-view="kanban">
-          <div class="lab-tile-top">
-            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/></svg></span>
-            <kbd>K</kbd>
-          </div>
-          <strong>Vibe 任务看板</strong>
-          <span>拖拽推进灵感池、进行中与已上线</span>
-        </button>
-        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#facc15" data-view="flashcards">
-          <div class="lab-tile-top">
-            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="12" x="4" y="6" rx="2"/><path d="M8 10h8"/><path d="M8 14h5"/></svg></span>
-            <kbd>R</kbd>
-          </div>
-          <strong>3D 闪卡复习</strong>
-          <span>翻转卡片主动回忆核心工程心法</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- SECTION: INTERACTIVE KNOWLEDGE GRAPH -->
-    <section class="kb-section" id="sec-graph" data-section="graph">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">INTERACTIVE CONSTELLATION</div>
-          <h2 class="section-title">知识关联图谱</h2>
-        </div>
-        <div class="section-controls">
-          <div class="inline-search">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        <div class="sidebar-footer-btns">
+          <button class="icon-btn" id="theme-toggle" type="button" title="切换暖白纸质 / 炭墨深色 (T)" aria-label="切换明暗主题">
+            <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
             </svg>
-            <input type="text" id="graph-search-input" placeholder="高亮节点关键词..." autocomplete="off">
-          </div>
-          <div class="chip-group" id="graph-filters">
-            <button type="button" class="chip active" data-graph-filter="all">全部</button>
-            <button type="button" class="chip" data-graph-filter="skill">Skills</button>
-            <button type="button" class="chip" data-graph-filter="tool">工具</button>
-            <button type="button" class="chip" data-graph-filter="note">笔记</button>
-            <button type="button" class="chip" data-graph-filter="project">项目</button>
-          </div>
-          <div class="font-size-group">
-            <button type="button" class="icon-btn-xs" id="graph-zoom-out" title="缩小">−</button>
-            <button type="button" class="icon-btn-xs" id="graph-zoom-in" title="放大">+</button>
-          </div>
-          <button type="button" class="btn-subtle" id="graph-reset-btn">重置</button>
+            <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+          </button>
+          <button class="icon-btn" id="shortcuts-btn" type="button" title="快捷键指南 (?)" aria-label="快捷键指南">
+            <span class="mono-q">?</span>
+          </button>
         </div>
       </div>
+    </aside>
 
-      <div class="graph-shell">
-        <canvas id="knowledge-graph-canvas"></canvas>
-        <div class="graph-legend">
-          <span><i class="legend-dot dot-skill"></i>Skills</span>
-          <span><i class="legend-dot dot-tool"></i>AI 工具</span>
-          <span><i class="legend-dot dot-note"></i>知识笔记</span>
-          <span><i class="legend-dot dot-project"></i>项目</span>
-        </div>
-        <div class="graph-hint">滚轮缩放 · 拖动画布平移 · 拖拽节点 · 点击阅读</div>
-        <div class="graph-tooltip" id="graph-tooltip" hidden></div>
-      </div>
-    </section>
+    <!-- RIGHT WORKSPACE FRAME -->
+    <div class="main-frame">
 
-    <!-- SECTION: VIBE PROMPT WORKBENCH -->
-    <section class="kb-section" id="sec-prompts" data-section="prompts">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">INTERACTIVE LAB // PROMPT WORKBENCH</div>
-          <h2 class="section-title">Vibe Coding Prompt 工坊</h2>
+      <!-- TOP EDITORIAL BREADCRUMB BAR -->
+      <header class="topbar" id="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="打开导航菜单">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>
+            </svg>
+          </button>
+          <div class="breadcrumb-bar">
+            <span class="bc-root">VIBE.KB</span>
+            <span class="bc-sep">/</span>
+            <span class="bc-current" id="bc-current">总览 Overview</span>
+          </div>
+          <span class="sync-pill">
+            <span class="live-dot"></span>
+            <span id="hero-sync-status">RSS 同步中...</span>
+          </span>
         </div>
-        <div class="section-controls">
-          <span class="section-meta">自动提取 <code class="inline-code-pill">{{变量}}</code> 实时拼装</span>
-          <button type="button" class="btn-subtle-accent" id="add-prompt-btn">+ 新建模板</button>
-        </div>
-      </div>
 
-      <div class="workbench-grid">
-        <div class="workbench-list" id="prompt-template-list"></div>
-        <div class="workbench-stage">
-          <div class="workbench-stage-head">
-            <div>
-              <span class="workbench-kicker" id="wb-category">VIBE WORKFLOW</span>
-              <h3 class="workbench-title" id="wb-title">选择一个 Prompt 模板</h3>
+        <div class="topbar-actions">
+          <button class="btn-primary-sm" id="open-note-editor" type="button">
+            <span>+ 新建笔记</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace">
+
+        <!-- SWISS EDITORIAL HERO (Scheme A) -->
+        <section class="hero-stage" id="hero-band">
+          <div class="hero-grid">
+            <div class="hero-main">
+              <div class="hero-issue-line">
+                <span>ISSUE NO. 12</span>
+                <span>·</span>
+                <span>PERSONAL VIBE CODING ARCHIVE</span>
+                <span>·</span>
+                <span>2026 EDITION</span>
+              </div>
+              <h1 class="hero-title">
+                Personal <em class="hero-serif">Vibe Coding</em><br>
+                Knowledge Atelier
+              </h1>
+              <p class="hero-desc">
+                以瑞士报刊的清晰秩序与精工桌面工作台的流畅手感，沉淀 Agent Skills、AI 工具评测、工程笔记、Prompt 模板与全球科技脉搏。
+              </p>
+              <div class="hero-actions">
+                <button class="btn-solid" id="hero-search-btn" type="button">
+                  <span>全局命令与检索</span>
+                  <kbd>⌘K</kbd>
+                </button>
+                <button class="btn-ghost" data-view="graph" type="button">
+                  <span>探索知识图谱 →</span>
+                </button>
+                <button class="btn-ghost" data-view="forge" type="button">
+                  <span>锻造 SKILL.md</span>
+                </button>
+              </div>
+
+              <!-- Editorial Numbered Metrics Bar -->
+              <div class="hero-metrics" id="hero-metrics">
+                <div class="metric-item" data-view="skills">
+                  <span class="metric-kicker">01 / SKILLS</span>
+                  <span class="metric-value" id="stat-skills">0</span>
+                </div>
+                <div class="metric-item" data-view="tools">
+                  <span class="metric-kicker">02 / TOOLS</span>
+                  <span class="metric-value" id="stat-tools">0</span>
+                </div>
+                <div class="metric-item" data-view="notes">
+                  <span class="metric-kicker">03 / NOTES</span>
+                  <span class="metric-value" id="stat-notes">0</span>
+                </div>
+                <div class="metric-item" data-view="news">
+                  <span class="metric-kicker">04 / LIVE NEWS</span>
+                  <span class="metric-value" id="stat-news">0</span>
+                </div>
+              </div>
+
+              <div class="recent-strip" id="recent-strip" hidden>
+                <span class="recent-label">最近阅读</span>
+                <div class="recent-pills" id="recent-pills"></div>
+              </div>
             </div>
-            <div class="workbench-actions">
-              <button type="button" class="btn-subtle danger-text" id="wb-delete-btn" hidden>删除模板</button>
-              <button type="button" class="btn-primary-sm" id="wb-copy-btn">
-                <span>复制最终 Prompt</span>
+
+            <!-- Right Editorial Desk Card: Deep Flow + Pinned Index -->
+            <aside class="hero-panel">
+              <div class="flow-widget">
+                <div class="panel-header">
+                  <span class="panel-kicker">DEEP FLOW // 专注钟</span>
+                  <div class="flow-presets">
+                    <button type="button" class="flow-preset active" data-mins="25">25m</button>
+                    <button type="button" class="flow-preset" data-mins="50">50m</button>
+                    <button type="button" class="flow-preset" data-mins="5">5m</button>
+                  </div>
+                </div>
+                <div class="flow-body">
+                  <div class="flow-time" id="flow-time-display">25:00</div>
+                  <div class="flow-controls">
+                    <button type="button" class="btn-subtle-accent" id="flow-toggle-btn">开始专注</button>
+                    <button type="button" class="btn-subtle" id="flow-reset-btn">重置</button>
+                  </div>
+                </div>
+                <div class="soundscape-bar">
+                  <span class="sound-label">白噪音</span>
+                  <div class="sound-btns">
+                    <button type="button" class="sound-pill active" data-sound="off">关</button>
+                    <button type="button" class="sound-pill" data-sound="rain">细雨</button>
+                    <button type="button" class="sound-pill" data-sound="brown">深海</button>
+                    <button type="button" class="sound-pill" data-sound="drone">氛围</button>
+                  </div>
+                  <input type="range" id="sound-volume" class="sound-vol" min="0" max="0.7" step="0.05" value="0.25" aria-label="音量">
+                </div>
+              </div>
+
+              <div class="panel-divider"></div>
+
+              <div class="panel-header">
+                <span class="panel-kicker">PINNED // 置顶精选</span>
+                <span class="mono-dim">INDEX</span>
+              </div>
+              <div class="pinned-list" id="pinned-list"></div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- STUDIO LABS DOCK (Swiss Catalog Grid) -->
+        <section class="labs-dock-section" id="labs-dock-section">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">INDEX 00 // INTERACTIVE WORKSPACES</div>
+              <h2 class="section-title">交互实验室</h2>
+            </div>
+            <span class="section-meta">点击卡片或按右侧快捷键进入全屏工作台</span>
+          </div>
+          <div class="labs-dock-grid">
+            <button type="button" class="lab-tile" style="--tile-color:#E63928" data-view="graph">
+              <div class="lab-tile-top"><span class="lab-num">L-01</span><kbd>G</kbd></div>
+              <strong>知识关联图谱</strong>
+              <span>缩放、平移与拖拽节点探索关联</span>
+            </button>
+            <button type="button" class="lab-tile" style="--tile-color:#7C3AED" data-view="prompts">
+              <div class="lab-tile-top"><span class="lab-num">L-02</span><kbd>P</kbd></div>
+              <strong>Prompt 变量工坊</strong>
+              <span>自动识别 {{变量}} 实时拼装复用</span>
+            </button>
+            <button type="button" class="lab-tile" style="--tile-color:#0284C7" data-view="sandbox">
+              <div class="lab-tile-top"><span class="lab-num">L-03</span><kbd>S</kbd></div>
+              <strong>代码与 MD 演算板</strong>
+              <span>HTML/CSS/JS 沙盒与 Console 捕获</span>
+            </button>
+            <button type="button" class="lab-tile" style="--tile-color:#059669" data-view="forge">
+              <div class="lab-tile-top"><span class="lab-num">L-04</span><kbd>F</kbd></div>
+              <strong>Agent Skill 锻造台</strong>
+              <span>可视化编排、导出与发布 SKILL.md</span>
+            </button>
+            <button type="button" class="lab-tile" style="--tile-color:#D97706" data-view="flashcards">
+              <div class="lab-tile-top"><span class="lab-num">L-05</span><kbd>R</kbd></div>
+              <strong>3D 闪卡复习</strong>
+              <span>翻转卡片主动回忆核心工程心法</span>
+            </button>
+            <button type="button" class="lab-tile" style="--tile-color:#2563EB" data-view="toolbox">
+              <div class="lab-tile-top"><span class="lab-num">L-06</span><kbd>B</kbd></div>
+              <strong>开发者工具箱</strong>
+              <span>JSON / Token / 正则 / 对比度 / UUID</span>
+            </button>
+            <button type="button" class="lab-tile" style="--tile-color:#DB2777" data-view="diagram">
+              <div class="lab-tile-top"><span class="lab-num">L-07</span><kbd>D</kbd></div>
+              <strong>架构绘图板</strong>
+              <span>极简箭头 DSL 实时生成矢量架构图</span>
+            </button>
+            <button type="button" class="lab-tile" style="--tile-color:#EA580C" data-view="kanban">
+              <div class="lab-tile-top"><span class="lab-num">L-08</span><kbd>K</kbd></div>
+              <strong>Vibe 任务看板</strong>
+              <span>拖拽推进灵感池、进行中与已上线</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- SECTION: INTERACTIVE KNOWLEDGE GRAPH -->
+        <section class="kb-section" id="sec-graph" data-section="graph" hidden>
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">LAB 01 // CONSTELLATION</div>
+              <h2 class="section-title">知识关联图谱</h2>
+            </div>
+            <div class="section-controls">
+              <div class="inline-search">
+                <input type="text" id="graph-search-input" placeholder="高亮节点关键词..." autocomplete="off">
+              </div>
+              <div class="chip-group" id="graph-filters">
+                <button type="button" class="chip active" data-graph-filter="all">全部</button>
+                <button type="button" class="chip" data-graph-filter="skill">Skills</button>
+                <button type="button" class="chip" data-graph-filter="tool">工具</button>
+                <button type="button" class="chip" data-graph-filter="note">笔记</button>
+                <button type="button" class="chip" data-graph-filter="project">项目</button>
+              </div>
+              <div class="font-size-group">
+                <button type="button" class="icon-btn-xs" id="graph-zoom-out" title="缩小">−</button>
+                <button type="button" class="icon-btn-xs" id="graph-zoom-in" title="放大">+</button>
+              </div>
+              <button type="button" class="btn-subtle" id="graph-reset-btn">重置</button>
+            </div>
+          </div>
+          <div class="graph-shell">
+            <canvas id="knowledge-graph-canvas"></canvas>
+            <div class="graph-legend">
+              <span><i class="legend-dot dot-skill"></i>Skills</span>
+              <span><i class="legend-dot dot-tool"></i>AI 工具</span>
+              <span><i class="legend-dot dot-note"></i>知识笔记</span>
+              <span><i class="legend-dot dot-project"></i>项目</span>
+            </div>
+            <div class="graph-hint">滚轮缩放 · 拖动画布平移 · 拖拽节点 · 点击阅读</div>
+            <div class="graph-tooltip" id="graph-tooltip" hidden></div>
+          </div>
+        </section>
+
+        <!-- SECTION: VIBE PROMPT WORKBENCH -->
+        <section class="kb-section" id="sec-prompts" data-section="prompts" hidden>
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">LAB 02 // PROMPT WORKBENCH</div>
+              <h2 class="section-title">Vibe Coding Prompt 工坊</h2>
+            </div>
+            <div class="section-controls">
+              <span class="section-meta">自动提取 <code class="inline-code-pill">{{变量}}</code> 实时拼装</span>
+              <button type="button" class="btn-subtle-accent" id="add-prompt-btn">+ 新建模板</button>
+            </div>
+          </div>
+          <div class="workbench-grid">
+            <div class="workbench-list" id="prompt-template-list"></div>
+            <div class="workbench-stage">
+              <div class="workbench-stage-head">
+                <div>
+                  <span class="workbench-kicker" id="wb-category">VIBE WORKFLOW</span>
+                  <h3 class="workbench-title" id="wb-title">选择一个 Prompt 模板</h3>
+                </div>
+                <div class="workbench-actions">
+                  <button type="button" class="btn-subtle danger-text" id="wb-delete-btn" hidden>删除模板</button>
+                  <button type="button" class="btn-primary-sm" id="wb-copy-btn"><span>复制最终 Prompt</span></button>
+                </div>
+              </div>
+              <div class="wb-vars-grid" id="wb-vars-grid"></div>
+              <div class="wb-output-box">
+                <div class="wb-output-bar"><span>COMPILED OUTPUT</span><span class="mono-dim" id="wb-token-count">0 chars</span></div>
+                <pre class="wb-output-pre" id="wb-output-pre"></pre>
+              </div>
+              <div class="wb-history-bar" id="wb-history-bar" hidden>
+                <span class="recent-label">最近复制</span>
+                <div class="recent-pills" id="wb-history-pills"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: SANDBOX -->
+        <section class="kb-section" id="sec-sandbox" data-section="sandbox" hidden>
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">LAB 03 // LIVE PLAYGROUND</div>
+              <h2 class="section-title">代码与 Markdown 演算板</h2>
+            </div>
+            <div class="section-controls">
+              <div class="chip-group">
+                <button type="button" class="chip active" data-sb-tab="html">HTML</button>
+                <button type="button" class="chip" data-sb-tab="css">CSS</button>
+                <button type="button" class="chip" data-sb-tab="js">JS</button>
+                <button type="button" class="chip" data-sb-tab="md">Markdown</button>
+              </div>
+              <button type="button" class="btn-subtle" id="sb-preset-btn">换个示例</button>
+              <button type="button" class="btn-subtle" id="sb-download-btn">导出 .html</button>
+              <button type="button" class="btn-subtle-accent" id="sb-save-note-btn">存为笔记</button>
+            </div>
+          </div>
+          <div class="sandbox-shell">
+            <div class="sandbox-pane">
+              <div class="sandbox-bar">
+                <span>EDITOR</span>
+                <div class="sandbox-bar-right">
+                  <span class="mono-dim" id="sb-status">自动保存中</span>
+                  <button type="button" class="text-toggle" id="sb-copy-btn">复制当前页</button>
+                </div>
+              </div>
+              <textarea id="sb-editor" class="sandbox-textarea" spellcheck="false"></textarea>
+            </div>
+            <div class="sandbox-pane">
+              <div class="sandbox-bar">
+                <span>LIVE PREVIEW</span>
+                <div class="vp-group">
+                  <button type="button" class="vp-btn active" data-sb-vp="desktop">桌面</button>
+                  <button type="button" class="vp-btn" data-sb-vp="tablet">平板</button>
+                  <button type="button" class="vp-btn" data-sb-vp="mobile">手机</button>
+                </div>
+              </div>
+              <div class="sandbox-preview-stage">
+                <iframe id="sb-iframe" class="sandbox-iframe" sandbox="allow-scripts" title="HTML 实时预览"></iframe>
+                <div id="sb-md-preview" class="sandbox-md-preview prose" hidden></div>
+              </div>
+              <div class="sandbox-console-wrap">
+                <div class="sandbox-console-head"><span>CONSOLE</span><button type="button" class="text-toggle" id="sb-clear-console">清空</button></div>
+                <div class="sandbox-console" id="sb-console"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: AGENT SKILL FORGER -->
+        <section class="kb-section" id="sec-forge" data-section="forge" hidden>
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">LAB 04 // SKILL FORGER</div>
+              <h2 class="section-title">Agent Skill 锻造台</h2>
+            </div>
+            <span class="section-meta">可视化生成标准 SKILL.md 并发布到本地技能库</span>
+          </div>
+          <div id="vibe-skill-forger"></div>
+        </section>
+
+        <!-- SECTION: 3D FLASHCARDS -->
+        <section class="kb-section" id="sec-flashcards" data-section="flashcards" hidden>
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">LAB 05 // ACTIVE RECALL</div>
+              <h2 class="section-title">3D 知识闪卡复习</h2>
+            </div>
+            <span class="section-meta">点击卡片翻转，强化核心工程直觉</span>
+          </div>
+          <div id="vibe-flashcards"></div>
+        </section>
+
+        <!-- SECTION: DEV TOOLBOX -->
+        <section class="kb-section" id="sec-toolbox" data-section="toolbox" hidden>
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">LAB 06 // DEV TOOLBOX</div>
+              <h2 class="section-title">Vibe 开发者随手工具箱</h2>
+            </div>
+            <span class="section-meta">纯本地离线运行 · 零广告</span>
+          </div>
+          <div class="toolbox-card" id="vibe-toolbox"></div>
+        </section>
+
+        <!-- SECTION: ARCHITECTURE DIAGRAM -->
+        <section class="kb-section" id="sec-diagram" data-section="diagram" hidden>
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">LAB 07 // ARCHITECTURE STUDIO</div>
+              <h2 class="section-title">架构与流程图绘图板</h2>
+            </div>
+            <span class="section-meta">用极简箭头语法实时生成矢量 SVG</span>
+          </div>
+          <div id="vibe-diagram"></div>
+        </section>
+
+        <!-- SECTION: VIBE KANBAN -->
+        <section class="kb-section" id="sec-kanban" data-section="kanban" hidden>
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">LAB 08 // SPRINT KANBAN</div>
+              <h2 class="section-title">个人 Vibe 任务看板</h2>
+            </div>
+            <span class="section-meta">拖拽卡片推进进度 · 标记上线自动点亮热力图</span>
+          </div>
+          <div id="vibe-kanban"></div>
+        </section>
+
+        <!-- SECTION 01: AI SKILLS -->
+        <section class="kb-section" id="sec-skills" data-section="skills">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">INDEX 01 // AGENT SKILLS</div>
+              <h2 class="section-title">Vibe Coding 技能库</h2>
+            </div>
+            <div class="section-controls">
+              <div class="chip-group" id="skills-tag-filters"></div>
+            </div>
+          </div>
+          <div class="skills-bento" id="grid-skills"></div>
+        </section>
+
+        <!-- SECTION 02: AI TOOLS RADAR -->
+        <section class="kb-section" id="sec-tools" data-section="tools">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">INDEX 02 // TOOL RADAR</div>
+              <h2 class="section-title">AI 工具雷达</h2>
+            </div>
+            <div class="section-controls">
+              <div class="chip-group" id="tools-cat-filters"></div>
+            </div>
+          </div>
+          <div class="tools-grid" id="grid-tools"></div>
+        </section>
+
+        <!-- SECTION 03: ENGINEERING NOTES -->
+        <section class="kb-section" id="sec-notes" data-section="notes">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">INDEX 03 // KNOWLEDGE GARDEN</div>
+              <h2 class="section-title">工程与 Vibe 笔记</h2>
+            </div>
+            <div class="section-controls">
+              <div class="inline-search">
+                <input type="text" id="notes-search-input" placeholder="过滤笔记..." autocomplete="off">
+              </div>
+              <input type="file" id="import-json-input" accept="application/json" hidden>
+              <button class="btn-subtle" id="import-notes-btn" type="button">导入备份</button>
+              <button class="btn-subtle" id="export-notes-btn" type="button">导出备份</button>
+              <button class="btn-subtle-accent" id="section-add-note-btn" type="button">+ 新建笔记</button>
+            </div>
+          </div>
+
+          <div class="heatmap-card" id="heatmap-card">
+            <div class="heatmap-head">
+              <div>
+                <span class="panel-kicker">VIBE ACTIVITY PULSE</span>
+                <span class="heatmap-summary" id="heatmap-summary">近 12 周累计 0 次知识沉淀</span>
+              </div>
+              <div class="heatmap-legend">
+                <span>少</span>
+                <i class="hm-cell lv0"></i><i class="hm-cell lv1"></i><i class="hm-cell lv2"></i><i class="hm-cell lv3"></i><i class="hm-cell lv4"></i>
+                <span>多</span>
+              </div>
+            </div>
+            <div class="heatmap-grid" id="heatmap-grid"></div>
+          </div>
+
+          <div class="notes-workspace" id="notes-workspace">
+            <div class="notes-list" id="grid-notes"></div>
+            <article class="notes-reader-pane" id="notes-reader-pane" hidden>
+              <div class="notes-reader-head">
+                <div>
+                  <span class="drawer-type-pill" id="nr-label">NOTE</span>
+                  <h3 class="nr-title" id="nr-title">选择左侧笔记开始阅读</h3>
+                </div>
+                <div class="drawer-actions">
+                  <button type="button" class="btn-subtle" id="nr-download-md">导出 .md</button>
+                  <button type="button" class="btn-subtle" id="nr-open-drawer">抽屉全屏</button>
+                </div>
+              </div>
+              <div class="prose" id="nr-body"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- SECTION 04: LIVE GLOBAL NEWS -->
+        <section class="kb-section" id="sec-news" data-section="news">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">INDEX 04 // LIVE SIGNAL</div>
+              <h2 class="section-title">全球科技与 AI 资讯</h2>
+            </div>
+            <div class="section-controls news-controls">
+              <div class="inline-search">
+                <input type="text" id="news-search-input" placeholder="筛选资讯关键词..." autocomplete="off">
+              </div>
+              <div class="font-size-group" aria-label="资讯视图切换">
+                <button type="button" class="icon-btn-xs active" data-news-layout="grid">卡片</button>
+                <button type="button" class="icon-btn-xs" data-news-layout="compact">列表</button>
+              </div>
+              <button class="btn-subtle" id="news-refresh-btn" type="button" title="从 Cloudflare Worker 强制刷新">
+                <svg class="refresh-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+                </svg>
+                <span>刷新</span>
               </button>
             </div>
           </div>
 
-          <div class="wb-vars-grid" id="wb-vars-grid"></div>
-
-          <div class="wb-output-box">
-            <div class="wb-output-bar">
-              <span>COMPILED OUTPUT</span>
-              <span class="mono-dim" id="wb-token-count">0 chars</span>
-            </div>
-            <pre class="wb-output-pre" id="wb-output-pre"></pre>
+          <div class="news-toolbar">
+            <div class="chip-group" id="news-category-filters"></div>
+            <div class="news-status-line" id="news-status-line">正在连接资讯源...</div>
           </div>
-          <div class="wb-history-bar" id="wb-history-bar" hidden>
-            <span class="recent-label">最近复制</span>
-            <div class="recent-pills" id="wb-history-pills"></div>
+
+          <div class="news-feed" id="grid-news"></div>
+
+          <div class="news-more-wrap" id="news-more-wrap" hidden>
+            <button class="btn-ghost" id="news-load-more" type="button">加载更多资讯</button>
           </div>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <!-- SECTION: MULTI-TAB CODE & MARKDOWN SCRATCHPAD -->
-    <section class="kb-section" id="sec-sandbox" data-section="sandbox">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">LIVE PLAYGROUND // VIBE SCRATCHPAD</div>
-          <h2 class="section-title">代码与 Markdown 演算板</h2>
-        </div>
-        <div class="section-controls">
-          <div class="chip-group">
-            <button type="button" class="chip active" data-sb-tab="html">HTML</button>
-            <button type="button" class="chip" data-sb-tab="css">CSS</button>
-            <button type="button" class="chip" data-sb-tab="js">JS</button>
-            <button type="button" class="chip" data-sb-tab="md">Markdown</button>
-          </div>
-          <button type="button" class="btn-subtle" id="sb-preset-btn">换个示例</button>
-          <button type="button" class="btn-subtle" id="sb-download-btn">导出 .html</button>
-          <button type="button" class="btn-subtle-accent" id="sb-save-note-btn">存为笔记</button>
-        </div>
-      </div>
-
-      <div class="sandbox-shell">
-        <div class="sandbox-pane">
-          <div class="sandbox-bar">
-            <span>EDITOR</span>
-            <div class="sandbox-bar-right">
-              <span class="mono-dim" id="sb-status">自动保存中</span>
-              <button type="button" class="text-toggle" id="sb-copy-btn">复制当前页</button>
-            </div>
-          </div>
-          <textarea id="sb-editor" class="sandbox-textarea" spellcheck="false"></textarea>
-        </div>
-        <div class="sandbox-pane">
-          <div class="sandbox-bar">
-            <span>LIVE PREVIEW</span>
-            <div class="vp-group">
-              <button type="button" class="vp-btn active" data-sb-vp="desktop">桌面</button>
-              <button type="button" class="vp-btn" data-sb-vp="tablet">平板</button>
-              <button type="button" class="vp-btn" data-sb-vp="mobile">手机</button>
-            </div>
-          </div>
-          <div class="sandbox-preview-stage">
-            <iframe id="sb-iframe" class="sandbox-iframe" sandbox="allow-scripts" title="HTML 实时预览"></iframe>
-            <div id="sb-md-preview" class="sandbox-md-preview prose" hidden></div>
-          </div>
-          <div class="sandbox-console-wrap">
-            <div class="sandbox-console-head">
-              <span>CONSOLE</span>
-              <button type="button" class="text-toggle" id="sb-clear-console">清空</button>
-            </div>
-            <div class="sandbox-console" id="sb-console"></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION: VIBE DEV TOOLBOX -->
-    <section class="kb-section" id="sec-toolbox" data-section="toolbox">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">UTILITIES // ZERO-AD DEV TOOLBOX</div>
-          <h2 class="section-title">Vibe 开发者随手工具箱</h2>
-        </div>
-        <div class="section-controls">
-          <span class="section-meta">纯本地离线运行 · 零广告 · 快捷键 <kbd>B</kbd></span>
-        </div>
-      </div>
-      <div class="toolbox-card" id="vibe-toolbox"></div>
-    </section>
-
-    <!-- SECTION: ARCHITECTURE DIAGRAM STUDIO -->
-    <section class="kb-section" id="sec-diagram" data-section="diagram">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">VISUAL THINKING // ARCHITECTURE STUDIO</div>
-          <h2 class="section-title">架构与流程图绘图板</h2>
-        </div>
-        <div class="section-controls">
-          <span class="section-meta">用极简箭头语法实时生成矢量 SVG · 快捷键 <kbd>D</kbd></span>
-        </div>
-      </div>
-      <div id="vibe-diagram"></div>
-    </section>
-
-    <!-- SECTION: VIBE SPRINT KANBAN BOARD -->
-    <section class="kb-section" id="sec-kanban" data-section="kanban">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">EXECUTION // VIBE SPRINT KANBAN</div>
-          <h2 class="section-title">个人 Vibe 任务看板</h2>
-        </div>
-        <div class="section-controls">
-          <span class="section-meta" id="kanban-meta">拖拽卡片推进进度 · 标记上线自动点亮热力图 · 快捷键 <kbd>K</kbd></span>
-        </div>
-      </div>
-      <div id="vibe-kanban"></div>
-    </section>
-
-    <!-- SECTION: AGENT SKILL FORGER -->
-    <section class="kb-section" id="sec-forge" data-section="forge" hidden>
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">AUTHORING // AGENT SKILL FORGER</div>
-          <h2 class="section-title">Agent Skill 锻造台</h2>
-        </div>
-        <div class="section-controls">
-          <span class="section-meta">可视化生成标准 SKILL.md 并一键发布到本地技能库 · 快捷键 <kbd>F</kbd></span>
-        </div>
-      </div>
-      <div id="vibe-skill-forger"></div>
-    </section>
-
-    <!-- SECTION: 3D FLASHCARDS ACTIVE RECALL -->
-    <section class="kb-section" id="sec-flashcards" data-section="flashcards" hidden>
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">MEMORY // SPACED RECALL FLASHCARDS</div>
-          <h2 class="section-title">3D 知识闪卡复习</h2>
-        </div>
-        <div class="section-controls">
-          <button type="button" class="btn-subtle" data-view="overview">← 返回总览</button>
-        </div>
-      </div>
-      <div id="vibe-flashcards"></div>
-    </section>
-
-    <!-- SECTION: AI SKILLS -->
-    <section class="kb-section" id="sec-skills" data-section="skills">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">01 // AGENT SKILLS</div>
-          <h2 class="section-title">Vibe Coding 技能库</h2>
-        </div>
-        <div class="section-controls">
-          <div class="chip-group" id="skills-tag-filters"></div>
-        </div>
-      </div>
-      <div class="skills-bento" id="grid-skills"></div>
-    </section>
-
-    <!-- SECTION: AI TOOLS RADAR -->
-    <section class="kb-section" id="sec-tools" data-section="tools">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">02 // TOOL RADAR</div>
-          <h2 class="section-title">AI 工具雷达</h2>
-        </div>
-        <div class="section-controls">
-          <div class="chip-group" id="tools-cat-filters"></div>
-        </div>
-      </div>
-      <div class="tools-grid" id="grid-tools"></div>
-    </section>
-
-    <!-- SECTION: PERSONAL NOTES / SPLIT-PANE GARDEN -->
-    <section class="kb-section" id="sec-notes" data-section="notes">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">03 // KNOWLEDGE GARDEN</div>
-          <h2 class="section-title">工程与 Vibe 笔记</h2>
-        </div>
-        <div class="section-controls">
-          <div class="inline-search">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-            </svg>
-            <input type="text" id="notes-search-input" placeholder="过滤笔记..." autocomplete="off">
-          </div>
-          <input type="file" id="import-json-input" accept="application/json" hidden>
-          <button class="btn-subtle" id="import-notes-btn" type="button">导入备份</button>
-          <button class="btn-subtle" id="export-notes-btn" type="button">导出备份</button>
-          <button class="btn-subtle-accent" id="section-add-note-btn" type="button">+ 新建笔记</button>
-        </div>
-      </div>
-
-      <!-- 12-Week Vibe Activity Heatmap -->
-      <div class="heatmap-card" id="heatmap-card">
-        <div class="heatmap-head">
-          <div>
-            <span class="panel-kicker">VIBE ACTIVITY PULSE</span>
-            <span class="heatmap-summary" id="heatmap-summary">近 12 周累计 0 次知识沉淀</span>
-          </div>
-          <div class="heatmap-legend">
-            <span>少</span>
-            <i class="hm-cell lv0"></i>
-            <i class="hm-cell lv1"></i>
-            <i class="hm-cell lv2"></i>
-            <i class="hm-cell lv3"></i>
-            <i class="hm-cell lv4"></i>
-            <span>多</span>
-          </div>
-        </div>
-        <div class="heatmap-grid" id="heatmap-grid"></div>
-      </div>
-
-      <!-- Notes Container (switches to Split-Pane when in focused Notes view) -->
-      <div class="notes-workspace" id="notes-workspace">
-        <div class="notes-list" id="grid-notes"></div>
-        <article class="notes-reader-pane" id="notes-reader-pane" hidden>
-          <div class="notes-reader-head">
+        <!-- SECTION 05: SHIPPED PROJECTS -->
+        <section class="kb-section" id="sec-projects" data-section="projects">
+          <div class="section-head">
             <div>
-              <span class="drawer-type-pill" id="nr-label">NOTE</span>
-              <h3 class="nr-title" id="nr-title">选择左侧笔记开始阅读</h3>
+              <div class="section-kicker">INDEX 05 // SHIPPED</div>
+              <h2 class="section-title">上线项目与个人作品</h2>
             </div>
-            <div class="drawer-actions">
-              <button type="button" class="btn-subtle" id="nr-download-md">导出 .md</button>
-              <button type="button" class="btn-subtle" id="nr-open-drawer">抽屉全屏</button>
+            <div class="section-controls">
+              <button class="btn-subtle" id="add-guide-btn" type="button">数据维护指南</button>
             </div>
           </div>
-          <div class="prose" id="nr-body"></div>
-        </article>
-      </div>
-    </section>
+          <div class="projects-grid" id="grid-projects"></div>
+        </section>
 
-    <!-- SECTION: LIVE GLOBAL NEWS -->
-    <section class="kb-section" id="sec-news" data-section="news">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">04 // LIVE SIGNAL</div>
-          <h2 class="section-title">全球科技与 AI 资讯</h2>
-        </div>
-        <div class="section-controls news-controls">
-          <div class="inline-search">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-            </svg>
-            <input type="text" id="news-search-input" placeholder="筛选资讯关键词..." autocomplete="off">
+        <!-- SECTION 06: SAVED / BOOKMARKS -->
+        <section class="kb-section" id="sec-saved" data-section="saved" hidden>
+          <div class="section-head">
+            <div>
+              <div class="section-kicker">BOOKMARKS</div>
+              <h2 class="section-title">我的收藏夹</h2>
+            </div>
+            <span class="section-meta">保存在当前浏览器本地，随时回看</span>
           </div>
-          <div class="font-size-group" aria-label="资讯视图切换">
-            <button type="button" class="icon-btn-xs active" data-news-layout="grid" title="卡片视图">卡片</button>
-            <button type="button" class="icon-btn-xs" data-news-layout="compact" title="紧凑列表">列表</button>
+          <div class="saved-grid" id="grid-saved"></div>
+        </section>
+
+      </main>
+
+      <footer class="site-footer">
+        <div class="footer-inner">
+          <div class="footer-left">
+            <span class="brand-text-sm">VIBE<span class="brand-dot">.</span>KB</span>
+            <span class="footer-sep">·</span>
+            <span>Swiss Editorial Desktop Atelier</span>
           </div>
-          <button class="btn-subtle" id="news-refresh-btn" type="button" title="从 Cloudflare Worker 强制刷新">
-            <svg class="refresh-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
-            </svg>
-            <span>刷新</span>
-          </button>
+          <div class="footer-right">
+            <a href="https://github.com/lucaskevinsd-glitch/knowledge-hub-site" target="_blank" rel="noopener">GitHub ↗</a>
+            <span class="footer-sep">·</span>
+            <span class="mono-dim">Cloudflare Pages &amp; Workers</span>
+          </div>
         </div>
-      </div>
-
-      <div class="news-toolbar">
-        <div class="chip-group" id="news-category-filters"></div>
-        <div class="news-status-line" id="news-status-line">正在连接资讯源...</div>
-      </div>
-
-      <div class="news-feed" id="grid-news"></div>
-
-      <div class="news-more-wrap" id="news-more-wrap" hidden>
-        <button class="btn-ghost" id="news-load-more" type="button">加载更多资讯</button>
-      </div>
-    </section>
-
-    <!-- SECTION: DEPLOYMENTS -->
-    <section class="kb-section" id="sec-projects" data-section="projects">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">05 // SHIPPED</div>
-          <h2 class="section-title">上线项目与个人作品</h2>
-        </div>
-        <div class="section-controls">
-          <button class="btn-subtle" id="add-guide-btn" type="button">数据维护指南</button>
-        </div>
-      </div>
-      <div class="projects-grid" id="grid-projects"></div>
-    </section>
-
-    <!-- SECTION: SAVED / BOOKMARKS -->
-    <section class="kb-section" id="sec-saved" data-section="saved" hidden>
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">BOOKMARKS</div>
-          <h2 class="section-title">我的收藏夹</h2>
-        </div>
-        <div class="section-controls">
-          <span class="section-meta">保存在当前浏览器本地，随时回看</span>
-        </div>
-      </div>
-      <div class="saved-grid" id="grid-saved"></div>
-    </section>
-
-  </main>
-
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <div class="footer-left">
-        <span class="brand-text-sm">VIBE<span class="brand-dot">.</span>KB</span>
-        <span class="footer-sep">·</span>
-        <span>Personal Vibe Coding Knowledge Studio</span>
-      </div>
-      <div class="footer-right">
-        <a href="https://github.com/lucaskevinsd-glitch/knowledge-hub-site" target="_blank" rel="noopener">GitHub</a>
-        <span class="footer-sep">·</span>
-        <span class="mono-dim">Cloudflare Pages &amp; Workers</span>
-      </div>
+      </footer>
     </div>
-  </footer>
+  </div>
 
   <!-- FLOATING SCROLL-TO-TOP -->
   <button class="scroll-top-btn" id="scroll-top-btn" type="button" aria-label="回到顶部" hidden>
@@ -708,39 +679,27 @@
   <!-- READING DRAWER -->
   <div class="drawer-backdrop" id="drawer-backdrop" aria-hidden="true">
     <article class="reader-drawer" id="reader-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
-      <div class="reader-progress-track">
-        <div class="reader-progress-bar" id="reader-progress-bar"></div>
-      </div>
-
+      <div class="reader-progress-track"><div class="reader-progress-bar" id="reader-progress-bar"></div></div>
       <div class="drawer-topbar">
         <div class="drawer-meta-left">
           <span class="drawer-type-pill" id="drawer-type">文档</span>
           <span class="drawer-readtime" id="drawer-readtime"></span>
         </div>
         <div class="drawer-actions">
-          <div class="font-size-group" aria-label="字号调节">
+          <div class="font-size-group">
             <button class="icon-btn-xs" id="drawer-font-dec" type="button" title="减小字号">A-</button>
             <button class="icon-btn-xs" id="drawer-font-inc" type="button" title="增大字号">A+</button>
           </div>
-          <button class="icon-btn-sm" id="drawer-wide-btn" type="button" title="宽屏阅读">宽屏</button>
-          <button class="icon-btn-sm" id="drawer-bookmark-btn" type="button" title="收藏">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>
-            </svg>
-            <span id="drawer-bookmark-label">收藏</span>
-          </button>
-          <button class="icon-btn-sm" id="drawer-speak-btn" type="button" title="语音朗读全文">朗读</button>
-          <button class="icon-btn-sm" id="drawer-quote-btn" type="button" title="摘录选中文本或摘要到灵感摘录本">摘录</button>
-          <button class="icon-btn-sm" id="drawer-download-btn" type="button" title="下载 .md 文件">导出 .md</button>
-          <button class="icon-btn-sm" id="drawer-print-btn" type="button" title="打印 / 存为 PDF">打印</button>
-          <button class="icon-btn-sm" id="drawer-copy-btn" type="button" title="复制 Markdown 原文">复制</button>
-          <button class="icon-btn-sm" id="drawer-edit-btn" type="button" title="编辑本地笔记" hidden>编辑</button>
-          <button class="icon-btn-sm danger" id="drawer-delete-btn" type="button" title="删除本地笔记" hidden>删除</button>
-          <button class="drawer-close-btn" id="drawer-close-btn" type="button" aria-label="关闭阅读器">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-            </svg>
-          </button>
+          <button class="icon-btn-sm" id="drawer-wide-btn" type="button">宽屏</button>
+          <button class="icon-btn-sm" id="drawer-bookmark-btn" type="button"><span id="drawer-bookmark-label">收藏</span></button>
+          <button class="icon-btn-sm" id="drawer-speak-btn" type="button">朗读</button>
+          <button class="icon-btn-sm" id="drawer-quote-btn" type="button">摘录</button>
+          <button class="icon-btn-sm" id="drawer-download-btn" type="button">.md</button>
+          <button class="icon-btn-sm" id="drawer-print-btn" type="button">打印</button>
+          <button class="icon-btn-sm" id="drawer-copy-btn" type="button">复制</button>
+          <button class="icon-btn-sm" id="drawer-edit-btn" type="button" hidden>编辑</button>
+          <button class="icon-btn-sm danger" id="drawer-delete-btn" type="button" hidden>删除</button>
+          <button class="drawer-close-btn" id="drawer-close-btn" type="button" aria-label="关闭阅读器">×</button>
         </div>
       </div>
 
@@ -752,13 +711,10 @@
           <div class="drawer-toc" id="drawer-toc" hidden></div>
         </header>
         <div class="drawer-body prose" id="drawer-body"></div>
-
-        <!-- Backlinks & Related Knowledge -->
         <section class="drawer-related" id="drawer-related" hidden>
           <div class="drawer-related-head">相关关联 &amp; 反向链接</div>
           <div class="drawer-related-pills" id="drawer-related-pills"></div>
         </section>
-
         <nav class="drawer-nav-footer" id="drawer-nav-footer">
           <button type="button" class="drawer-nav-btn" id="drawer-prev-btn" hidden>← 上一篇</button>
           <button type="button" class="drawer-nav-btn" id="drawer-next-btn" hidden>下一篇 →</button>
@@ -791,33 +747,20 @@
     <div class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="editor-heading">
       <div class="editor-head">
         <h3 id="editor-heading">新建个人知识笔记</h3>
-        <button class="drawer-close-btn" id="note-close-btn" type="button" aria-label="关闭">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-          </svg>
-        </button>
+        <button class="drawer-close-btn" id="note-close-btn" type="button" aria-label="关闭">×</button>
       </div>
       <form id="note-form" class="editor-form">
         <div class="form-row">
-          <label class="field">
-            <span>标题</span>
-            <input type="text" id="note-title" placeholder="例如：Cursor Rules 最佳实践" required>
-          </label>
-          <label class="field field-sm">
-            <span>分类标签</span>
-            <input type="text" id="note-label" placeholder="Vibe Coding" value="Vibe Coding">
-          </label>
+          <label class="field"><span>标题</span><input type="text" id="note-title" placeholder="例如：Cursor Rules 最佳实践" required></label>
+          <label class="field field-sm"><span>分类标签</span><input type="text" id="note-label" placeholder="Vibe Coding" value="Vibe Coding"></label>
         </div>
-        <label class="field">
-          <span>一句话摘要</span>
-          <input type="text" id="note-desc" placeholder="简述这条笔记的核心价值或使用场景...">
-        </label>
+        <label class="field"><span>一句话摘要</span><input type="text" id="note-desc" placeholder="简述这条笔记的核心价值或使用场景..."></label>
         <div class="field">
           <div class="field-bar">
-            <span>正文内容 (支持 Markdown / 表格 / 代码高亮)</span>
+            <span>正文内容 (支持 Markdown / [[双链]] / 表格 / 代码高亮)</span>
             <button type="button" class="text-toggle" id="note-preview-toggle">预览渲染</button>
           </div>
-          <textarea id="note-content" rows="10" placeholder="## 核心思路&#10;- [x] 记录你的提示词、踩坑经验或代码片段&#10;&#10;```js&#10;console.log('vibe coding');&#10;```" required></textarea>
+          <textarea id="note-content" rows="10" placeholder="## 核心思路&#10;- [x] 可用 [[AI 编程助手]] 创建站内双链" required></textarea>
           <div class="editor-preview prose" id="note-preview-box" hidden></div>
         </div>
         <div class="editor-footer">
@@ -836,27 +779,14 @@
     <div class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="prompt-editor-heading">
       <div class="editor-head">
         <h3 id="prompt-editor-heading">新建 Prompt 模板</h3>
-        <button class="drawer-close-btn" id="prompt-close-btn" type="button" aria-label="关闭">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-          </svg>
-        </button>
+        <button class="drawer-close-btn" id="prompt-close-btn" type="button" aria-label="关闭">×</button>
       </div>
       <form id="prompt-form" class="editor-form">
         <div class="form-row">
-          <label class="field">
-            <span>模板名称</span>
-            <input type="text" id="prompt-title" placeholder="例如：全栈功能 Vibe 拆解器" required>
-          </label>
-          <label class="field field-sm">
-            <span>分类</span>
-            <input type="text" id="prompt-cat" placeholder="ARCHITECTURE" value="VIBE CODING">
-          </label>
+          <label class="field"><span>模板名称</span><input type="text" id="prompt-title" placeholder="例如：全栈功能 Vibe 拆解器" required></label>
+          <label class="field field-sm"><span>分类</span><input type="text" id="prompt-cat" placeholder="ARCHITECTURE" value="VIBE CODING"></label>
         </div>
-        <label class="field">
-          <span>模板正文（用 {{变量名}} 声明可填写字段）</span>
-          <textarea id="prompt-body" rows="9" placeholder="你是一名资深 {{角色}}。请针对项目 {{项目名}}，用 {{技术栈}} 设计一份最小可行方案：&#10;1. 核心架构&#10;2. 关键交互&#10;3. 风险点" required></textarea>
-        </label>
+        <label class="field"><span>模板正文（用 {{变量名}} 声明可填写字段）</span><textarea id="prompt-body" rows="9" required></textarea></label>
         <div class="editor-footer">
           <span class="editor-hint">示例变量：{{项目名}}、{{技术栈}}、{{目标}}</span>
           <div class="editor-btns">
@@ -873,61 +803,41 @@
     <div class="shortcuts-dialog" role="dialog" aria-modal="true" aria-label="快捷键指南">
       <div class="editor-head">
         <h3>键盘快捷键</h3>
-        <button class="drawer-close-btn" id="shortcuts-close-btn" type="button" aria-label="关闭">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-          </svg>
-        </button>
+        <button class="drawer-close-btn" id="shortcuts-close-btn" type="button" aria-label="关闭">×</button>
       </div>
       <div class="shortcuts-grid">
-        <div class="sc-row"><span>打开全局命令搜索</span><div><kbd>⌘K</kbd> / <kbd>/</kbd></div></div>
+        <div class="sc-row"><span>全局命令与搜索</span><div><kbd>⌘K</kbd> / <kbd>/</kbd></div></div>
+        <div class="sc-row"><span>折叠 / 展开左侧边栏</span><div><kbd>[</kbd></div></div>
         <div class="sc-row"><span>新建个人笔记</span><div><kbd>N</kbd></div></div>
-        <div class="sc-row"><span>切换明暗主题</span><div><kbd>T</kbd></div></div>
-        <div class="sc-row"><span>打开知识关联图谱</span><div><kbd>G</kbd></div></div>
-        <div class="sc-row"><span>打开 Prompt 工坊</span><div><kbd>P</kbd></div></div>
-        <div class="sc-row"><span>打开代码演算板</span><div><kbd>S</kbd></div></div>
-        <div class="sc-row"><span>打开开发者工具箱</span><div><kbd>B</kbd></div></div>
-        <div class="sc-row"><span>打开架构绘图板</span><div><kbd>D</kbd></div></div>
-        <div class="sc-row"><span>打开 Vibe 任务看板</span><div><kbd>K</kbd></div></div>
-        <div class="sc-row"><span>打开 Skill 锻造台</span><div><kbd>F</kbd></div></div>
-        <div class="sc-row"><span>打开 3D 闪卡复习</span><div><kbd>R</kbd></div></div>
-        <div class="sc-row"><span>返回工作台总览</span><div><kbd>H</kbd></div></div>
-        <div class="sc-row"><span>打开本快捷键面板</span><div><kbd>?</kbd></div></div>
-        <div class="sc-row"><span>关闭当前弹窗或抽屉</span><div><kbd>ESC</kbd></div></div>
+        <div class="sc-row"><span>切换暖白纸质 / 炭墨深色</span><div><kbd>T</kbd></div></div>
+        <div class="sc-row"><span>知识图谱 / Prompt / 演算板</span><div><kbd>G</kbd> <kbd>P</kbd> <kbd>S</kbd></div></div>
+        <div class="sc-row"><span>锻造台 / 闪卡 / 工具箱</span><div><kbd>F</kbd> <kbd>R</kbd> <kbd>B</kbd></div></div>
+        <div class="sc-row"><span>架构图 / 看板 / 返回总览</span><div><kbd>D</kbd> <kbd>K</kbd> <kbd>H</kbd></div></div>
       </div>
     </div>
   </div>
 
-  <!-- TOOL COMPARE FLOATING DOCK -->
+  <!-- TOOL COMPARE DOCK & MODAL -->
   <div class="compare-dock" id="compare-dock" hidden>
-    <div class="compare-dock-info">
-      <span class="panel-kicker">TOOL COMPARE</span>
-      <span id="compare-dock-names">已选 0 / 2</span>
-    </div>
+    <div class="compare-dock-info"><span class="panel-kicker">TOOL COMPARE</span><span id="compare-dock-names">已选 0 / 2</span></div>
     <div class="compare-dock-actions">
       <button type="button" class="btn-subtle" id="compare-clear-btn">清空</button>
       <button type="button" class="btn-primary-sm" id="compare-open-btn" disabled>开始对比</button>
     </div>
   </div>
 
-  <!-- TOOL COMPARE MODAL -->
   <div class="modal-backdrop" id="compare-backdrop" aria-hidden="true">
     <div class="compare-dialog" role="dialog" aria-modal="true" aria-label="AI 工具横向对比">
       <div class="editor-head">
         <h3>AI 工具横向对比</h3>
-        <button class="drawer-close-btn" id="compare-close-btn" type="button" aria-label="关闭">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-          </svg>
-        </button>
+        <button class="drawer-close-btn" id="compare-close-btn" type="button" aria-label="关闭">×</button>
       </div>
       <div class="compare-columns" id="compare-columns"></div>
     </div>
   </div>
 
-  <!-- TOAST -->
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261220-v11"></script>
+  <script type="module" src="js/app.js?v=20261220-v12-ca"></script>
 </body>
 </html>

@@ -20,7 +20,7 @@ const NEWS_CATEGORIES = ['全部', 'AI', '科技', '财经', '股票/投资', '�
 
 /* ===== STORAGE KEYS ===== */
 const KEYS = {
-  theme: 'vibekb_theme',
+  theme: 'vibekb_theme_v12',
   accent: 'vibekb_accent',
   saved: 'vibekb_saved_v1',
   notes: 'vibekb_local_notes_v1',
@@ -28,7 +28,8 @@ const KEYS = {
   prompts: 'vibekb_custom_prompts_v1',
   proseSize: 'vibekb_prose_size_v1',
   activity: 'vibekb_activity_v1',
-  localSkills: 'vibekb_local_skills_v1'
+  localSkills: 'vibekb_local_skills_v1',
+  sidebar: 'vibekb_sidebar_collapsed'
 };
 
 const DEFAULT_PROMPTS = [
@@ -253,11 +254,16 @@ function setAccent(accent) {
 }
 
 function toggleTheme() {
-  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
   const next = cur === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
   try { localStorage.setItem(KEYS.theme, next); } catch {}
-  showToast(next === 'dark' ? '已切换到深色工作室主题' : '已切换到浅色纸质主题');
+  showToast(next === 'dark' ? '已切换到炭墨深色模式' : '已切换到暖白瑞士纸质模式');
+}
+
+function toggleSidebarCollapse() {
+  const collapsed = document.documentElement.classList.toggle('sidebar-collapsed');
+  try { localStorage.setItem(KEYS.sidebar, collapsed ? '1' : '0'); } catch {}
 }
 
 /* ===== DEEP FLOW TIMER ===== */
@@ -907,8 +913,13 @@ function setView(view, updateHash = true) {
   state.view = view;
 
   document.querySelectorAll('.nav-pill').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-view') === view);
+    const isAct = btn.getAttribute('data-view') === view;
+    btn.classList.toggle('active', isAct);
+    if (isAct && $('bc-current')) {
+      $('bc-current').textContent = btn.getAttribute('data-title') || view;
+    }
   });
+  document.body.classList.remove('mobile-sidebar-open');
 
   if ($('hero-band')) $('hero-band').hidden = view !== 'overview';
   if ($('labs-dock-section')) $('labs-dock-section').hidden = view !== 'overview';
@@ -1502,6 +1513,9 @@ function bindEvents() {
   });
 
   // Topbar & Hero & Timer
+  $('sidebar-collapse-btn')?.addEventListener('click', toggleSidebarCollapse);
+  $('mobile-menu-btn')?.addEventListener('click', () => document.body.classList.toggle('mobile-sidebar-open'));
+  $('sidebar-scrim')?.addEventListener('click', () => document.body.classList.remove('mobile-sidebar-open'));
   $('theme-toggle').addEventListener('click', toggleTheme);
   $('cmd-trigger').addEventListener('click', openCommandPalette);
   $('hero-search-btn').addEventListener('click', openCommandPalette);
@@ -1715,6 +1729,7 @@ function bindEvents() {
 
     const k = e.key.toLowerCase();
     if (e.key === '/') { e.preventDefault(); openCommandPalette(); }
+    else if (e.key === '[') { e.preventDefault(); toggleSidebarCollapse(); }
     else if (e.key === '?') { e.preventDefault(); openModal('shortcuts-backdrop'); }
     else if (k === 'n') { e.preventDefault(); openNoteEditor(); }
     else if (k === 't') { e.preventDefault(); toggleTheme(); }
@@ -1739,8 +1754,6 @@ function init() {
   renderTimerUI();
   initScrollAndSpotlight();
   initTactileTilt();
-  initHeroParallax();
-  navGlider = createNavGlider(document.querySelector('.main-nav'));
 
   graphController = createKnowledgeGraph({
     canvas: $('knowledge-graph-canvas'),
