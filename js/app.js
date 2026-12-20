@@ -12,6 +12,7 @@ import { createKanban } from './tasks.js';
 import { createDiagramStudio } from './diagram.js';
 import { createSkillForger } from './skill-builder.js';
 import { createFlashcards } from './flashcards.js';
+import { createNavGlider, initTactileTilt, initHeroParallax, triggerViewEntrance, staggerCards } from './motion.js';
 
 /* ===== PROTECTED RSS WORKER CONFIG ===== */
 const RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
@@ -104,6 +105,7 @@ let graphController = null;
 let sandboxController = null;
 let soundscapeController = null;
 let kanbanController = null;
+let navGlider = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -227,7 +229,10 @@ function toggleBookmark(key) {
   if (saved) { state.savedIds.add(key); showToast('已加入收藏夹'); }
   else { state.savedIds.delete(key); showToast('已取消收藏'); }
   persistSaved();
-  renderAllSections();
+  document.querySelectorAll(`[data-bookmark="${CSS.escape(key)}"]`).forEach(btn => {
+    btn.classList.toggle('is-saved', saved);
+  });
+  if (state.view === 'saved') renderSaved();
   if (state.activeItem && state.activeItem.key === key) syncDrawerBookmarkBtn(saved);
 }
 
@@ -579,22 +584,26 @@ function renderSkills() {
     ).join('');
   }
 
+  const palette = ['#f59e0b', '#10b981', '#38bdf8', '#a78bfa', '#fb7185', '#fb923c'];
   const list = state.skillTag === '全部' ? allSkills : allSkills.filter(s => s.label === state.skillTag);
   grid.innerHTML = list.map((item, idx) => {
     const isSaved = state.savedIds.has(item._key);
     const isFeatured = idx === 0 && state.skillTag === '全部';
+    const accent = item.label_color || palette[idx % palette.length];
     const tagsHtml = (item.tags || []).slice(0, 3).map(t => `<span class="mini-tag">${escapeHtml(t)}</span>`).join('');
-    return `<article class="skill-card spotlight-card${isFeatured ? ' featured' : ''}" data-open-key="${escapeHtml(item._key)}">` +
-      `<div class="skill-card-top">` +
-        `<span class="skill-id">SKILL // ${String(idx + 1).padStart(2, '0')} · ${escapeHtml(item.label || 'Skill')}</span>` +
+    return `<article class="skill-card spotlight-card tilt-card${isFeatured ? ' featured' : ''}" style="--card-accent:${escapeHtml(accent)}" data-open-key="${escapeHtml(item._key)}">` +
+      `<div class="skill-visual-strip">` +
+        `<span class="skill-id" style="color:${escapeHtml(accent)}">SKILL // ${String(idx + 1).padStart(2, '0')} · ${escapeHtml(item.label || 'Skill')}</span>` +
         `<div class="card-actions-inline">` +
           `<button type="button" class="card-quick-copy" data-quick-copy="${escapeHtml(item._key)}" title="复制 Skill 原文">复制</button>` +
           `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button>` +
         `</div>` +
       `</div>` +
-      `<h3 class="skill-title">${escapeHtml(item.title)}</h3>` +
-      `<p class="skill-desc">${escapeHtml(item.desc || '')}</p>` +
-      `<div class="skill-footer"><div class="tag-row">${tagsHtml}</div><span class="skill-read-cta">${estimateReadTime(item.content)} →</span></div>` +
+      `<div class="skill-card-inner">` +
+        `<h3 class="skill-title">${escapeHtml(item.title)}</h3>` +
+        `<p class="skill-desc">${escapeHtml(item.desc || '')}</p>` +
+        `<div class="skill-footer"><div class="tag-row">${tagsHtml}</div><span class="skill-read-cta">${estimateReadTime(item.content)} →</span></div>` +
+      `</div>` +
     `</article>`;
   }).join('');
 }
@@ -630,18 +639,23 @@ function renderTools() {
     ? state.tools
     : state.tools.filter(t => t.label === state.toolCat || t.tier === state.toolCat);
 
-  grid.innerHTML = list.map(item => {
+  const toolColors = ['#f59e0b', '#38bdf8', '#a78bfa', '#10b981', '#fb7185', '#fb923c'];
+  grid.innerHTML = list.map((item, idx) => {
     const isSaved = state.savedIds.has(item._key);
     const isCompared = state.compareIds.includes(item._key);
+    const accent = toolColors[idx % toolColors.length];
+    const mono = (item.label || 'AI').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'AI';
+    const tierBars = item.tier?.startsWith('S') ? 3 : (item.tier?.startsWith('A') ? 2 : 1);
+    const meterHtml = `<span class="tier-meter" aria-hidden="true">${[1, 2, 3].map(n => `<i class="${n <= tierBars ? 'lit' : ''}"></i>`).join('')}</span>`;
     const links = extractToolDomains(item.content).map(l =>
       `<a class="tool-ext-pill" href="${escapeHtml(l.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${escapeHtml(l.host)} ↗</a>`
     ).join('');
 
-    return `<article class="tool-card spotlight-card" data-open-key="${escapeHtml(item._key)}">` +
+    return `<article class="tool-card spotlight-card tilt-card" style="--card-accent:${accent}" data-open-key="${escapeHtml(item._key)}">` +
       `<div class="tool-head">` +
         `<div class="card-actions-inline">` +
-          `<span class="tool-badge">${escapeHtml(item.label || 'AI Tool')}</span>` +
-          (item.tier ? `<span class="tool-tier">${escapeHtml(item.tier)}</span>` : '') +
+          `<span class="tool-emblem">${escapeHtml(mono)}</span>` +
+          (item.tier ? `<span class="tool-tier">${escapeHtml(item.tier)}${meterHtml}</span>` : `<span class="tool-badge">${escapeHtml(item.label || 'AI Tool')}</span>`) +
         `</div>` +
         `<div class="card-actions-inline">` +
           `<button type="button" class="compare-toggle-btn${isCompared ? ' selected' : ''}" data-compare="${escapeHtml(item._key)}">${isCompared ? '已选对比' : '对比'}</button>` +
@@ -802,11 +816,13 @@ function renderNews() {
   const limit = state.view === 'overview' ? Math.min(state.newsPageSize, 8) : state.newsPageSize;
   const visible = filtered.slice(0, limit);
 
+  const newsColors = { AI: '#a78bfa', '科技': '#38bdf8', '财经': '#f59e0b', '股票/投资': '#10b981', '编程': '#fb7185' };
   feed.innerHTML = visible.map(item => {
     const isSaved = state.savedIds.has(item._key);
-    return `<article class="news-item" data-open-key="${escapeHtml(item._key)}">` +
+    const nColor = newsColors[item.category] || 'var(--accent)';
+    return `<article class="news-item" style="--news-accent:${nColor}" data-open-key="${escapeHtml(item._key)}">` +
       `<div class="news-item-top">` +
-        `<div class="news-meta-left"><span class="news-pill">${escapeHtml(item.category || '资讯')}</span>` +
+        `<div class="news-meta-left"><span class="news-pill" style="color:${nColor}">${escapeHtml(item.category || '资讯')}</span>` +
         (item.source ? `<span class="news-source">${escapeHtml(item.source)}</span>` : '') + `</div>` +
         `<div class="news-meta-left"><span class="news-time">${escapeHtml(formatNewsTime(item.time))}</span>` +
         `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button></div>` +
@@ -832,15 +848,24 @@ function renderNews() {
 function renderProjects() {
   const grid = $('grid-projects');
   if (!grid) return;
-  grid.innerHTML = state.projects.map(item => {
+  const projColors = ['#f59e0b', '#10b981', '#fb923c', '#38bdf8'];
+  grid.innerHTML = state.projects.map((item, idx) => {
     const hasUrl = Boolean(item.url);
+    const accent = item.label_color || projColors[idx % projColors.length];
+    const domain = hasUrl ? item.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : `local://${item.id}`;
     const stackHtml = (item.stack || []).slice(0, 3).map(s => `<span class="mini-tag">${escapeHtml(s)}</span>`).join('');
-    return `<article class="project-card spotlight-card" data-open-key="${escapeHtml(item._key)}">` +
-      `<div class="project-status"><span class="status-dot${hasUrl ? ' online' : ''}"></span><span>${escapeHtml(item.status || (hasUrl ? 'LIVE' : 'LOCAL'))}</span></div>` +
-      `<h3 class="tool-title">${escapeHtml(item.title)}</h3>` +
-      `<p class="tool-desc">${escapeHtml(item.desc || '')}</p>` +
-      (stackHtml ? `<div class="tag-row">${stackHtml}</div>` : '') +
-      `<div class="project-link">${hasUrl ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">打开线上站点 ↗</a>` : '查看项目架构 →'}</div>` +
+    return `<article class="project-card spotlight-card tilt-card" style="--card-accent:${escapeHtml(accent)}" data-open-key="${escapeHtml(item._key)}">` +
+      `<div class="project-preview-chrome">` +
+        `<div class="chrome-dots"><span></span><span></span><span></span></div>` +
+        `<div class="chrome-domain">${escapeHtml(domain)}</div>` +
+      `</div>` +
+      `<div class="project-card-body">` +
+        `<div class="project-status"><span class="status-dot${hasUrl ? ' online' : ''}"></span><span>${escapeHtml(item.status || (hasUrl ? 'LIVE' : 'LOCAL'))}</span></div>` +
+        `<h3 class="tool-title">${escapeHtml(item.title)}</h3>` +
+        `<p class="tool-desc">${escapeHtml(item.desc || '')}</p>` +
+        (stackHtml ? `<div class="tag-row">${stackHtml}</div>` : '') +
+        `<div class="project-link">${hasUrl ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">打开线上站点 ↗</a>` : '查看项目架构 →'}</div>` +
+      `</div>` +
     `</article>`;
   }).join('');
 }
@@ -904,6 +929,10 @@ function setView(view, updateHash = true) {
   renderNotes();
   renderNews();
   if (view === 'saved') renderSaved();
+
+  navGlider?.sync();
+  triggerViewEntrance(document.querySelector('.workspace'));
+  requestAnimationFrame(() => staggerCards());
 
   if (updateHash) {
     const targetHash = view === 'overview' ? '#/' : `#/${view}`;
@@ -1032,6 +1061,7 @@ function openDrawerForItem(item) {
   const backdrop = $('drawer-backdrop');
   backdrop.classList.add('open');
   backdrop.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('drawer-open');
   document.body.style.overflow = 'hidden';
 }
 
@@ -1069,6 +1099,7 @@ function closeDrawer() {
   const backdrop = $('drawer-backdrop');
   backdrop.classList.remove('open');
   backdrop.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('drawer-open');
   document.body.style.overflow = '';
   state.activeItem = null;
 }
@@ -1707,6 +1738,9 @@ function init() {
   persistSaved();
   renderTimerUI();
   initScrollAndSpotlight();
+  initTactileTilt();
+  initHeroParallax();
+  navGlider = createNavGlider(document.querySelector('.main-nav'));
 
   graphController = createKnowledgeGraph({
     canvas: $('knowledge-graph-canvas'),

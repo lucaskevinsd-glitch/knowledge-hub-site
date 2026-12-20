@@ -23,9 +23,14 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261220-v10">
+  <link rel="stylesheet" href="style.css?v=20261220-v11">
 </head>
 <body>
+  <div class="ambient-canvas" aria-hidden="true">
+    <span class="ambient-orb orb-1"></span>
+    <span class="ambient-orb orb-2"></span>
+    <span class="ambient-orb orb-3"></span>
+  </div>
   <div class="grain-overlay" aria-hidden="true"></div>
 
   <!-- TOP COMMAND BAR -->
@@ -239,43 +244,67 @@
         <span class="section-meta">点击任意卡片或按对应快捷键进入专注全屏工作台</span>
       </div>
       <div class="labs-dock-grid">
-        <button type="button" class="lab-tile spotlight-card" data-view="graph">
-          <div class="lab-tile-top"><span class="lab-tag">CANVAS</span><kbd>G</kbd></div>
+        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#f59e0b" data-view="graph">
+          <div class="lab-tile-top">
+            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M14.2 9.8 17.5 6.5"/><path d="M9.8 14.2 6.5 17.5"/><path d="M14.2 14.2 17.5 17.5"/></svg></span>
+            <kbd>G</kbd>
+          </div>
           <strong>知识关联图谱</strong>
           <span>缩放、平移与拖拽节点探索关联</span>
         </button>
-        <button type="button" class="lab-tile spotlight-card" data-view="prompts">
-          <div class="lab-tile-top"><span class="lab-tag">TEMPLATES</span><kbd>P</kbd></div>
+        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#a78bfa" data-view="prompts">
+          <div class="lab-tile-top">
+            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span>
+            <kbd>P</kbd>
+          </div>
           <strong>Prompt 变量工坊</strong>
           <span>自动识别 {{变量}} 实时拼装复用</span>
         </button>
-        <button type="button" class="lab-tile spotlight-card" data-view="sandbox">
-          <div class="lab-tile-top"><span class="lab-tag">LIVE IDE</span><kbd>S</kbd></div>
+        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#38bdf8" data-view="sandbox">
+          <div class="lab-tile-top">
+            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span>
+            <kbd>S</kbd>
+          </div>
           <strong>代码与 MD 演算板</strong>
           <span>HTML/CSS/JS 沙盒与 Console 捕获</span>
         </button>
-        <button type="button" class="lab-tile spotlight-card" data-view="forge">
-          <div class="lab-tile-top"><span class="lab-tag">SKILL.MD</span><kbd>F</kbd></div>
+        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#10b981" data-view="forge">
+          <div class="lab-tile-top">
+            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
+            <kbd>F</kbd>
+          </div>
           <strong>Agent Skill 锻造台</strong>
           <span>可视化编排、导出与发布 SKILL.md</span>
         </button>
-        <button type="button" class="lab-tile spotlight-card" data-view="toolbox">
-          <div class="lab-tile-top"><span class="lab-tag">UTILITIES</span><kbd>B</kbd></div>
+        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#60a5fa" data-view="toolbox">
+          <div class="lab-tile-top">
+            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg></span>
+            <kbd>B</kbd>
+          </div>
           <strong>开发者工具箱</strong>
           <span>JSON / Token / 正则 / 对比度 / UUID</span>
         </button>
-        <button type="button" class="lab-tile spotlight-card" data-view="diagram">
-          <div class="lab-tile-top"><span class="lab-tag">VECTOR SVG</span><kbd>D</kbd></div>
+        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#fb7185" data-view="diagram">
+          <div class="lab-tile-top">
+            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M9 6h6v9"/></svg></span>
+            <kbd>D</kbd>
+          </div>
           <strong>架构绘图板</strong>
           <span>极简箭头 DSL 实时生成矢量架构图</span>
         </button>
-        <button type="button" class="lab-tile spotlight-card" data-view="kanban">
-          <div class="lab-tile-top"><span class="lab-tag">SPRINT</span><kbd>K</kbd></div>
+        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#fb923c" data-view="kanban">
+          <div class="lab-tile-top">
+            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/></svg></span>
+            <kbd>K</kbd>
+          </div>
           <strong>Vibe 任务看板</strong>
           <span>拖拽推进灵感池、进行中与已上线</span>
         </button>
-        <button type="button" class="lab-tile spotlight-card" data-view="flashcards">
-          <div class="lab-tile-top"><span class="lab-tag">ACTIVE RECALL</span><kbd>R</kbd></div>
+        <button type="button" class="lab-tile spotlight-card tilt-card" style="--tile-color:#facc15" data-view="flashcards">
+          <div class="lab-tile-top">
+            <span class="lab-icon-well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="12" x="4" y="6" rx="2"/><path d="M8 10h8"/><path d="M8 14h5"/></svg></span>
+            <kbd>R</kbd>
+          </div>
           <strong>3D 闪卡复习</strong>
           <span>翻转卡片主动回忆核心工程心法</span>
         </button>
@@ -899,6 +928,6 @@
   <!-- TOAST -->
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261220-v10"></script>
+  <script type="module" src="js/app.js?v=20261220-v11"></script>
 </body>
 </html>
