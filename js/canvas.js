@@ -261,6 +261,7 @@ export function createSpatialCanvas({ container, getKnowledgeItems, onOpenItem, 
 
   // Pointer & Wheel Interactions
   viewport.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const portOut = e.target.closest('[data-sc-port-out]');
     if (portOut) {
       e.stopPropagation();
@@ -331,6 +332,23 @@ export function createSpatialCanvas({ container, getKnowledgeItems, onOpenItem, 
           onToast && onToast('已连接两个知识节点（点击连线可断开）');
         }
       }
+      connectingFrom = null;
+      tempWireEnd = null;
+      renderWires();
+    }
+    if (panning) {
+      panning = false;
+      viewport.classList.remove('is-panning');
+    }
+  });
+
+  // Touch scrolling / OS gestures cancel the pointer stream: never leave a stuck drag or pan.
+  window.addEventListener('pointercancel', () => {
+    if (draggingNode) {
+      draggingNode = null;
+      persist();
+    }
+    if (connectingFrom) {
       connectingFrom = null;
       tempWireEnd = null;
       renderWires();

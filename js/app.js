@@ -16,6 +16,7 @@ import { createSpatialCanvas } from './canvas.js';
 import { createVibeTerminal } from './terminal.js';
 import { initHeroPosterCanvas, initMagneticButtons, triggerViewEntrance, staggerCards } from './motion.js';
 import { APP_VIEWS, MODAL_IDS, resolveShortcut, parseHashRoute } from './shortcuts.js';
+import { emptyStateHtml, heroStatsModel } from './ui-state.js';
 
 /* ===== PROTECTED RSS WORKER CONFIG ===== */
 const RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
@@ -86,6 +87,8 @@ const state = {
   newsMeta: null,
   newsLoaded: false,
   newsPromise: null,
+  knowledgeLoaded: false,
+  knowledgeError: false,
   savedIds: new Set(),
   recentKeys: [],
   customPrompts: [],
@@ -367,10 +370,25 @@ async function loadKnowledgeData() {
     state.tools = (data.ai_tools || []).map((x, i) => ({ ...x, _kind: 'tool', _key: `tool:${x.id || i}` }));
     state.notes = (data.knowledge_base || []).map((x, i) => ({ ...x, _kind: 'note', _key: `note:${x.id || i}` }));
     state.projects = (data.deployments || []).map((x, i) => ({ ...x, _kind: 'project', _key: `project:${x.id || i}` }));
+    state.knowledgeLoaded = true;
+    state.knowledgeError = false;
+    return true;
   } catch (err) {
     console.error('Failed to load knowledge.json:', err);
+    state.knowledgeError = true;
     showToast('加载本地知识库数据失败');
+    return false;
   }
+}
+
+async function retryKnowledgeLoad() {
+  state.knowledgeError = false;
+  renderAllSections();
+  const ok = await loadKnowledgeData();
+  renderAllSections();
+  canvasController?.syncImportOptions();
+  graphController?.build(getGraphItems());
+  showToast(ok ? '知识库数据已重新加载' : '仍未加载到知识库数据，请稍后再试');
 }
 
 /* ===== PROTECTED RSS NEWS PIPELINE ===== */
@@ -488,10 +506,36 @@ function renderRecentStrip() {
 }
 
 function renderHeroMeta() {
-  animateNumber($('stat-skills'), getAllSkills().length);
-  animateNumber($('stat-tools'), state.tools.length);
-  animateNumber($('stat-notes'), getAllNotes().length);
-  if (state.newsLoaded) animateNumber($('stat-news'), state.news.length);
+  const model = heroStatsModel({
+    knowledgeLoaded: state.knowledgeLoaded,
+    knowledgeError: state.knowledgeError,
+    newsLoaded: state.newsLoaded,
+    counts: {
+      skills: getAllSkills().length,
+      tools: state.tools.length,
+      notes: getAllNotes().length,
+      news: state.news.length
+    }
+  });
+  const strip = $('hero-metrics');
+  if (strip) strip.setAttribute('aria-busy', model.pending ? 'true' : 'false');
+  model.items.forEach(item => {
+    const el = $(`stat-${item.id}`);
+    const btn = el?.closest('.h-stat');
+    if (btn) btn.hidden = item.hidden;
+    if (!el) return;
+    el.classList.toggle('stat-pending', item.pending);
+    if (item.pending) {
+      el.textContent = '—';
+      el.setAttribute('aria-label', '加载中');
+    } else if (!item.hidden) {
+      el.removeAttribute('aria-label');
+      animateNumber(el, item.value);
+    }
+  });
+  strip?.querySelectorAll('.h-stat-sep').forEach(sep => {
+    sep.hidden = model.items.some(item => item.hidden);
+  });
 
   const pinnedEl = $('pinned-list');
   if (pinnedEl) {
@@ -611,6 +655,25 @@ function renderSkills() {
 
   const palette = ['#f59e0b', '#10b981', '#38bdf8', '#a78bfa', '#fb7185', '#fb923c'];
   const list = state.skillTag === '全部' ? allSkills : allSkills.filter(s => s.label === state.skillTag);
+  if (!allSkills.length) {
+    grid.innerHTML = emptyStateHtml({
+      title: state.knowledgeError ? '知识库数据暂时没有加载出来' : '还没有 Agent Skills',
+      desc: state.knowledgeError ? '可能是网络波动或本地数据读取失败，可以重试加载，或先自己锻造一个 Skill。' : '去 Skill 锻造台创建第一个可复用的工作流吧。',
+      actions: [
+        { label: '重新加载', action: 'retry-knowledge', primary: true },
+        { label: '去锻造台', view: 'forge' }
+      ]
+    });
+    return;
+  }
+  if (!list.length) {
+    grid.innerHTML = emptyStateHtml({
+      title: `没有「${state.skillTag}」分类下的 Skill`,
+      desc: '换一个分类标签，或者查看全部 Skills。',
+      actions: [{ label: '查看全部', action: 'reset-skill-filter', primary: true }]
+    });
+    return;
+  }
   grid.innerHTML = list.map((item, idx) => {
     const isSaved = state.savedIds.has(item._key);
     const isFeatured = idx === 0 && state.skillTag === '全部';
@@ -669,6 +732,25 @@ function renderTools() {
   }
 
   const toolColors = ['#f59e0b', '#38bdf8', '#a78bfa', '#10b981', '#fb7185', '#fb923c'];
+  if (!state.tools.length) {
+    grid.innerHTML = emptyStateHtml({
+      title: state.knowledgeError ? 'AI 工具雷达数据暂时没有加载出来' : 'AI 工具雷达还是空的',
+      desc: state.knowledgeError ? '知识库数据读取失败，可以重试加载。' : '稍后再来看看，或先到工具箱里转转。',
+      actions: [
+        { label: '重新加载', action: 'retry-knowledge', primary: true },
+        { label: '打开开发者工具箱', view: 'toolbox' }
+      ]
+    });
+    return;
+  }
+  if (!list.length) {
+    grid.innerHTML = emptyStateHtml({
+      title: '没有符合当前筛选条件的工具',
+      desc: '当前分级或分类下暂时没有条目，可以清空筛选查看全部工具。',
+      actions: [{ label: '清空筛选', action: 'reset-tool-filters', primary: true }]
+    });
+    return;
+  }
   grid.innerHTML = list.map((item, idx) => {
     const isSaved = state.savedIds.has(item._key);
     const isCompared = state.compareIds.includes(item._key);
@@ -757,7 +839,31 @@ function renderNotes() {
   if (readerPane) readerPane.hidden = !isSplit;
 
   if (!allNotes.length) {
-    listEl.innerHTML = '<div class="empty-box">没有匹配的笔记，试试清空搜索或新建一条笔记。</div>';
+    if (q) {
+      listEl.innerHTML = emptyStateHtml({
+        title: `没有匹配「${state.notesQuery.trim()}」的笔记`,
+        desc: '试试换个关键词，或清空搜索查看全部笔记。',
+        actions: [
+          { label: '清空搜索', action: 'clear-notes-search', primary: true },
+          { label: '+ 新建笔记', action: 'new-note' }
+        ]
+      });
+    } else if (state.knowledgeError) {
+      listEl.innerHTML = emptyStateHtml({
+        title: '工程笔记数据暂时没有加载出来',
+        desc: '本地知识库读取失败，可以重试加载；本地笔记不受影响。',
+        actions: [
+          { label: '重新加载', action: 'retry-knowledge', primary: true },
+          { label: '+ 新建本地笔记', action: 'new-note' }
+        ]
+      });
+    } else {
+      listEl.innerHTML = emptyStateHtml({
+        title: '还没有工程笔记',
+        desc: '记下第一条 Vibe Coding 心得，支持 Markdown、代码高亮与 [[双链]]。',
+        actions: [{ label: '+ 新建第一条笔记', action: 'new-note', primary: true }]
+      });
+    }
     if (isSplit) {
       $('nr-title').textContent = '暂无可阅读笔记';
       $('nr-body').innerHTML = '';
@@ -1532,6 +1638,24 @@ function bindEvents() {
     const accentBtn = e.target.closest('[data-set-accent]');
     if (accentBtn) { setAccent(accentBtn.getAttribute('data-set-accent')); return; }
 
+    const emptyActionBtn = e.target.closest('[data-empty-action]');
+    if (emptyActionBtn) {
+      const action = emptyActionBtn.getAttribute('data-empty-action');
+      if (action === 'retry-knowledge') retryKnowledgeLoad();
+      else if (action === 'reset-skill-filter') { state.skillTag = '全部'; renderSkills(); }
+      else if (action === 'reset-tool-filters') {
+        state.toolTier = '全部';
+        state.toolCat = '全部';
+        document.querySelectorAll('[data-tool-tier]').forEach(b => b.classList.toggle('active', b.getAttribute('data-tool-tier') === '全部'));
+        renderTools();
+      } else if (action === 'clear-notes-search') {
+        state.notesQuery = '';
+        if ($('notes-search-input')) $('notes-search-input').value = '';
+        renderNotes();
+      } else if (action === 'new-note') openNoteEditor();
+      return;
+    }
+
     const navBtn = e.target.closest('[data-view]');
     if (navBtn) { e.preventDefault(); setView(navBtn.getAttribute('data-view')); return; }
 
@@ -2289,7 +2413,7 @@ function init() {
     graphController.start();
   });
 
-  loadNews(false).then(() => renderNews());
+  loadNews(false).then(() => { renderNews(); renderHeroMeta(); });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

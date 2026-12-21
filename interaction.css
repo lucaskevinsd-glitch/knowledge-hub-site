@@ -1,0 +1,83 @@
+/* =========================================================
+   interaction.css — loading / empty states + touch affordances
+   Owned by OpenCode (interaction & frontend quality).
+   Loaded after style.css so it can layer on top without
+   rewriting the visual system.
+   ========================================================= */
+
+/* Hero counters: skeleton placeholder while loading, never a fake 0 */
+.h-stat strong.stat-pending {
+  position: relative;
+  color: var(--text-muted);
+  opacity: 0.55;
+  letter-spacing: 0.06em;
+}
+.h-stat strong.stat-pending::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.12) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: skelShimmer 1.4s infinite;
+}
+.hero-stats-strip[aria-busy="true"] .h-stat { cursor: progress; }
+
+/* Actionable empty states */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.empty-state-title { color: var(--text); font-weight: 600; font-size: 14px; }
+.empty-state-desc { margin: 0; max-width: 440px; line-height: 1.65; }
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+/* Shortcut modal: touch hint */
+.sc-touch-hint {
+  margin: 0;
+  padding: 0 18px 18px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+/* Spatial canvas: vertical swipe scrolls the page; drag bar & ports capture touch */
+.sc-viewport { touch-action: pan-y; }
+.sc-node-bar, .sc-port { touch-action: none; }
+@media (pointer: coarse) {
+  .sc-port { width: 18px; height: 18px; opacity: 0.9; }
+  .sc-port-in { left: -9px; }
+  .sc-port-out { right: -9px; }
+  .sc-hud { max-width: calc(100% - 28px); white-space: normal; line-height: 1.5; }
+}
+
+/* Knowledge graph: vertical page scroll passes through; horizontal drag pans, tap opens */
+#knowledge-graph-canvas { touch-action: pan-y; }
+
+/* Mobile: the Labs dropdown sits inside a horizontally scrolling nav.
+   Anchor it to the topbar/viewport so it is never clipped on phones. */
+@media (max-width: 768px) {
+  .dropdown-panel {
+    position: fixed;
+    top: 62px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100vh - 78px);
+    max-height: calc(100dvh - 78px);
+    overflow-y: auto;
+    transform: none;
+    animation: none;
+  }
+  .dd-item { min-height: 44px; }
+  .dd-foot-link { min-height: 40px; }
+}

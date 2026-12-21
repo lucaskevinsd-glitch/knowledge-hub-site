@@ -8,6 +8,7 @@ const SHELL_ASSETS = [
   './',
   './index.html',
   './style.css',
+  './interaction.css',
   './manifest.json',
   './assets/favicon.svg',
   './assets/hero-art.svg',
@@ -25,7 +26,8 @@ const SHELL_ASSETS = [
   './js/canvas.js',
   './js/terminal.js',
   './js/motion.js',
-  './js/shortcuts.js'
+  './js/shortcuts.js',
+  './js/ui-state.js'
 ];
 
 self.addEventListener('install', (event) => {

@@ -233,3 +233,50 @@ test('hash routing round-trips every app view, including the spatial canvas', ()
   assert.deepEqual(parseHashRoute('#/unknown-view'), { type: 'view', view: 'overview' });
   assert.deepEqual(parseHashRoute(''), { type: 'view', view: 'overview' });
 });
+
+import { emptyStateHtml, heroStatsModel } from '../js/ui-state.js';
+
+test('loading states never show fake zeros; empty states are actionable and escaped', () => {
+  // Before any data arrives every counter is a pending placeholder, not 0.
+  const loading = heroStatsModel({});
+  assert.equal(loading.pending, true);
+  assert.ok(loading.items.every(i => i.pending && i.value === null && !i.hidden));
+
+  // Knowledge loaded but news still loading: 3 real numbers + 1 placeholder.
+  const partial = heroStatsModel({ knowledgeLoaded: true, counts: { skills: 7, tools: 9, notes: 12, news: 80 } });
+  assert.equal(partial.pending, true);
+  assert.deepEqual(partial.items.map(i => [i.id, i.value, i.pending, i.hidden]), [
+    ['skills', 7, false, false],
+    ['tools', 9, false, false],
+    ['notes', 12, false, false],
+    ['news', null, true, false]
+  ]);
+
+  // Knowledge request failed: hide knowledge counters instead of showing 0.
+  const failed = heroStatsModel({ knowledgeError: true, newsLoaded: true, counts: { news: 80 } });
+  assert.equal(failed.error, true);
+  assert.equal(failed.pending, false);
+  assert.deepEqual(failed.items.map(i => [i.id, i.hidden]), [
+    ['skills', true], ['tools', true], ['notes', true], ['news', false]
+  ]);
+
+  // Everything ready, including legitimate zero counts.
+  const ready = heroStatsModel({ knowledgeLoaded: true, newsLoaded: true, counts: { skills: 0, tools: 2, notes: 3, news: 4 } });
+  assert.equal(ready.pending, false);
+  assert.equal(ready.items[0].value, 0);
+  assert.equal(ready.items[0].pending, false);
+
+  const html = emptyStateHtml({
+    title: '没有 <匹配> 的笔记',
+    desc: '试试清空搜索 & 重试',
+    actions: [
+      { label: '重新加载', action: 'retry-knowledge', primary: true },
+      { label: '去锻造台', view: 'forge' }
+    ]
+  });
+  assert.ok(html.includes('没有 &lt;匹配&gt; 的笔记'));
+  assert.ok(html.includes('data-empty-action="retry-knowledge"'));
+  assert.ok(html.includes('data-view="forge"'));
+  assert.ok(html.includes('role="status"'));
+  assert.ok(!html.includes('<匹配>'));
+});
