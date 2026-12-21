@@ -171,3 +171,21 @@ test('flashcards mastery stats calculation', () => {
   const stats = computeMasteryStats(cards, { a: 3, b: 2, c: 3 });
   assert.deepEqual(stats, { total: 4, mastered: 2, pct: 50 });
 });
+
+import { buildBezierPath } from '../js/canvas.js';
+import { queryLocalRag } from '../js/terminal.js';
+
+test('spatial canvas bezier wire path & local RAG semantic retrieval', () => {
+  const pathStr = buildBezierPath(100, 50, 300, 150);
+  assert.ok(pathStr.startsWith('M 100 50 C '));
+  assert.ok(pathStr.endsWith('300 150'));
+
+  const corpus = [
+    { _key: 'note:1', _kind: 'note', title: 'Linear 深色 UI 视觉规范', desc: '1px 细线边框与纯白按钮', tags: ['Linear', 'CSS'] },
+    { _key: 'note:2', _kind: 'note', title: 'Python 异步爬虫', desc: 'asyncio 并发抓取', tags: ['Python'] }
+  ];
+  const res = queryLocalRag('Linear 深色 UI 怎么设计', corpus);
+  assert.equal(res.citations.length, 1);
+  assert.equal(res.citations[0].key, 'note:1');
+  assert.ok(res.answer.includes('[1] Linear 深色 UI 视觉规范'));
+});

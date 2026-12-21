@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261220-v16">
+  <link rel="stylesheet" href="style.css?v=20261221-v17">
 </head>
 <body>
   <!-- Subtle Linear/Vercel Top Horizon Light -->
@@ -46,6 +46,10 @@
           <div class="dropdown-panel" id="labs-dropdown-panel" hidden>
             <div class="dropdown-col-title">INTERACTIVE LABS</div>
             <div class="dropdown-grid">
+              <button type="button" class="dd-item" data-view="canvas">
+                <span class="dd-title">无限空间画布 <kbd>C</kbd></span>
+                <span class="dd-sub">自由拖拽节点、贝塞尔连线与知识白板</span>
+              </button>
               <button type="button" class="dd-item" data-view="graph">
                 <span class="dd-title">知识关联图谱 <kbd>G</kbd></span>
                 <span class="dd-sub">缩放与拖拽探索全站知识拓扑</span>
@@ -91,6 +95,9 @@
       </nav>
 
       <div class="topbar-actions">
+        <button class="icon-btn-sm" id="terminal-trigger" type="button" title="打开交互终端与本地 RAG (`)">
+          <span style="font-family:var(--font-mono)">&gt;_</span>
+        </button>
         <button class="cmd-trigger" id="cmd-trigger" type="button" aria-label="全局检索">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
@@ -124,9 +131,13 @@
           <span>开始全局检索</span>
           <kbd>⌘K</kbd>
         </button>
-        <button class="btn-glass" id="hero-labs-btn" type="button">
-          <span>探索 8 大实验室</span>
+        <button class="btn-glass" data-view="canvas" type="button">
+          <span>进入无限空间画布</span>
           <span aria-hidden="true">→</span>
+        </button>
+        <button class="btn-glass" id="hero-terminal-btn" type="button">
+          <span>Vibe 终端 / RAG</span>
+          <kbd>`</kbd>
         </button>
       </div>
 
@@ -277,6 +288,16 @@
     </section>
 
     <!-- DEDICATED LAB VIEWS (Accessed via 实验室 Dropdown or Shortcuts) -->
+    <section class="kb-section" id="sec-canvas" data-section="canvas" hidden>
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Vibe 无限空间画布</h2>
+          <p class="section-sub">类似 Obsidian Canvas 的自由白板 · 拖拽卡片、拉出贝塞尔连线、一键导出矢量 SVG</p>
+        </div>
+      </div>
+      <div class="spatial-canvas-shell" id="vibe-spatial-canvas"></div>
+    </section>
+
     <section class="kb-section" id="sec-graph" data-section="graph" hidden>
       <div class="section-head">
         <div>
@@ -727,8 +748,36 @@
     </div>
   </div>
 
+  <!-- QUAKE-STYLE INTERACTIVE VIBE TERMINAL & LOCAL RAG (`) -->
+  <section class="vibe-terminal" id="vibe-terminal" hidden aria-label="Vibe 交互终端">
+    <div class="vt-head">
+      <div class="vt-head-left">
+        <span class="vt-dots"><i></i><i></i><i></i></span>
+        <span class="panel-kicker">VIBE.SHELL · LOCAL RAG ENGINE</span>
+      </div>
+      <div class="vt-quick-cmds">
+        <button type="button" class="vp-btn" data-vt-quick="stats">stats</button>
+        <button type="button" class="vp-btn" data-vt-quick="ls skills">ls skills</button>
+        <button type="button" class="vp-btn" data-vt-quick="ask Linear 深色 UI 设计原则">ask UI</button>
+        <button type="button" class="drawer-close-btn" id="vt-close-btn" aria-label="关闭终端">×</button>
+      </div>
+    </div>
+    <div class="vt-output" id="vt-output"></div>
+    <div class="vt-input-row">
+      <span class="vt-prompt">vibe@kb:~$</span>
+      <input type="text" id="vt-input" placeholder="输入 ask <问题> / ls / search / open / new / goto canvas / help（Tab 补全）..." autocomplete="off" spellcheck="false">
+    </div>
+  </section>
+
+  <!-- FLOATING TEXT SELECTION POPOVER (Inside Reading Drawer) -->
+  <div class="sel-popover" id="sel-popover" hidden>
+    <button type="button" id="sel-quote-btn">摘录金句</button>
+    <button type="button" id="sel-canvas-btn">发到画布</button>
+    <button type="button" id="sel-copy-btn">复制</button>
+  </div>
+
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261220-v16"></script>
+  <script type="module" src="js/app.js?v=20261221-v17"></script>
 </body>
 </html>

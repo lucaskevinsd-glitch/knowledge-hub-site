@@ -12,6 +12,8 @@ import { createKanban } from './tasks.js';
 import { createDiagramStudio } from './diagram.js';
 import { createSkillForger } from './skill-builder.js';
 import { createFlashcards } from './flashcards.js';
+import { createSpatialCanvas } from './canvas.js';
+import { createVibeTerminal } from './terminal.js';
 import { initHeroPosterCanvas, initMagneticButtons, triggerViewEntrance, staggerCards } from './motion.js';
 
 /* ===== PROTECTED RSS WORKER CONFIG ===== */
@@ -107,6 +109,8 @@ let graphController = null;
 let sandboxController = null;
 let soundscapeController = null;
 let kanbanController = null;
+let canvasController = null;
+let terminalController = null;
 let navGlider = null;
 
 const $ = (id) => document.getElementById(id);
@@ -995,7 +999,7 @@ function renderAllSections() {
 }
 
 /* ===== VIEW ROUTING ===== */
-const LAB_VIEWS = new Set(['graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'forge', 'flashcards', 'projects', 'saved']);
+const LAB_VIEWS = new Set(['canvas', 'graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'forge', 'flashcards', 'projects', 'saved']);
 
 function setLabsDropdown(open) {
   const wrap = $('labs-dropdown');
@@ -1008,7 +1012,7 @@ function setLabsDropdown(open) {
 }
 
 function setView(view, updateHash = true) {
-  const valid = ['overview', 'graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'forge', 'flashcards', 'skills', 'tools', 'notes', 'news', 'projects', 'saved'];
+  const valid = ['overview', 'canvas', 'graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'forge', 'flashcards', 'skills', 'tools', 'notes', 'news', 'projects', 'saved'];
   if (!valid.includes(view)) view = 'overview';
   state.view = view;
 
@@ -1033,6 +1037,9 @@ function setView(view, updateHash = true) {
     sec.hidden = view === 'overview' ? !overviewVisible.has(name) : (name !== view);
   });
 
+  if (view === 'canvas' && canvasController) {
+    setTimeout(() => canvasController.refresh(), 20);
+  }
   if (view === 'graph' && graphController) {
     setTimeout(() => {
       graphController.build(getGraphItems());
@@ -1724,7 +1731,55 @@ function bindEvents() {
   });
 
   $('theme-toggle')?.addEventListener('click', toggleTheme);
+  $('terminal-trigger')?.addEventListener('click', () => terminalController?.toggle());
+  $('hero-terminal-btn')?.addEventListener('click', () => terminalController?.open());
   $('cmd-trigger')?.addEventListener('click', openCommandPalette);
+
+  // Floating Text Selection Popover inside Reading Drawer
+  let lastSelectionText = '';
+  const selPop = $('sel-popover');
+  const hideSelPop = () => { if (selPop) selPop.hidden = true; };
+  $('drawer-body')?.addEventListener('mouseup', () => {
+    setTimeout(() => {
+      const sel = window.getSelection && window.getSelection();
+      const text = sel ? sel.toString().trim() : '';
+      if (!sel || text.length < 3 || !selPop) { hideSelPop(); return; }
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) { hideSelPop(); return; }
+      lastSelectionText = text;
+      selPop.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, rect.left + rect.width / 2))}px`;
+      selPop.style.top = `${Math.max(54, rect.top - 10)}px`;
+      selPop.hidden = false;
+    }, 10);
+  });
+  document.addEventListener('mousedown', (e) => {
+    if (selPop && !selPop.hidden && !e.target.closest('#sel-popover')) hideSelPop();
+  });
+  $('sel-copy-btn')?.addEventListener('click', () => {
+    if (lastSelectionText) copyText(lastSelectionText, '已复制选中段落');
+    hideSelPop();
+  });
+  $('sel-quote-btn')?.addEventListener('click', () => {
+    if (lastSelectionText) $('drawer-quote-btn')?.click();
+    hideSelPop();
+  });
+  $('sel-canvas-btn')?.addEventListener('click', () => {
+    if (lastSelectionText && canvasController) {
+      const srcTitle = state.activeItem?.item?.title || '阅读摘录';
+      canvasController.addNode({
+        title: `摘录 · ${srcTitle.slice(0, 18)}`,
+        body: lastSelectionText.slice(0, 180),
+        kind: 'quote',
+        color: '#f59e0b',
+        refKey: state.activeItem?.key || ''
+      });
+      hideSelPop();
+      showToast('已将选中片段发送到无限空间画布', {
+        label: '查看画布 →',
+        onClick: () => { closeDrawer(); setView('canvas'); }
+      });
+    }
+  });
   $('hero-search-btn')?.addEventListener('click', openCommandPalette);
   $('shortcuts-btn')?.addEventListener('click', () => { setLabsDropdown(false); openModal('shortcuts-backdrop'); });
   $('shortcuts-close-btn')?.addEventListener('click', () => closeModal('shortcuts-backdrop'));
@@ -1999,6 +2054,8 @@ function bindEvents() {
 
     if (e.key === 'Escape') {
       setLabsDropdown(false);
+      terminalController?.close();
+      if ($('sel-popover')) $('sel-popover').hidden = true;
       if ($('scratchpad-popover')) $('scratchpad-popover').hidden = true;
       if ($('drawer-more-menu')) $('drawer-more-menu').hidden = true;
       ['cmd-backdrop', 'note-backdrop', 'prompt-backdrop', 'compare-backdrop', 'shortcuts-backdrop'].forEach(id => {
@@ -2025,8 +2082,10 @@ function bindEvents() {
 
     const k = e.key.toLowerCase();
     if (e.key === '/') { e.preventDefault(); openCommandPalette(); }
+    else if (e.key === '`') { e.preventDefault(); terminalController?.toggle(); }
     else if (e.key === '[') { e.preventDefault(); toggleSidebarCollapse(); }
     else if (e.key === '?') { e.preventDefault(); openModal('shortcuts-backdrop'); }
+    else if (k === 'c') { e.preventDefault(); setView('canvas'); }
     else if (k === 'q') { e.preventDefault(); toggleScratchpad(); }
     else if (k === 'n') { e.preventDefault(); openNoteEditor(); }
     else if (k === 't') { e.preventDefault(); toggleTheme(); }
@@ -2122,6 +2181,38 @@ function init() {
     onToast: showToast
   });
 
+  canvasController = createSpatialCanvas({
+    container: $('vibe-spatial-canvas'),
+    getKnowledgeItems: getGraphItems,
+    onOpenItem: (key) => {
+      const found = findItemByKey(key);
+      if (found) openDrawerForItem(found);
+    },
+    onToast: showToast
+  });
+
+  terminalController = createVibeTerminal({
+    overlay: $('vibe-terminal'),
+    getItems: getAllSearchableItems,
+    onOpenItem: openDrawerForItem,
+    onNavigate: (v) => setView(v),
+    onCreateNote: (title) => {
+      state.localNotes.unshift({
+        id: `local-cli-${Date.now()}`,
+        title,
+        label: 'CLI Note',
+        desc: '通过 Vibe 交互终端快速创建的笔记',
+        content: `## ${title}\n\n- 通过 Vibe Shell 创建于 ${new Date().toLocaleString()}`,
+        createdAt: new Date().toISOString()
+      });
+      persistLocalNotes();
+      bumpActivity(2);
+      renderAllSections();
+      graphController?.build(getGraphItems());
+    },
+    onToast: showToast
+  });
+
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
@@ -2131,6 +2222,7 @@ function init() {
   loadKnowledgeData().then(() => {
     applyHashRoute();
     renderAllSections();
+    canvasController?.syncImportOptions();
     graphController.build(getGraphItems());
     graphController.start();
   });
