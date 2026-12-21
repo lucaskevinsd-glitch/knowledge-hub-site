@@ -313,3 +313,60 @@ test('dark and light themes define WCAG AA contrast tokens and semantic reader p
   assert.ok(css.includes('color: var(--prose-text);'));
   assert.ok(css.includes('.reader-drawer.wide .prose'));
 });
+
+test('UI UX Pro Max design system persisted and overlays/labs use semantic dual-theme tokens & mobile rules', () => {
+  assert.ok(fs.existsSync(path.join(root, 'design-system/MASTER.md')));
+  assert.ok(fs.existsSync(path.join(root, 'design-system/pages/overlays-and-labs.md')));
+
+  const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+  const extractBlock = (selector) => {
+    const idx = css.indexOf(selector);
+    assert.ok(idx !== -1, `missing block ${selector}`);
+    const open = css.indexOf('{', idx);
+    const close = css.indexOf('}', open);
+    return css.slice(open + 1, close);
+  };
+  const readHex = (block, name) => {
+    const m = block.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`));
+    assert.ok(m, `missing hex token ${name}`);
+    return m[1];
+  };
+
+  const dark = extractBlock(':root {');
+  const light = extractBlock('html[data-theme="light"] {');
+  const requiredTokens = [
+    '--dropdown-bg',
+    '--terminal-bg',
+    '--floating-pill-bg',
+    '--canvas-bg',
+    '--canvas-dot',
+    '--btn-primary-bg',
+    '--btn-primary-text',
+    '--hover-tint',
+    '--active-tint',
+    '--subtle-tint',
+    '--tag-find-text',
+    '--tag-use-text',
+    '--tag-keep-text'
+  ];
+  for (const [label, block] of [['dark', dark], ['light', light]]) {
+    for (const token of requiredTokens) {
+      assert.ok(block.includes(`${token}:`), `${label} theme missing ${token}`);
+    }
+    const surface = readHex(block, '--surface');
+    for (const tagToken of ['--tag-find-text', '--tag-use-text', '--tag-keep-text']) {
+      assert.ok(contrastRatio(readHex(block, tagToken), surface) >= 4.5, `${label} ${tagToken} AA contrast on surface`);
+    }
+  }
+
+  // Overlays & Labs must consume semantic tokens and fix the scratchpad light-mode selector
+  assert.ok(!css.includes('.scratchpad-drawer'), 'stale .scratchpad-drawer typo should be removed');
+  assert.ok(css.includes('html[data-theme="light"] .scratchpad-popover'));
+  assert.ok(css.includes('background: var(--terminal-bg);'));
+  assert.ok(css.includes('background: var(--floating-pill-bg);'));
+  assert.ok(css.includes('background-color: var(--canvas-bg);'));
+  assert.ok(css.includes('.cmd-item.selected, .cmd-item:hover { background: var(--hover-tint);'));
+  assert.ok(css.includes('max-height: calc(100dvh - 32px);'));
+  assert.ok(css.includes('@media (pointer: coarse)'));
+  assert.ok(css.includes('animation-duration: 0.01ms !important;'));
+});
