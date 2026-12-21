@@ -76,8 +76,27 @@ function initOverviewAnchorBar() {
     });
   }
 
+  const pillsContainer = bar.querySelector('.overview-anchor-pills');
+
+  function syncAnchorScrollHint() {
+    if (!pillsContainer) return;
+    const maxScroll = pillsContainer.scrollWidth - pillsContainer.clientWidth;
+    const hasOverflow = maxScroll > 4;
+    bar.classList.toggle('has-scroll-left', hasOverflow && pillsContainer.scrollLeft > 4);
+    bar.classList.toggle('has-scroll-right', hasOverflow && pillsContainer.scrollLeft < maxScroll - 4);
+  }
+
+  if (pillsContainer) {
+    pillsContainer.addEventListener('scroll', syncAnchorScrollHint, { passive: true });
+    window.addEventListener('resize', syncAnchorScrollHint, { passive: true });
+    syncAnchorScrollHint();
+  }
+
   // Keep anchor bar visibility synchronized with Overview view state
-  const observer = new MutationObserver(syncVisibility);
+  const observer = new MutationObserver(() => {
+    syncVisibility();
+    syncAnchorScrollHint();
+  });
   observer.observe(hero, { attributes: true, attributeFilter: ['hidden'] });
   syncVisibility();
 
