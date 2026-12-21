@@ -43,52 +43,74 @@
             <span>实验室</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
           </button>
-          <div class="dropdown-panel" id="labs-dropdown-panel" hidden>
-            <div class="dropdown-col-title">INTERACTIVE LABS</div>
-            <div class="dropdown-grid">
-              <button type="button" class="dd-item" data-view="canvas">
-                <span class="dd-title">无限空间画布 <kbd>C</kbd></span>
-                <span class="dd-sub">自由拖拽节点、贝塞尔连线与知识白板</span>
-              </button>
-              <button type="button" class="dd-item" data-view="graph">
-                <span class="dd-title">知识关联图谱 <kbd>G</kbd></span>
-                <span class="dd-sub">缩放与拖拽探索全站知识拓扑</span>
-              </button>
-              <button type="button" class="dd-item" data-view="prompts">
-                <span class="dd-title">Prompt 变量工坊 <kbd>P</kbd></span>
-                <span class="dd-sub">自动提取 {{变量}} 实时拼装</span>
-              </button>
-              <button type="button" class="dd-item" data-view="sandbox">
-                <span class="dd-title">代码与 MD 演算板 <kbd>S</kbd></span>
-                <span class="dd-sub">HTML / CSS / JS 沙盒与 Console</span>
-              </button>
-              <button type="button" class="dd-item" data-view="forge">
-                <span class="dd-title">Skill 锻造台 <kbd>F</kbd></span>
-                <span class="dd-sub">可视化编排与导出 SKILL.md</span>
-              </button>
-              <button type="button" class="dd-item" data-view="flashcards">
-                <span class="dd-title">3D 闪卡复习 <kbd>R</kbd></span>
-                <span class="dd-sub">翻转卡片主动回忆核心心法</span>
-              </button>
-              <button type="button" class="dd-item" data-view="toolbox">
-                <span class="dd-title">开发者工具箱 <kbd>B</kbd></span>
-                <span class="dd-sub">JSON / Token / 正则 / 对比度</span>
-              </button>
-              <button type="button" class="dd-item" data-view="diagram">
-                <span class="dd-title">架构绘图板 <kbd>D</kbd></span>
-                <span class="dd-sub">箭头 DSL 实时生成矢量 SVG</span>
-              </button>
-              <button type="button" class="dd-item" data-view="kanban">
-                <span class="dd-title">Vibe 任务看板 <kbd>K</kbd></span>
-                <span class="dd-sub">拖拽管理灵感池与上线进度</span>
-              </button>
+          <div class="dropdown-panel dropdown-panel-grouped" id="labs-dropdown-panel" hidden>
+            <div class="dropdown-groups">
+              <div class="dropdown-group">
+                <div class="dropdown-group-head"><span class="dg-tag dg-tag-find">查</span><span>探索与检索</span></div>
+                <div class="dropdown-group-list">
+                  <button type="button" class="dd-item" data-view="graph">
+                    <span class="dd-title">知识关联图谱 <kbd>G</kbd></span>
+                    <span class="dd-sub">缩放与拖拽探索全站知识拓扑</span>
+                  </button>
+                  <button type="button" class="dd-item" data-view="canvas">
+                    <span class="dd-title">无限空间画布 <kbd>C</kbd></span>
+                    <span class="dd-sub">自由拖拽节点、贝塞尔连线与知识白板</span>
+                  </button>
+                  <button type="button" class="dd-item" data-view="projects">
+                    <span class="dd-title">上线项目与作品</span>
+                    <span class="dd-sub">个人开源实验与线上 Web 应用</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="dropdown-group">
+                <div class="dropdown-group-head"><span class="dg-tag dg-tag-use">用</span><span>工坊与实验</span></div>
+                <div class="dropdown-group-list">
+                  <button type="button" class="dd-item" data-view="prompts">
+                    <span class="dd-title">Prompt 变量工坊 <kbd>P</kbd></span>
+                    <span class="dd-sub">自动提取 {{变量}} 实时拼装</span>
+                  </button>
+                  <button type="button" class="dd-item" data-view="sandbox">
+                    <span class="dd-title">代码与 MD 演算板 <kbd>S</kbd></span>
+                    <span class="dd-sub">HTML / CSS / JS 沙盒与 Console</span>
+                  </button>
+                  <button type="button" class="dd-item" data-view="forge">
+                    <span class="dd-title">Skill 锻造台 <kbd>F</kbd></span>
+                    <span class="dd-sub">可视化编排与导出 SKILL.md</span>
+                  </button>
+                  <button type="button" class="dd-item" data-view="toolbox">
+                    <span class="dd-title">开发者工具箱 <kbd>B</kbd></span>
+                    <span class="dd-sub">JSON / Token / 正则 / 对比度</span>
+                  </button>
+                  <button type="button" class="dd-item" data-view="diagram">
+                    <span class="dd-title">架构绘图板 <kbd>D</kbd></span>
+                    <span class="dd-sub">箭头 DSL 实时生成矢量 SVG</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="dropdown-group">
+                <div class="dropdown-group-head"><span class="dg-tag dg-tag-keep">记</span><span>沉淀与推进</span></div>
+                <div class="dropdown-group-list">
+                  <button type="button" class="dd-item" data-view="flashcards">
+                    <span class="dd-title">3D 闪卡复习 <kbd>R</kbd></span>
+                    <span class="dd-sub">翻转卡片主动回忆核心心法</span>
+                  </button>
+                  <button type="button" class="dd-item" data-view="kanban">
+                    <span class="dd-title">Vibe 任务看板 <kbd>K</kbd></span>
+                    <span class="dd-sub">拖拽管理灵感池与上线进度</span>
+                  </button>
+                  <button type="button" class="dd-item" data-view="saved">
+                    <span class="dd-title">我的收藏 <span class="nav-count" id="saved-count-badge" hidden>0</span></span>
+                    <span class="dd-sub">本地收藏的 Skills、工具与文章</span>
+                  </button>
+                </div>
+              </div>
             </div>
             <div class="dropdown-footer">
-              <button type="button" class="dd-foot-link" data-view="projects">上线项目</button>
-              <button type="button" class="dd-foot-link" data-view="saved">我的收藏 <span class="nav-count" id="saved-count-badge" hidden>0</span></button>
               <button type="button" class="dd-foot-link" id="open-scratchpad-btn">闪念便签 <kbd>Q</kbd></button>
               <button type="button" class="dd-foot-link" id="topbar-timer-pill">专注钟 <span id="topbar-timer-text">25:00</span></button>
-              <button type="button" class="dd-foot-link" id="shortcuts-btn">快捷键 ?</button>
+              <button type="button" class="dd-foot-link" id="shortcuts-btn">快捷键 <kbd>?</kbd></button>
             </div>
           </div>
         </div>
@@ -126,19 +148,21 @@
       <p class="hero-desc">
         沉淀可复用的 Agent Skills、AI 工具评测、工程笔记与全球科技脉搏。极简克制，随时检索，开箱即用。
       </p>
-      <div class="hero-actions">
-        <button class="btn-white" id="hero-search-btn" type="button">
+      <div class="hero-actions hero-actions-focused">
+        <button class="btn-white hero-primary-cta" id="hero-search-btn" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
           <span>开始全局检索</span>
           <kbd>⌘K</kbd>
         </button>
-        <button class="btn-glass" data-view="canvas" type="button">
-          <span>进入无限空间画布</span>
-          <span aria-hidden="true">→</span>
-        </button>
-        <button class="btn-glass" id="hero-terminal-btn" type="button">
-          <span>Vibe 终端 / RAG</span>
-          <kbd>`</kbd>
-        </button>
+        <div class="hero-secondary-links" aria-label="快捷入口">
+          <a class="hero-link-pill" href="#sec-skills" data-overview-jump="sec-skills">浏览知识库 ↓</a>
+          <span class="hero-link-dot" aria-hidden="true">·</span>
+          <button class="hero-link-pill" data-view="canvas" type="button">无限空间画布</button>
+          <span class="hero-link-dot" aria-hidden="true">·</span>
+          <button class="hero-link-pill" id="hero-terminal-btn" type="button">Vibe 终端 <kbd>`</kbd></button>
+        </div>
       </div>
 
       <!-- Subtle Linear Glass Stats Strip -->
@@ -165,6 +189,22 @@
         <div class="recent-pills" id="recent-pills"></div>
       </div>
     </section>
+
+    <!-- STICKY OVERVIEW ANCHOR BAR (查 / 用 / 记 Section Jump & Scroll-Spy) -->
+    <nav class="overview-anchor-bar" id="overview-anchor-bar" aria-label="首页区块导航">
+      <div class="overview-anchor-inner">
+        <div class="overview-anchor-pills" role="list">
+          <a class="oa-pill is-active" href="#sec-skills" data-spy-target="sec-skills"><span class="oa-group">用</span> Agent Skills</a>
+          <a class="oa-pill" href="#sec-tools" data-spy-target="sec-tools"><span class="oa-group">查</span> AI 工具雷达</a>
+          <a class="oa-pill" href="#sec-notes" data-spy-target="sec-notes"><span class="oa-group">记</span> 工程笔记</a>
+          <a class="oa-pill" href="#sec-news" data-spy-target="sec-news"><span class="oa-group">查</span> 全球资讯</a>
+        </div>
+        <div class="overview-anchor-meta">
+          <span class="oa-current-label" id="oa-current-label">Agent Skills</span>
+          <button type="button" class="oa-top-btn" id="oa-top-btn" aria-label="回到顶部">↑ 顶部</button>
+        </div>
+      </div>
+    </nav>
 
     <!-- SECTION: AI SKILLS -->
     <section class="kb-section" id="sec-skills" data-section="skills">
@@ -779,5 +819,6 @@
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
   <script type="module" src="js/app.js?v=20261221-v17"></script>
+  <script type="module" src="js/ui-polish.js?v=20261221-v18"></script>
 </body>
 </html>

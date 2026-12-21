@@ -2402,6 +2402,298 @@ kbd {
   .form-row { grid-template-columns: 1fr; }
 }
 
+/* ==========================================================================
+   P1 INFORMATION ARCHITECTURE & VISUAL HIERARCHY POLISH (Antigravity)
+   Single Primary Hero CTA · 「查 / 用 / 记」 Grouped Labs · Sticky Scroll-Spy Rail
+   ========================================================================== */
+
+.kb-section {
+  scroll-margin-top: 118px;
+}
+
+/* Focused Single-Primary Hero CTA Hierarchy */
+.hero-actions-focused {
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 40px;
+}
+
+.hero-primary-cta {
+  height: 44px;
+  padding: 0 24px;
+  font-size: 14px;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 32px rgba(255, 255, 255, 0.16);
+}
+
+.hero-secondary-links {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hero-link-pill {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.16s, background 0.16s, border-color 0.16s;
+}
+
+.hero-link-pill:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--border);
+}
+
+.hero-link-dot {
+  color: var(--text-muted);
+  opacity: 0.55;
+  user-select: none;
+}
+
+/* 「查 / 用 / 记」 3-Group Labs Mega-Dropdown */
+.dropdown-panel-grouped {
+  width: 720px;
+  padding: 16px;
+}
+
+.dropdown-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dropdown-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dropdown-group-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 8px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+
+.dg-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dg-tag-find {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.dg-tag-use {
+  background: rgba(124, 134, 242, 0.16);
+  color: #9ba3ff;
+  border: 1px solid rgba(124, 134, 242, 0.32);
+}
+
+.dg-tag-keep {
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.28);
+}
+
+.dropdown-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Sticky Overview Section Anchor Rail */
+.overview-anchor-bar {
+  position: sticky;
+  top: 64px;
+  z-index: 45;
+  margin: 0 auto 36px;
+  transition: transform 0.2s var(--ease);
+}
+
+.overview-anchor-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(12, 13, 16, 0.82);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: var(--shadow-sm), var(--specular);
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.overview-anchor-bar.is-stuck .overview-anchor-inner {
+  border-color: var(--border-strong);
+  background: rgba(10, 11, 14, 0.92);
+  box-shadow: var(--shadow-md), var(--specular);
+}
+
+.overview-anchor-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.overview-anchor-pills::-webkit-scrollbar { display: none; }
+
+.oa-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: color 0.16s, background 0.16s, border-color 0.16s;
+}
+
+.oa-pill:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.oa-pill.is-active {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--border-strong);
+  box-shadow: var(--specular);
+}
+
+.oa-group {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  transition: background 0.16s, color 0.16s;
+}
+
+.oa-pill.is-active .oa-group {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.overview-anchor-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.oa-current-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.oa-current-label::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(124, 134, 242, 0.75);
+}
+
+.oa-top-btn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.oa-top-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--border-strong);
+}
+
+/* Tactile Obsidian Specular Pointer Sheen on Core Cards */
+.skill-card, .tool-card, .project-card {
+  position: relative;
+}
+
+.skill-card::after, .tool-card::after, .project-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.055),
+    transparent 65%
+  );
+  transition: opacity 0.25s var(--ease);
+}
+
+.skill-card:hover::after, .tool-card:hover::after, .project-card:hover::after {
+  opacity: 1;
+}
+
+@media (max-width: 820px) {
+  .dropdown-panel-grouped {
+    width: calc(100vw - 24px);
+  }
+  .dropdown-groups {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .oa-current-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .skill-card::after, .tool-card::after, .project-card::after { display: none; }
+}
+
 @media print {
   .topbar, .site-footer, .scroll-top-btn, .compare-dock, .drawer-topbar, .drawer-nav-footer { display: none !important; }
   body { background: #fff; color: #111; }
