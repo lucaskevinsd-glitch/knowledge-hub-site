@@ -15,6 +15,7 @@ import { createFlashcards } from './flashcards.js';
 import { createSpatialCanvas } from './canvas.js';
 import { createVibeTerminal } from './terminal.js';
 import { initHeroPosterCanvas, initMagneticButtons, triggerViewEntrance, staggerCards } from './motion.js';
+import { APP_VIEWS, MODAL_IDS, resolveShortcut, parseHashRoute } from './shortcuts.js';
 
 /* ===== PROTECTED RSS WORKER CONFIG ===== */
 const RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
@@ -1012,8 +1013,7 @@ function setLabsDropdown(open) {
 }
 
 function setView(view, updateHash = true) {
-  const valid = ['overview', 'canvas', 'graph', 'prompts', 'sandbox', 'toolbox', 'diagram', 'kanban', 'forge', 'flashcards', 'skills', 'tools', 'notes', 'news', 'projects', 'saved'];
-  if (!valid.includes(view)) view = 'overview';
+  if (!APP_VIEWS.includes(view)) view = 'overview';
   state.view = view;
 
   setLabsDropdown(false);
@@ -1059,17 +1059,14 @@ function setView(view, updateHash = true) {
 }
 
 function applyHashRoute() {
-  const hash = window.location.hash || '#/';
-  const catMatch = hash.match(/^#\/category\/(.+)$/);
-  if (catMatch) {
-    const cat = catMatch[1] === 'all' ? '全部' : decodeURIComponent(catMatch[1]);
-    if (NEWS_CATEGORIES.includes(cat)) state.newsCategory = cat;
+  const route = parseHashRoute(window.location.hash);
+  if (route.type === 'category') {
+    if (NEWS_CATEGORIES.includes(route.category)) state.newsCategory = route.category;
     state.newsPageSize = 24;
     setView('news', false);
     return;
   }
-  const viewMatch = hash.match(/^#\/(overview|graph|prompts|sandbox|toolbox|diagram|kanban|forge|flashcards|skills|tools|notes|news|projects|saved)$/);
-  setView(viewMatch ? viewMatch[1] : 'overview', false);
+  setView(route.view, false);
 }
 
 /* ===== READING DRAWER ===== */
@@ -1204,10 +1201,12 @@ function openDrawerForItem(item) {
   $('reader-progress-bar').style.width = '0%';
 
   const backdrop = $('drawer-backdrop');
+  rememberFocusBeforeOverlay(backdrop);
   backdrop.classList.add('open');
   backdrop.setAttribute('aria-hidden', 'false');
   document.body.classList.add('drawer-open');
   document.body.style.overflow = 'hidden';
+  focusOverlayDialog(backdrop);
 }
 
 function stopSpeech() {
@@ -1242,11 +1241,13 @@ function toggleSpeech() {
 function closeDrawer() {
   stopSpeech();
   const backdrop = $('drawer-backdrop');
+  const wasOpen = backdrop.classList.contains('open');
   backdrop.classList.remove('open');
   backdrop.setAttribute('aria-hidden', 'true');
   document.body.classList.remove('drawer-open');
   document.body.style.overflow = '';
   state.activeItem = null;
+  if (wasOpen) restoreFocusAfterOverlay();
 }
 
 /* ===== COMMAND PALETTE ===== */
@@ -1325,14 +1326,85 @@ function updateCmdSelection(delta) {
 }
 
 /* ===== MODALS & BACKUP ===== */
+let lastFocusedBeforeOverlay = null;
+
+function isOverlayOpen() {
+  return Boolean(
+    $('drawer-backdrop')?.classList.contains('open') ||
+    MODAL_IDS.some(id => $(id)?.classList.contains('open'))
+  );
+}
+
+function rememberFocusBeforeOverlay(el) {
+  if (!el || el.classList.contains('open')) return;
+  const active = document.activeElement;
+  if (active && active !== document.body && !el.contains(active)) {
+    lastFocusedBeforeOverlay = active;
+  }
+}
+
+function restoreFocusAfterOverlay() {
+  if (isOverlayOpen()) return;
+  const target = lastFocusedBeforeOverlay;
+  lastFocusedBeforeOverlay = null;
+  if (target && document.contains(target) && typeof target.focus === 'function') {
+    try { target.focus({ preventScroll: true }); } catch {}
+  }
+}
+
+function focusOverlayDialog(backdrop) {
+  const dialog = backdrop?.querySelector('[role="dialog"]') || backdrop;
+  if (!dialog) return;
+  if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
+  try { dialog.focus({ preventScroll: true }); } catch {}
+}
+
+function getFocusable(root) {
+  return [...root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.hidden && el.getClientRects().length > 0);
+}
+
+/* Keep Tab / Shift+Tab cycling inside the top-most dialog. */
+function trapTabKey(e) {
+  const modalEl = MODAL_IDS.map(id => $(id)).filter(el => el?.classList.contains('open')).pop();
+  const backdrop = modalEl || ($('drawer-backdrop')?.classList.contains('open') ? $('drawer-backdrop') : null);
+  if (!backdrop) return;
+  const dialog = backdrop.querySelector('[role="dialog"]') || backdrop;
+  const focusables = getFocusable(dialog);
+  if (!focusables.length) { e.preventDefault(); dialog.focus?.(); return; }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (!dialog.contains(active)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+    return;
+  }
+  if (e.shiftKey && (active === first || active === dialog)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && active === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
 function openModal(id) {
   const el = $(id);
-  if (el) { el.classList.add('open'); el.setAttribute('aria-hidden', 'false'); }
+  if (!el) return;
+  rememberFocusBeforeOverlay(el);
+  el.classList.add('open');
+  el.setAttribute('aria-hidden', 'false');
+  focusOverlayDialog(el);
 }
 
 function closeModal(id) {
   const el = $(id);
-  if (el) { el.classList.remove('open'); el.setAttribute('aria-hidden', 'true'); }
+  if (!el) return;
+  const wasOpen = el.classList.contains('open');
+  el.classList.remove('open');
+  el.setAttribute('aria-hidden', 'true');
+  if (wasOpen) restoreFocusAfterOverlay();
 }
 
 function openNoteEditor(noteToEdit = null) {
@@ -2042,62 +2114,52 @@ function bindEvents() {
 
   // Global keyboard shortcuts
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') { trapTabKey(e); return; }
+
     const tag = e.target?.tagName || '';
-    const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable;
+    const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable;
 
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      if ($('cmd-backdrop').classList.contains('open')) closeModal('cmd-backdrop');
-      else openCommandPalette();
-      return;
+    const action = resolveShortcut({
+      key: e.key,
+      ctrlKey: e.ctrlKey,
+      metaKey: e.metaKey,
+      altKey: e.altKey,
+      shiftKey: e.shiftKey,
+      isComposing: e.isComposing,
+      inInput,
+      paletteOpen: Boolean($('cmd-backdrop')?.classList.contains('open')),
+      modalOpen: MODAL_IDS.some(id => $(id)?.classList.contains('open')),
+      drawerOpen: Boolean($('drawer-backdrop')?.classList.contains('open')),
+      canDrawerPrev: Boolean($('drawer-prev-btn') && !$('drawer-prev-btn').hidden),
+      canDrawerNext: Boolean($('drawer-next-btn') && !$('drawer-next-btn').hidden)
+    });
+    if (!action) return;
+    if (action.preventDefault) e.preventDefault();
+
+    switch (action.type) {
+      case 'close-palette': closeModal('cmd-backdrop'); break;
+      case 'open-palette': openCommandPalette(); break;
+      case 'escape':
+        setLabsDropdown(false);
+        terminalController?.close();
+        if ($('sel-popover')) $('sel-popover').hidden = true;
+        if ($('scratchpad-popover')) $('scratchpad-popover').hidden = true;
+        if ($('drawer-more-menu')) $('drawer-more-menu').hidden = true;
+        MODAL_IDS.forEach(id => {
+          if ($(id)?.classList.contains('open')) closeModal(id);
+        });
+        if ($('drawer-backdrop')?.classList.contains('open')) closeDrawer();
+        break;
+      case 'drawer-prev': $('drawer-prev-btn')?.click(); break;
+      case 'drawer-next': $('drawer-next-btn')?.click(); break;
+      case 'toggle-terminal': terminalController?.toggle(); break;
+      case 'toggle-sidebar': toggleSidebarCollapse(); break;
+      case 'open-shortcuts': openModal('shortcuts-backdrop'); break;
+      case 'toggle-scratchpad': toggleScratchpad(); break;
+      case 'open-note-editor': openNoteEditor(); break;
+      case 'toggle-theme': toggleTheme(); break;
+      case 'view': setView(action.view); break;
     }
-
-    if (e.key === 'Escape') {
-      setLabsDropdown(false);
-      terminalController?.close();
-      if ($('sel-popover')) $('sel-popover').hidden = true;
-      if ($('scratchpad-popover')) $('scratchpad-popover').hidden = true;
-      if ($('drawer-more-menu')) $('drawer-more-menu').hidden = true;
-      ['cmd-backdrop', 'note-backdrop', 'prompt-backdrop', 'compare-backdrop', 'shortcuts-backdrop'].forEach(id => {
-        if ($(id)?.classList.contains('open')) closeModal(id);
-      });
-      if ($('drawer-backdrop')?.classList.contains('open')) closeDrawer();
-      return;
-    }
-
-    if (inInput) return;
-
-    if ($('drawer-backdrop')?.classList.contains('open')) {
-      if (e.key === 'ArrowLeft' && !$('drawer-prev-btn')?.hidden) {
-        e.preventDefault();
-        $('drawer-prev-btn').click();
-        return;
-      }
-      if (e.key === 'ArrowRight' && !$('drawer-next-btn')?.hidden) {
-        e.preventDefault();
-        $('drawer-next-btn').click();
-        return;
-      }
-    }
-
-    const k = e.key.toLowerCase();
-    if (e.key === '/') { e.preventDefault(); openCommandPalette(); }
-    else if (e.key === '`') { e.preventDefault(); terminalController?.toggle(); }
-    else if (e.key === '[') { e.preventDefault(); toggleSidebarCollapse(); }
-    else if (e.key === '?') { e.preventDefault(); openModal('shortcuts-backdrop'); }
-    else if (k === 'c') { e.preventDefault(); setView('canvas'); }
-    else if (k === 'q') { e.preventDefault(); toggleScratchpad(); }
-    else if (k === 'n') { e.preventDefault(); openNoteEditor(); }
-    else if (k === 't') { e.preventDefault(); toggleTheme(); }
-    else if (k === 'g') { e.preventDefault(); setView('graph'); }
-    else if (k === 'p') { e.preventDefault(); setView('prompts'); }
-    else if (k === 's') { e.preventDefault(); setView('sandbox'); }
-    else if (k === 'b') { e.preventDefault(); setView('toolbox'); }
-    else if (k === 'd') { e.preventDefault(); setView('diagram'); }
-    else if (k === 'k') { e.preventDefault(); setView('kanban'); }
-    else if (k === 'f') { e.preventDefault(); setView('forge'); }
-    else if (k === 'r') { e.preventDefault(); setView('flashcards'); }
-    else if (k === 'h') { e.preventDefault(); setView('overview'); }
   });
 
   window.addEventListener('hashchange', applyHashRoute);

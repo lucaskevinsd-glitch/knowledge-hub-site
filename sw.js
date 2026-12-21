@@ -24,7 +24,8 @@ const SHELL_ASSETS = [
   './js/flashcards.js',
   './js/canvas.js',
   './js/terminal.js',
-  './js/motion.js'
+  './js/motion.js',
+  './js/shortcuts.js'
 ];
 
 self.addEventListener('install', (event) => {

@@ -189,3 +189,47 @@ test('spatial canvas bezier wire path & local RAG semantic retrieval', () => {
   assert.equal(res.citations[0].key, 'note:1');
   assert.ok(res.answer.includes('[1] Linear 深色 UI 视觉规范'));
 });
+
+import { APP_VIEWS, resolveShortcut, parseHashRoute } from '../js/shortcuts.js';
+
+test('keyboard shortcuts: browser combos, IME, inputs, modals and drawer are respected', () => {
+  // Bare key opens a view.
+  assert.deepEqual(resolveShortcut({ key: 'c' }), { type: 'view', view: 'canvas', preventDefault: true });
+  assert.equal(resolveShortcut({ key: '?' , shiftKey: true }).type, 'open-shortcuts');
+
+  // Browser/OS combos must never be hijacked (Ctrl+C copy, Ctrl+R reload, Ctrl+F find...).
+  for (const key of ['c', 'r', 'f', 'p', 's', 'd', 'b', 't', 'h', 'g', 'n', 'q']) {
+    assert.equal(resolveShortcut({ key, ctrlKey: true }), null, `Ctrl+${key} should pass through`);
+    assert.equal(resolveShortcut({ key, metaKey: true }), null, `Cmd+${key} should pass through`);
+    assert.equal(resolveShortcut({ key, altKey: true }), null, `Alt+${key} should pass through`);
+  }
+  // Ctrl/Cmd+K is the one combo we own: it toggles the command palette.
+  assert.equal(resolveShortcut({ key: 'k', ctrlKey: true }).type, 'open-palette');
+  assert.equal(resolveShortcut({ key: 'K', metaKey: true, inInput: true }).type, 'open-palette');
+  assert.equal(resolveShortcut({ key: 'k', ctrlKey: true, paletteOpen: true }).type, 'close-palette');
+
+  // IME composition, text inputs and open modals swallow shortcuts.
+  assert.equal(resolveShortcut({ key: 'c', isComposing: true }), null);
+  assert.equal(resolveShortcut({ key: 'c', inInput: true }), null);
+  assert.equal(resolveShortcut({ key: 'c', modalOpen: true }), null);
+  assert.equal(resolveShortcut({ key: 'n', modalOpen: true }), null);
+  assert.equal(resolveShortcut({ key: 'Escape', modalOpen: true }).type, 'escape');
+
+  // Drawer: arrows navigate only when available; other bare keys do nothing.
+  assert.equal(resolveShortcut({ key: 'ArrowLeft', drawerOpen: true, canDrawerPrev: true }).type, 'drawer-prev');
+  assert.equal(resolveShortcut({ key: 'ArrowRight', drawerOpen: true, canDrawerNext: false }), null);
+  assert.equal(resolveShortcut({ key: 'c', drawerOpen: true }), null);
+});
+
+test('hash routing round-trips every app view, including the spatial canvas', () => {
+  assert.ok(APP_VIEWS.includes('canvas'));
+  for (const view of APP_VIEWS) {
+    assert.deepEqual(parseHashRoute(`#/${view}`), { type: 'view', view });
+  }
+  assert.deepEqual(parseHashRoute('#/canvas'), { type: 'view', view: 'canvas' });
+  assert.deepEqual(parseHashRoute('#/category/AI'), { type: 'category', category: 'AI' });
+  assert.deepEqual(parseHashRoute('#/category/all'), { type: 'category', category: '全部' });
+  assert.deepEqual(parseHashRoute('#/category/%E7%A7%91%E6%8A%80'), { type: 'category', category: '科技' });
+  assert.deepEqual(parseHashRoute('#/unknown-view'), { type: 'view', view: 'overview' });
+  assert.deepEqual(parseHashRoute(''), { type: 'view', view: 'overview' });
+});
