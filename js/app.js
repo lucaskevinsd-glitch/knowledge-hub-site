@@ -14,6 +14,7 @@ import { createSkillForger } from './skill-builder.js';
 import { createFlashcards } from './flashcards.js';
 import { createSpatialCanvas } from './canvas.js';
 import { createVibeTerminal } from './terminal.js';
+import { searchItems, highlightText, highlightElement } from './search.js';
 import { initHeroPosterCanvas, initMagneticButtons, triggerViewEntrance, staggerCards } from './motion.js';
 import { APP_VIEWS, MODAL_IDS, resolveShortcut, parseHashRoute } from './shortcuts.js';
 import { emptyStateHtml, heroStatsModel } from './ui-state.js';
@@ -1188,7 +1189,7 @@ function adjustProseSize(delta) {
   showToast(`阅读字号：${state.proseSize}px`);
 }
 
-function openDrawerForItem(item) {
+function openDrawerForItem(item, searchContext = null) {
   if (!item) return;
   recordRecent(item._key);
   bumpActivity(1);
@@ -1217,6 +1218,7 @@ function openDrawerForItem(item) {
 
   const bodyEl = $('drawer-body');
   bodyEl.innerHTML = rendered.html || '<p>暂无正文内容。</p>';
+  const evidenceHits = searchContext?.query ? highlightElement(bodyEl, searchContext.query) : 0;
 
   const headings = bodyEl.querySelectorAll('h2');
   const tocEl = $('drawer-toc');
@@ -1313,6 +1315,16 @@ function openDrawerForItem(item) {
   document.body.classList.add('drawer-open');
   document.body.style.overflow = 'hidden';
   focusOverlayDialog(backdrop);
+
+  if (evidenceHits) {
+    requestAnimationFrame(() => {
+      const mark = bodyEl.querySelector('.search-hit');
+      if (!mark) return;
+      const scroller = $('drawer-scroll');
+      const offset = mark.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      scroller.scrollTop = Math.max(0, scroller.scrollTop + offset - Math.min(160, scroller.clientHeight * 0.28));
+    });
+  }
 }
 
 function stopSpeech() {
@@ -1388,34 +1400,57 @@ function openCommandPalette() {
 }
 
 function renderCommandResults(query) {
-  const q = (query || '').trim().toLowerCase();
-  const cmds = getQuickCommands().filter(c => !q || `${c.title} ${c.desc}`.toLowerCase().includes(q));
-  const matches = getAllSearchableItems().filter(item => {
-    if (!q) return item._kind !== 'news';
-    return `${item.title || ''} ${item.desc || ''} ${item.summary || ''} ${item.label || ''} ${item.category || ''} ${(item.tags || []).join(' ')}`.toLowerCase().includes(q);
-  }).slice(0, 12);
+  const rawQuery = String(query || '').trim();
+  const q = rawQuery.toLowerCase();
+  const commands = getQuickCommands();
+  const all = getAllSearchableItems();
+  let ordered = [];
 
-  const combined = q ? [...matches, ...cmds] : [...cmds.slice(0, 4), ...matches.slice(0, 10)];
-  state.cmdItems = combined;
+  if (!q) {
+    ordered = [
+      ...commands.slice(0, 4).map(item => ({ item })),
+      ...all.filter(item => item._kind !== 'news').slice(0, 10).map(item => ({ item }))
+    ];
+  } else {
+    const ranked = searchItems(all, rawQuery, { limit: 60 });
+    const knowledge = ranked.filter(result => result.item._kind !== 'news').slice(0, 8);
+    const news = ranked.filter(result => result.item._kind === 'news').slice(0, 4);
+    const knowledgeFirst = !news.length || (knowledge.length > 0 && knowledge[0].score >= news[0].score);
+    const evidence = knowledgeFirst ? [...knowledge, ...news] : [...news, ...knowledge];
+    const commandHits = searchItems(commands, rawQuery, { limit: 5 });
+    ordered = [...evidence, ...commandHits];
+  }
+
+  state.cmdItems = ordered.map(result => result.item);
   state.cmdIndex = 0;
 
   const wrap = $('cmd-results');
-  if (!combined.length) {
-    wrap.innerHTML = `<div class="empty-box" style="margin:8px">没有找到匹配「${escapeHtml(query)}」的内容</div>`;
+  if (!ordered.length) {
+    const suggestions = ['Cloudflare', 'RAG', 'Linear', 'Claude Code'];
+    wrap.innerHTML = `<div class="empty-box cmd-empty" style="margin:8px">` +
+      `<div>没有找到匹配「${escapeHtml(rawQuery)}」的内容</div>` +
+      `<div class="cmd-empty-title">换个更短的关键词试试：</div>` +
+      `<div class="cmd-empty-suggestions">${suggestions.map(s => `<button type="button" class="recent-pill" data-cmd-suggest="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join('')}</div>` +
+    `</div>`;
     return;
   }
 
   const kindNames = { cmd: '命令', skill: 'Skill', tool: '工具', note: '笔记', project: '项目', news: '资讯' };
   let html = '';
   let lastGroup = '';
-  combined.forEach((item, idx) => {
+  ordered.forEach((result, idx) => {
+    const item = result.item;
     const grp = item._kind === 'cmd' ? '快捷命令' : (item._kind === 'news' ? '实时资讯' : '知识库条目');
     if (grp !== lastGroup) {
       html += `<div class="cmd-group-label">${grp}</div>`;
       lastGroup = grp;
     }
+    const terms = result.terms || [];
+    const titleHtml = highlightText(item.title || '', terms);
+    const subText = result.snippet || item.desc || item.summary || '';
+    const subHtml = highlightText(subText, terms);
     html += `<button type="button" class="cmd-item${idx === 0 ? ' selected' : ''}" data-cmd-idx="${idx}">` +
-      `<div><div class="cmd-item-title">${escapeHtml(item.title)}</div><div class="cmd-item-sub">${escapeHtml(item.desc || item.summary || '')}</div></div>` +
+      `<div class="cmd-item-main"><div class="cmd-item-title">${titleHtml}</div><div class="cmd-item-sub">${subHtml}</div></div>` +
       `<span class="cmd-item-badge">${escapeHtml(kindNames[item._kind] || '文档')}</span>` +
     `</button>`;
   });
@@ -1774,6 +1809,16 @@ function bindEvents() {
 
     const tocBtn = e.target.closest('[data-scroll-id]');
     if (tocBtn) { $(tocBtn.getAttribute('data-scroll-id'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+
+    const cmdSuggest = e.target.closest('[data-cmd-suggest]');
+    if (cmdSuggest) {
+      const suggestion = cmdSuggest.getAttribute('data-cmd-suggest') || '';
+      const input = $('cmd-input');
+      input.value = suggestion;
+      renderCommandResults(suggestion);
+      input.focus();
+      return;
+    }
 
     const cmdBtn = e.target.closest('[data-cmd-idx]');
     if (cmdBtn) {

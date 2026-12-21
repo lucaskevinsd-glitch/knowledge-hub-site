@@ -1,78 +1,59 @@
 /* =========================================================
-   js/terminal.js — Quake-Style Vibe Shell + Local Semantic RAG
+   js/terminal.js — Quake-Style Vibe Shell + Local Evidence RAG
    Zero-dependency CLI over your Knowledge Base & 800+ News Feed
    ========================================================= */
 
 import { escapeHtml } from './markdown.js';
-
-function tokenize(text) {
-  const s = String(text || '').toLowerCase();
-  const words = s.match(/[a-z0-9_.-]{2,}|[\u4e00-\u9fa5]{1,}/g) || [];
-  const tokens = new Set();
-  words.forEach(w => {
-    if (/^[\u4e00-\u9fa5]+$/.test(w) && w.length >= 2) {
-      for (let i = 0; i < w.length - 1; i++) tokens.add(w.slice(i, i + 2));
-      if (w.length <= 4) tokens.add(w);
-    } else {
-      tokens.add(w);
-    }
-  });
-  return [...tokens];
-}
+import { searchItems } from './search.js';
 
 export function queryLocalRag(question, items) {
   const q = String(question || '').trim();
-  if (!q || !Array.isArray(items)) return { answer: '', citations: [] };
-  const qTokens = tokenize(q);
-  if (!qTokens.length) return { answer: '', citations: [] };
+  if (!q || !Array.isArray(items)) return { answer: '', citations: [], terms: [] };
 
-  const scored = items.map(item => {
-    const title = String(item.title || '').toLowerCase();
-    const desc = String(item.desc || item.summary || '').toLowerCase();
-    const tags = [...(item.tags || []), ...(item.stack || []), item.label || '', item.category || ''].join(' ').toLowerCase();
-    const body = String(item.content || item.full_content || '').toLowerCase();
-
-    let score = 0;
-    if (title.includes(q.toLowerCase())) score += 18;
-    qTokens.forEach(t => {
-      if (title.includes(t)) score += 6;
-      if (tags.includes(t)) score += 4;
-      if (desc.includes(t)) score += 3;
-      if (body.includes(t)) score += 1.5;
-    });
-
-    // Prefer curated knowledge items slightly over raw news when tied
-    if (score > 0 && item._kind !== 'news') score += 2.5;
-    return { item, score };
-  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 4);
-
-  if (!scored.length) {
+  const ranked = searchItems(items, q, { limit: 8 });
+  if (!ranked.length) {
     return {
       answer: `在当前知识库与实时资讯中未检索到与「${q}」直接匹配的内容。你可以试试更短的关键词，或用 new ${q} 立即沉淀一条新笔记。`,
-      citations: []
+      citations: [],
+      terms: []
     };
   }
 
-  const lines = [`基于你的个人知识引擎，共检索到 ${scored.length} 条高相关度来源：`];
-  scored.forEach((s, idx) => {
-    const raw = String(s.item.desc || s.item.summary || s.item.content || '')
-      .replace(/[#*`>\n]+/g, ' ')
-      .trim()
-      .slice(0, 110);
-    lines.push(`[${idx + 1}] ${s.item.title} — ${raw}${raw.length >= 110 ? '…' : ''}`);
+  // A strong curated answer should lead with durable knowledge. News is kept
+  // only when it is nearly as strong; weaker lexical coincidences are dropped.
+  let hits = ranked;
+  if (ranked[0].item._kind !== 'news') {
+    const top = ranked[0];
+    hits = [
+      top,
+      ...ranked.slice(1).filter(hit =>
+        hit.item._kind === 'news' ? hit.score >= top.score * 0.85 : hit.score >= top.score * 0.25
+      )
+    ].slice(0, 4);
+  } else {
+    hits = ranked.slice(0, 4);
+  }
+
+  const lines = [`基于你的个人知识引擎，检索到 ${hits.length} 条相关证据（本地匹配，无需联网）：`];
+  hits.forEach((hit, idx) => {
+    const evidence = String(hit.snippet || hit.item.desc || hit.item.summary || '').replace(/\s+/g, ' ').trim();
+    lines.push(`[${idx + 1}] ${hit.item.title} — ${evidence}`);
   });
 
   return {
     answer: lines.join('\n'),
-    citations: scored.map((s, idx) => ({
+    citations: hits.map((hit, idx) => ({
       index: idx + 1,
-      key: s.item._key,
-      title: s.item.title,
-      kind: s.item.label || s.item.category || s.item._kind
-    }))
+      key: hit.item._key,
+      title: hit.item.title,
+      kind: hit.item.label || hit.item.category || hit.item._kind,
+      snippet: hit.snippet,
+      score: Number(hit.score.toFixed(2)),
+      terms: hit.terms
+    })),
+    terms: [...new Set(hits.flatMap(hit => hit.terms))]
   };
 }
-
 const COMMANDS = ['help', 'ask', 'ls', 'search', 'open', 'new', 'stats', 'goto', 'clear'];
 
 export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, onCreateNote, onToast }) {
@@ -100,14 +81,14 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
   function printWelcome() {
     output.innerHTML = '';
     printHtml(
-      `<span class="vt-accent">VIBE.KB SHELL v17</span> <span class="vt-dim">— 个人知识引擎交互终端 · 本地 RAG 检索已就绪</span>`
+      `<span class="vt-accent">VIBE.KB SHELL v17</span> <span class="vt-dim">— 个人知识引擎交互终端 · 本地证据检索已就绪</span>`
     );
     printHtml(
       `<span class="vt-dim">试试输入：</span> <code>ask 如何设计 Linear 风格深色 UI</code> · <code>ls skills</code> · <code>search Claude</code> · <code>goto canvas</code> · <code>help</code>`
     );
   }
 
-  function streamText(row, text, citations = []) {
+  function streamText(row, text, citations = [], query = '') {
     let i = 0;
     const pre = document.createElement('div');
     pre.className = 'vt-rag-text';
@@ -122,7 +103,7 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
         const cites = document.createElement('div');
         cites.className = 'vt-cites';
         cites.innerHTML = citations.map(c =>
-          `<button type="button" class="vt-cite-btn" data-vt-open="${escapeHtml(c.key)}">[${c.index}] ${escapeHtml(c.title)} ↗</button>`
+          `<button type="button" class="vt-cite-btn" data-vt-open="${escapeHtml(c.key)}" data-vt-query="${escapeHtml(query)}" title="打开原文并定位匹配证据">[${c.index}] ${escapeHtml(c.title)} ↗</button>`
         ).join('');
         row.appendChild(cites);
         scrollBottom();
@@ -152,9 +133,9 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
     if (lc === 'help' || lc === '?') {
       printHtml(`
         <div class="vt-help-grid">
-          <div><code>ask &lt;问题&gt;</code></div><div>本地知识库 + 实时资讯语义 RAG 流式问答</div>
+          <div><code>ask &lt;问题&gt;</code></div><div>本地证据检索 RAG：相关度排序 + 原文摘录定位</div>
           <div><code>ls [skills|tools|notes|news|projects]</code></div><div>列出指定模块的所有条目（可直接点击打开）</div>
-          <div><code>search &lt;关键词&gt;</code></div><div>全文模糊检索所有知识与 800+ 资讯</div>
+          <div><code>search &lt;关键词&gt;</code></div><div>按相关度全文检索标题、标签、摘要与正文</div>
           <div><code>open &lt;关键词&gt;</code></div><div>直接打开最匹配条目的阅读抽屉</div>
           <div><code>new &lt;标题&gt;</code></div><div>快速创建一条本地工程笔记</div>
           <div><code>goto &lt;canvas|graph|sandbox|forge|kanban|...&gt;</code></div><div>瞬间跳转到任意视图或实验室</div>
@@ -197,22 +178,20 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
 
     if (lc === 'search' || lc === 'find' || lc === 'grep') {
       if (!arg) { printHtml(`<span class="vt-err">用法：search &lt;关键词&gt;</span>`); return; }
-      const q = arg.toLowerCase();
-      const hits = all.filter(x => `${x.title || ''} ${x.desc || ''} ${x.summary || ''} ${(x.tags || []).join(' ')}`.toLowerCase().includes(q)).slice(0, 10);
+      const hits = searchItems(all, arg, { limit: 10 });
       if (!hits.length) { printHtml(`<span class="vt-dim">未找到包含「${escapeHtml(arg)}」的条目</span>`); return; }
-      printHtml(`<span class="vt-dim">找到 ${hits.length} 条结果（点击打开）：</span>` + hits.map(it =>
-        `<button type="button" class="vt-row-link" data-vt-open="${escapeHtml(it._key)}"><span class="vt-badge">${escapeHtml(it._kind.toUpperCase())}</span> ${escapeHtml(it.title)}</button>`
+      printHtml(`<span class="vt-dim">找到 ${hits.length} 条结果（按相关度排序，点击打开）：</span>` + hits.map(({ item: it, snippet }) =>
+        `<button type="button" class="vt-row-link" data-vt-open="${escapeHtml(it._key)}" title="${escapeHtml(snippet)}"><span class="vt-badge">${escapeHtml(it._kind.toUpperCase())}</span><span class="vt-row-title">${escapeHtml(it.title)}</span><span class="vt-row-snippet">${escapeHtml(snippet)}</span></button>`
       ).join(''));
       return;
     }
 
     if (lc === 'open') {
       if (!arg) { printHtml(`<span class="vt-err">用法：open &lt;标题关键词&gt;</span>`); return; }
-      const q = arg.toLowerCase();
-      const hit = all.find(x => (x.title || '').toLowerCase().includes(q));
+      const hit = searchItems(all, arg, { limit: 1 })[0]?.item;
       if (!hit) { printHtml(`<span class="vt-err">未找到匹配「${escapeHtml(arg)}」的文档</span>`); return; }
       printHtml(`<span class="vt-ok">正在打开：${escapeHtml(hit.title)}</span>`);
-      onOpenItem && onOpenItem(hit);
+      onOpenItem && onOpenItem(hit, { query: arg });
       return;
     }
 
@@ -234,14 +213,14 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
       if (!arg) { printHtml(`<span class="vt-err">用法：ask &lt;你的问题&gt;（例如：ask 如何设计暗色 UI）</span>`); return; }
       const { answer, citations } = queryLocalRag(arg, all);
       const row = printHtml('', 'vt-rag-row');
-      streamText(row, answer, citations);
+      streamText(row, answer, citations, arg);
       return;
     }
 
     // Fallback: treat unknown multi-word Chinese/natural input directly as `ask`!
     const { answer, citations } = queryLocalRag(cmdLine, all);
     const row = printHtml('', 'vt-rag-row');
-    streamText(row, answer, citations);
+    streamText(row, answer, citations, cmdLine);
   }
 
   function open() {
@@ -265,7 +244,8 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
     if (!btn) return;
     const key = btn.getAttribute('data-vt-open');
     const hit = (getItems ? getItems() : []).find(x => x._key === key);
-    if (hit && onOpenItem) onOpenItem(hit);
+    const query = btn.getAttribute('data-vt-query') || '';
+    if (hit && onOpenItem) onOpenItem(hit, query ? { query } : undefined);
   });
 
   input.addEventListener('keydown', (e) => {

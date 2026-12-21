@@ -3,7 +3,7 @@
    Network-First with Cache Fallback for local static shell
    ========================================================= */
 
-const CACHE_NAME = 'vibekb-studio-v18';
+const CACHE_NAME = 'vibekb-studio-v19';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -28,7 +28,8 @@ const SHELL_ASSETS = [
   './js/motion.js',
   './js/shortcuts.js',
   './js/ui-state.js',
-  './js/ui-polish.js'
+  './js/ui-polish.js',
+  './js/search.js'
 ];
 
 self.addEventListener('install', (event) => {
