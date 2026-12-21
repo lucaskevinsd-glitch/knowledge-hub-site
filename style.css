@@ -2408,3 +2408,27 @@ kbd {
   .reader-drawer { position: static; width: 100%; transform: none; background: #fff; color: #111; }
   .prose { color: #111; }
 }
+
+/* ===== LOCAL EVIDENCE SEARCH & RAG HIGHLIGHTS ===== */
+.search-hit {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}
+.cmd-item-main { flex: 1; min-width: 0; }
+.cmd-item-sub .search-hit { background: transparent; padding: 0; }
+.cmd-empty-title { margin-top: 10px; font-size: 11px; color: var(--text-muted); }
+.cmd-empty-suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.vt-row-title { flex: 0 1 auto; white-space: nowrap; }
+.vt-row-snippet {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.vt-row-link:hover .vt-row-snippet { color: var(--text-secondary); }
