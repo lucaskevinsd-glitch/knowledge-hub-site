@@ -1,0 +1,214 @@
+/* ==========================================================================
+   js/workbench-model.js — Pure Logic for Live Knowledge Workbench
+   Zero DOM dependencies: filtering, relation discovery, prompt extraction, trail
+   ========================================================================== */
+
+export const WORKBENCH_SCOPES = [
+  { id: 'all', label: '全部' },
+  { id: 'skill', label: 'Skills' },
+  { id: 'tool', label: '工具' },
+  { id: 'note', label: '笔记' },
+  { id: 'project', label: '项目' },
+  { id: 'news', label: '资讯' }
+];
+
+export const KIND_META = {
+  skill: { label: 'Skill', short: 'SKILL', tone: 'use' },
+  tool: { label: 'AI 工具', short: 'TOOL', tone: 'find' },
+  note: { label: '工程笔记', short: 'NOTE', tone: 'keep' },
+  project: { label: '上线项目', short: 'APP', tone: 'use' },
+  news: { label: '实时资讯', short: 'NEWS', tone: 'find' }
+};
+
+export function getItemTags(item) {
+  if (!item) return [];
+  const raw = [
+    ...(Array.isArray(item.tags) ? item.tags : []),
+    ...(Array.isArray(item.stack) ? item.stack : []),
+    item.label,
+    item.category,
+    item.tier ? `${item.tier}级` : null
+  ].filter(Boolean);
+  return [...new Set(raw.map(t => String(t).trim()).filter(Boolean))];
+}
+
+export function extractTopTags(items, limit = 8) {
+  const counts = new Map();
+  for (const item of items || []) {
+    if (!item || item._kind === 'news') continue;
+    const tags = Array.isArray(item.tags) ? item.tags : (Array.isArray(item.stack) ? item.stack : []);
+    for (const raw of tags) {
+      const tag = String(raw || '').trim();
+      if (!tag || tag.length > 22) continue;
+      counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([tag, count]) => ({ tag, count }));
+}
+
+export function filterWorkbenchItems(items, { scope = 'all', tag = '', query = '', searchFn = null, limit = 40 } = {}) {
+  const list = Array.isArray(items) ? items : [];
+  let scoped = list.filter((item) => {
+    if (!item) return false;
+    if (scope === 'all') return item._kind !== 'news' || Boolean(query.trim());
+    return item._kind === scope;
+  });
+
+  if (tag) {
+    const tLow = tag.toLowerCase();
+    scoped = scoped.filter((item) =>
+      getItemTags(item).some(t => t.toLowerCase() === tLow)
+    );
+  }
+
+  const trimmed = String(query || '').trim();
+  if (trimmed) {
+    if (typeof searchFn === 'function') {
+      return searchFn(scoped, trimmed, { limit }).map((hit) => ({
+        item: hit.item,
+        score: hit.score,
+        snippet: hit.snippet || '',
+        terms: hit.terms || []
+      }));
+    }
+    const qLow = trimmed.toLowerCase();
+    return scoped
+      .filter((item) => {
+        const hay = `${item.title || ''} ${item.desc || ''} ${item.summary || ''} ${item.content || ''} ${getItemTags(item).join(' ')}`.toLowerCase();
+        return hay.includes(qLow);
+      })
+      .slice(0, limit)
+      .map((item) => ({ item, score: 1, snippet: '', terms: [trimmed] }));
+  }
+
+  return scoped.slice(0, limit).map((item) => ({ item, score: 0, snippet: '', terms: [] }));
+}
+
+export function extractWikiLinks(content) {
+  const links = [];
+  const text = String(content || '');
+  const re = /\[\[([^\]]+)\]\]/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const title = m[1].trim();
+    if (title && !links.includes(title)) links.push(title);
+  }
+  return links;
+}
+
+export function findRelatedItems(target, allItems, limit = 5) {
+  if (!target || !Array.isArray(allItems)) return [];
+  const wikiLinks = extractWikiLinks(target.content || target.full_content || '');
+  const wikiSet = new Set(wikiLinks.map(w => w.toLowerCase()));
+  const targetTitleLow = String(target.title || '').toLowerCase();
+  const targetTags = new Set(getItemTags(target).map(t => t.toLowerCase()));
+
+  const scored = [];
+  for (const candidate of allItems) {
+    if (!candidate || candidate._key === target._key) continue;
+    let score = 0;
+    const reasons = [];
+
+    const candTitleLow = String(candidate.title || '').toLowerCase();
+    if (wikiSet.has(candTitleLow)) {
+      score += 50;
+      reasons.push('双链引用');
+    }
+
+    const candLinks = extractWikiLinks(candidate.content || candidate.full_content || '');
+    if (targetTitleLow && candLinks.some(l => l.toLowerCase() === targetTitleLow)) {
+      score += 40;
+      reasons.push('反向双链');
+    }
+
+    const sharedTags = getItemTags(candidate).filter(t => targetTags.has(t.toLowerCase()));
+    if (sharedTags.length > 0) {
+      score += Math.min(30, sharedTags.length * 10);
+      reasons.push(`同标签 · ${sharedTags[0]}`);
+    }
+
+    if (candidate._kind === target._kind && candidate.label && candidate.label === target.label) {
+      score += 8;
+      if (!reasons.length) reasons.push(`同分类 · ${candidate.label}`);
+    }
+
+    if (score > 0) {
+      scored.push({
+        item: candidate,
+        score,
+        reason: reasons[0] || '关联条目'
+      });
+    }
+  }
+
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}
+
+export function extractSkillPrompts(item) {
+  if (!item) return [];
+  const content = String(item.content || '');
+  const prompts = [];
+  const fenceRe = /```(?:prompt|text|markdown|md)?\r?\n([\s\S]*?)```/g;
+  let m;
+  let idx = 0;
+  while ((m = fenceRe.exec(content)) !== null) {
+    const body = m[1].trim();
+    if (body.length < 24) continue;
+    // Convert [placeholder] style hints into {{placeholder}} so users can live-fill them
+    const normalized = body.replace(/\[([^\]\n]{1,18})\]/g, (_, inner) => {
+      if (/^(x| |http|https|\d+)$/i.test(inner.trim())) return `[${inner}]`;
+      return `{{${inner.trim()}}}`;
+    });
+    idx += 1;
+    prompts.push({
+      id: `item-prompt-${item.id || 'x'}-${idx}`,
+      category: `FROM ${String(item.label || 'SKILL').toUpperCase()}`,
+      title: `${item.title} · 速用片段 #${idx}`,
+      defaults: {},
+      body: normalized,
+      _fromItem: item._key
+    });
+  }
+  return prompts;
+}
+
+export function pushTrail(trail, item, max = 5) {
+  if (!item || !item._key) return Array.isArray(trail) ? trail : [];
+  const prev = Array.isArray(trail) ? trail : [];
+  const next = [
+    ...prev.filter(entry => entry.key !== item._key),
+    { key: item._key, title: item.title || '未命名', kind: item._kind || 'note' }
+  ];
+  return next.slice(-max);
+}
+
+export function computeWorkbenchHealth({ knowledgeLoaded = false, knowledgeError = false, newsLoaded = false, counts = {} } = {}) {
+  const totalKnowledge = (counts.skills || 0) + (counts.tools || 0) + (counts.notes || 0) + (counts.projects || 0);
+  if (knowledgeError) {
+    return {
+      tone: 'error',
+      text: '本地知识库加载异常，可点击重试'
+    };
+  }
+  if (!knowledgeLoaded) {
+    return {
+      tone: 'loading',
+      text: '正在加载本地知识库与实时索引…'
+    };
+  }
+  if (!newsLoaded) {
+    return {
+      tone: 'ready',
+      text: `工作台就绪 · ${totalKnowledge} 条知识已索引 · 资讯同步中`
+    };
+  }
+  return {
+    tone: 'ready',
+    text: `工作台就绪 · ${totalKnowledge} 条知识 + ${counts.news || 0} 条实时资讯`
+  };
+}

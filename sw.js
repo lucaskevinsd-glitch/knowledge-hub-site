@@ -3,12 +3,13 @@
    Network-First with Cache Fallback for local static shell
    ========================================================= */
 
-const CACHE_NAME = 'vibekb-studio-v20';
+const CACHE_NAME = 'vibekb-studio-v21';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './style.css',
   './interaction.css',
+  './workbench.css',
   './manifest.json',
   './assets/favicon.svg',
   './assets/hero-art.svg',
@@ -29,6 +30,8 @@ const SHELL_ASSETS = [
   './js/shortcuts.js',
   './js/ui-state.js',
   './js/ui-polish.js',
+  './js/workbench-model.js',
+  './js/workbench.js',
   './js/search.js'
 ];
 

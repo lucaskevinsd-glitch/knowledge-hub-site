@@ -11,8 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261221-v20">
-  <link rel="stylesheet" href="interaction.css?v=20261221-v20">
+  <link rel="stylesheet" href="style.css?v=20261221-v21">
+  <link rel="stylesheet" href="interaction.css?v=20261221-v21">
+  <link rel="stylesheet" href="workbench.css?v=20261221-v21">
 </head>
 <body>
   <!-- Subtle Linear/Vercel Top Horizon Light -->
@@ -32,7 +33,7 @@
       </a>
 
       <nav class="main-nav" aria-label="主导航">
-        <button class="nav-pill active" data-view="overview">首页</button>
+        <button class="nav-pill active" data-view="overview">工作台</button>
         <button class="nav-pill" data-view="skills">Skills</button>
         <button class="nav-pill" data-view="tools">工具</button>
         <button class="nav-pill" data-view="notes">笔记</button>
@@ -118,6 +119,11 @@
       </nav>
 
       <div class="topbar-actions">
+        <button class="theme-toggle-btn" id="topbar-theme-btn" type="button" title="切换明暗主题 (T)" aria-label="切换明暗主题">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+        </button>
         <button class="icon-btn-sm" id="terminal-trigger" type="button" title="打开交互终端与本地 RAG (`)">
           <span style="font-family:var(--font-mono)">&gt;_</span>
         </button>
@@ -136,53 +142,109 @@
 
   <main class="workspace">
 
-    <!-- MONUMENTAL CENTERED LINEAR/VERCEL HERO (Overview Only) -->
-    <section class="hero-stage" id="hero-band">
-      <div class="hero-badge">
-        <span class="live-dot"></span>
-        <span id="hero-sync-status">VIBE.KB · 个人 Vibe Coding 知识工作室</span>
-      </div>
-      <h1 class="hero-title">
-        为 Vibe Coding 而生的<br>
-        个人知识引擎
-      </h1>
-      <p class="hero-desc">
-        沉淀可复用的 Agent Skills、AI 工具评测、工程笔记与全球科技脉搏。极简克制，随时检索，开箱即用。
-      </p>
-      <div class="hero-actions hero-actions-focused">
-        <button class="btn-white hero-primary-cta" id="hero-search-btn" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-          </svg>
-          <span>开始全局检索</span>
-          <kbd>⌘K</kbd>
-        </button>
-        <div class="hero-secondary-links" aria-label="快捷入口">
-          <a class="hero-link-pill" href="#sec-skills" data-overview-jump="sec-skills">浏览知识库 ↓</a>
-          <span class="hero-link-dot" aria-hidden="true">·</span>
-          <button class="hero-link-pill" data-view="canvas" type="button">无限空间画布</button>
-          <span class="hero-link-dot" aria-hidden="true">·</span>
-          <button class="hero-link-pill" id="hero-terminal-btn" type="button">Vibe 终端 <kbd>`</kbd></button>
+    <!-- LIVE INTERACTIVE KNOWLEDGE WORKBENCH (Overview First Screen) -->
+    <section class="workbench-stage" id="hero-band" aria-label="活知识工作台">
+      <!-- Top Command & Search Strip -->
+      <div class="wb-command-bar">
+        <div class="wb-command-left">
+          <div class="wb-status-pill">
+            <span class="live-dot"></span>
+            <span id="hero-sync-status">VIBE.KB · 活知识工作台</span>
+          </div>
+          <label class="wb-search-box" aria-label="实时检索知识工作台">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input type="text" id="wb-search-input" placeholder="即输即筛 Skills、AI 工具、笔记、项目或资讯… (⌘K 全局)" autocomplete="off">
+            <button type="button" class="wb-search-clear" id="wb-search-clear" aria-label="清空检索" hidden>×</button>
+          </label>
+        </div>
+
+        <div class="wb-metrics-strip" id="hero-metrics" aria-busy="true">
+          <button type="button" class="h-stat" data-view="skills">
+            <strong id="stat-skills" class="stat-pending" aria-label="加载中">—</strong><span>Skills</span>
+          </button>
+          <span class="h-stat-sep"></span>
+          <button type="button" class="h-stat" data-view="tools">
+            <strong id="stat-tools" class="stat-pending" aria-label="加载中">—</strong><span>工具</span>
+          </button>
+          <span class="h-stat-sep"></span>
+          <button type="button" class="h-stat" data-view="notes">
+            <strong id="stat-notes" class="stat-pending" aria-label="加载中">—</strong><span>笔记</span>
+          </button>
+          <span class="h-stat-sep"></span>
+          <button type="button" class="h-stat" data-view="news">
+            <strong id="stat-news" class="stat-pending" aria-label="加载中">—</strong><span>资讯</span>
+          </button>
         </div>
       </div>
 
-      <!-- Subtle Linear Glass Stats Strip -->
-      <div class="hero-stats-strip" id="hero-metrics" aria-busy="true">
-        <button type="button" class="h-stat" data-view="skills">
-          <strong id="stat-skills" class="stat-pending" aria-label="加载中">—</strong><span>Agent Skills</span>
-        </button>
-        <span class="h-stat-sep"></span>
-        <button type="button" class="h-stat" data-view="tools">
-          <strong id="stat-tools" class="stat-pending" aria-label="加载中">—</strong><span>AI 工具雷达</span>
-        </button>
-        <span class="h-stat-sep"></span>
-        <button type="button" class="h-stat" data-view="notes">
-          <strong id="stat-notes" class="stat-pending" aria-label="加载中">—</strong><span>工程笔记</span>
-        </button>
-        <span class="h-stat-sep"></span>
-        <button type="button" class="h-stat" data-view="news">
-          <strong id="stat-news" class="stat-pending" aria-label="加载中">—</strong><span>实时资讯</span>
-        </button>
+      <!-- Scope Filters + Direct First-Screen Lab Dock -->
+      <div class="wb-lab-dock">
+        <div class="wb-scope-bar" id="wb-scope-bar" role="group" aria-label="按类型筛选"></div>
+        <div class="wb-dock-shortcuts" aria-label="实验室快捷入口">
+          <button type="button" class="wb-dock-btn" data-wb-goto="graph">知识图谱 <kbd>G</kbd></button>
+          <button type="button" class="wb-dock-btn" data-wb-goto="canvas">无限画布 <kbd>C</kbd></button>
+          <button type="button" class="wb-dock-btn" data-wb-goto="prompts">Prompt 工坊 <kbd>P</kbd></button>
+          <button type="button" class="wb-dock-btn" data-wb-goto="sandbox">代码沙盒 <kbd>S</kbd></button>
+          <button type="button" class="wb-dock-btn" data-wb-goto="forge">Skill 锻造 <kbd>F</kbd></button>
+          <button type="button" class="wb-dock-btn" data-wb-goto="terminal">Vibe 终端 <kbd>`</kbd></button>
+        </div>
+      </div>
+
+      <!-- 2-Pane Live Workbench: Left Scannable Feed + Right Interactive Inspector / Prompt / RAG -->
+      <div class="wb-shell" id="wb-shell">
+        <aside class="wb-pane wb-feed-pane" aria-label="知识流列表">
+          <div class="wb-feed-head">
+            <div class="wb-feed-head-row">
+              <span class="panel-kicker">LIVE INDEX · 实时索引</span>
+              <span class="mono-dim" id="wb-feed-count">加载中…</span>
+            </div>
+            <div class="wb-tag-bar" id="wb-tag-bar"></div>
+          </div>
+          <div class="wb-feed-list" id="wb-feed-list"></div>
+        </aside>
+
+        <div class="wb-pane wb-inspector-pane" aria-label="交互预览与实验台">
+          <div class="wb-inspector-topbar">
+            <div class="wb-inspector-tabs" role="tablist" aria-label="工作台面板">
+              <button type="button" class="wb-tab-btn is-active" role="tab" aria-selected="true" data-wb-tab="inspect">详情与关联脉络</button>
+              <button type="button" class="wb-tab-btn" role="tab" aria-selected="false" data-wb-tab="prompt">Prompt 试填台</button>
+              <button type="button" class="wb-tab-btn" role="tab" aria-selected="false" data-wb-tab="rag">本地 RAG 速问</button>
+            </div>
+            <button type="button" class="wb-inline-link" data-wb-goto="palette">⌘K 全局命令</button>
+          </div>
+
+          <div class="wb-trail-bar" id="wb-trail-bar" hidden></div>
+
+          <!-- Tab 1: Live Inspector + Related Connections -->
+          <div class="wb-panel" id="wb-panel-inspect" role="tabpanel">
+            <div class="wb-inspect-head" id="wb-inspect-head"></div>
+            <div class="wb-inspect-body prose" id="wb-inspect-body"></div>
+            <div class="wb-inspect-related" id="wb-inspect-related"></div>
+          </div>
+
+          <!-- Tab 2: Inline Prompt / Skill Playground -->
+          <div class="wb-panel" id="wb-panel-prompt" role="tabpanel" hidden>
+            <div class="wb-prompt-toolbar">
+              <select class="wb-prompt-select" id="wb-prompt-select" aria-label="选择 Prompt 模板"></select>
+              <button type="button" class="btn-white-sm" id="wb-prompt-copy">一键复制</button>
+              <button type="button" class="btn-subtle" id="wb-prompt-open-full">打开完整工坊 →</button>
+            </div>
+            <div class="wb-prompt-vars" id="wb-prompt-vars"></div>
+            <pre class="wb-prompt-output" id="wb-prompt-output"></pre>
+          </div>
+
+          <!-- Tab 3: Inline Local RAG Q&A -->
+          <div class="wb-panel" id="wb-panel-rag" role="tabpanel" hidden>
+            <div class="wb-rag-bar">
+              <input type="text" id="wb-rag-input" placeholder="用自然语言向本地知识库提问，例如：Linear 深色 UI 怎么设计？" autocomplete="off">
+              <button type="button" class="btn-white-sm" id="wb-rag-run">离线检索回答</button>
+            </div>
+            <div class="wb-rag-starters" id="wb-rag-starters"></div>
+            <div id="wb-rag-output"></div>
+          </div>
+        </div>
       </div>
 
       <div class="recent-strip" id="recent-strip" hidden>
@@ -190,22 +252,6 @@
         <div class="recent-pills" id="recent-pills"></div>
       </div>
     </section>
-
-    <!-- STICKY OVERVIEW ANCHOR BAR (查 / 用 / 记 Section Jump & Scroll-Spy) -->
-    <nav class="overview-anchor-bar" id="overview-anchor-bar" aria-label="首页区块导航">
-      <div class="overview-anchor-inner">
-        <div class="overview-anchor-pills" role="list">
-          <a class="oa-pill is-active" href="#sec-skills" data-spy-target="sec-skills"><span class="oa-group">用</span><span class="oa-label">Agent Skills</span><span class="oa-short">Skills</span></a>
-          <a class="oa-pill" href="#sec-tools" data-spy-target="sec-tools"><span class="oa-group">查</span><span class="oa-label">AI 工具雷达</span><span class="oa-short">工具</span></a>
-          <a class="oa-pill" href="#sec-notes" data-spy-target="sec-notes"><span class="oa-group">记</span><span class="oa-label">工程笔记</span><span class="oa-short">笔记</span></a>
-          <a class="oa-pill" href="#sec-news" data-spy-target="sec-news"><span class="oa-group">查</span><span class="oa-label">全球资讯</span><span class="oa-short">资讯</span></a>
-        </div>
-        <div class="overview-anchor-meta">
-          <span class="oa-current-label" id="oa-current-label">Agent Skills</span>
-          <button type="button" class="oa-top-btn" id="oa-top-btn" aria-label="回到顶部">↑ 顶部</button>
-        </div>
-      </div>
-    </nav>
 
     <!-- SECTION: AI SKILLS -->
     <section class="kb-section" id="sec-skills" data-section="skills">
@@ -825,7 +871,7 @@
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261221-v20"></script>
-  <script type="module" src="js/ui-polish.js?v=20261221-v20"></script>
+  <script type="module" src="js/app.js?v=20261221-v21"></script>
+  <script type="module" src="js/ui-polish.js?v=20261221-v21"></script>
 </body>
 </html>

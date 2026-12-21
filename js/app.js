@@ -18,6 +18,7 @@ import { searchItems, highlightText, highlightElement } from './search.js';
 import { initHeroPosterCanvas, initMagneticButtons, triggerViewEntrance, staggerCards } from './motion.js';
 import { APP_VIEWS, MODAL_IDS, resolveShortcut, parseHashRoute } from './shortcuts.js';
 import { emptyStateHtml, heroStatsModel } from './ui-state.js';
+import { createWorkbench } from './workbench.js';
 
 /* ===== PROTECTED RSS WORKER CONFIG ===== */
 const RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
@@ -116,6 +117,7 @@ let soundscapeController = null;
 let kanbanController = null;
 let canvasController = null;
 let terminalController = null;
+let workbenchController = null;
 let navGlider = null;
 
 const $ = (id) => document.getElementById(id);
@@ -258,6 +260,7 @@ function toggleBookmark(key) {
   });
   if (state.view === 'saved') renderSaved();
   if (state.activeItem && state.activeItem.key === key) syncDrawerBookmarkBtn(saved);
+  workbenchController?.render();
 }
 
 /* ===== THEME & ACCENT ===== */
@@ -1104,6 +1107,7 @@ function renderAllSections() {
   renderNews();
   renderProjects();
   renderSaved();
+  workbenchController?.render();
 }
 
 /* ===== VIEW ROUTING ===== */
@@ -1974,6 +1978,7 @@ function bindEvents() {
   $('theme-toggle')?.addEventListener('click', toggleTheme);
   $('terminal-trigger')?.addEventListener('click', () => terminalController?.toggle());
   $('hero-terminal-btn')?.addEventListener('click', () => terminalController?.open());
+  $('topbar-theme-btn')?.addEventListener('click', toggleTheme);
   $('cmd-trigger')?.addEventListener('click', openCommandPalette);
 
   // Floating Text Selection Popover inside Reading Drawer
@@ -2444,6 +2449,34 @@ function init() {
     onToast: showToast
   });
 
+  workbenchController = createWorkbench({
+    root: $('hero-band'),
+    getItems: getAllSearchableItems,
+    getPrompts: getAllPrompts,
+    isSaved: (key) => state.savedIds.has(key),
+    isKnowledgeLoaded: () => state.knowledgeLoaded,
+    hasKnowledgeError: () => state.knowledgeError,
+    onToggleBookmark: toggleBookmark,
+    onOpenDrawer: openDrawerForItem,
+    onCopy: copyText,
+    onNavigate: (v) => setView(v),
+    onOpenTerminal: () => terminalController?.open(),
+    onOpenCommandPalette: openCommandPalette,
+    onRetryKnowledge: retryKnowledgeLoad,
+    onSendToCanvas: (item) => {
+      canvasController?.addNode({
+        title: item.title || '知识节点',
+        body: (item.desc || item.summary || '').slice(0, 180),
+        kind: item._kind || 'note',
+        linkKey: item._key
+      });
+      setView('canvas');
+      showToast(`已将「${item.title}」发送到无限画布`);
+    },
+    onBumpActivity: bumpActivity,
+    onToast: showToast
+  });
+
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
@@ -2458,7 +2491,7 @@ function init() {
     graphController.start();
   });
 
-  loadNews(false).then(() => { renderNews(); renderHeroMeta(); });
+  loadNews(false).then(() => { renderNews(); renderHeroMeta(); workbenchController?.render(); });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

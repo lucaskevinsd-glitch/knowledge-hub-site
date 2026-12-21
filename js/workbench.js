@@ -1,0 +1,602 @@
+/* ==========================================================================
+   js/workbench.js — Live Interactive Knowledge Workbench Controller
+   First-screen split workbench: live search/filter, instant inspector &
+   wiki-link relation graph, inline Prompt playground, and inline Local RAG.
+   ========================================================================== */
+
+import { escapeHtml, estimateReadTime, mdToHtml } from './markdown.js';
+import { searchItems, highlightText } from './search.js';
+import { queryLocalRag } from './terminal.js';
+import {
+  WORKBENCH_SCOPES,
+  KIND_META,
+  getItemTags,
+  extractTopTags,
+  filterWorkbenchItems,
+  findRelatedItems,
+  extractSkillPrompts,
+  pushTrail
+} from './workbench-model.js';
+
+const RAG_STARTERS = [
+  'Linear 深色 UI 怎么设计？',
+  'MCP Server 有哪些设计铁律？',
+  '怎么把长内容蒸馏成 Agent Skill？',
+  '前端 60fps 性能体检要查什么？'
+];
+
+function extractVars(body) {
+  const vars = [];
+  const re = /\{\{([^{}]+)\}\}/g;
+  let m;
+  while ((m = re.exec(String(body || ''))) !== null) {
+    const v = m[1].trim();
+    if (v && !vars.includes(v)) vars.push(v);
+  }
+  return vars;
+}
+
+function compilePromptBody(tpl, values = {}) {
+  return String(tpl.body || '').replace(/\{\{([^{}]+)\}\}/g, (_, rawKey) => {
+    const k = rawKey.trim();
+    const val = values[k] != null ? values[k] : (tpl.defaults && tpl.defaults[k]) || '';
+    return val || `[${k}]`;
+  });
+}
+
+export function createWorkbench({
+  root,
+  getItems,
+  getPrompts,
+  isSaved,
+  isKnowledgeLoaded,
+  hasKnowledgeError,
+  onToggleBookmark,
+  onOpenDrawer,
+  onCopy,
+  onNavigate,
+  onOpenTerminal,
+  onOpenCommandPalette,
+  onRetryKnowledge,
+  onSendToCanvas,
+  onBumpActivity,
+  onToast
+}) {
+  if (!root) {
+    return { render() {}, selectByKey() {} };
+  }
+
+  const wbState = {
+    scope: 'all',
+    tag: '',
+    query: '',
+    selectedKey: null,
+    activeTab: 'inspect', // 'inspect' | 'prompt' | 'rag'
+    trail: [],
+    activePromptId: null,
+    promptValues: {},
+    ragQuery: '',
+    ragResult: null
+  };
+
+  const els = {
+    searchInput: root.querySelector('#wb-search-input'),
+    searchClear: root.querySelector('#wb-search-clear'),
+    scopeBar: root.querySelector('#wb-scope-bar'),
+    tagBar: root.querySelector('#wb-tag-bar'),
+    feedCount: root.querySelector('#wb-feed-count'),
+    feedList: root.querySelector('#wb-feed-list'),
+    inspectorTabs: root.querySelectorAll('[data-wb-tab]'),
+    panelInspect: root.querySelector('#wb-panel-inspect'),
+    panelPrompt: root.querySelector('#wb-panel-prompt'),
+    panelRag: root.querySelector('#wb-panel-rag'),
+    trailBar: root.querySelector('#wb-trail-bar'),
+    inspectHead: root.querySelector('#wb-inspect-head'),
+    inspectBody: root.querySelector('#wb-inspect-body'),
+    inspectRelated: root.querySelector('#wb-inspect-related'),
+    promptSelect: root.querySelector('#wb-prompt-select'),
+    promptVars: root.querySelector('#wb-prompt-vars'),
+    promptOutput: root.querySelector('#wb-prompt-output'),
+    promptCopyBtn: root.querySelector('#wb-prompt-copy'),
+    promptOpenFullBtn: root.querySelector('#wb-prompt-open-full'),
+    ragInput: root.querySelector('#wb-rag-input'),
+    ragRunBtn: root.querySelector('#wb-rag-run'),
+    ragStarters: root.querySelector('#wb-rag-starters'),
+    ragOutput: root.querySelector('#wb-rag-output')
+  };
+
+  function getSelectedItem(allItems, filteredHits) {
+    if (wbState.selectedKey) {
+      const exact = allItems.find(x => x._key === wbState.selectedKey);
+      if (exact) return exact;
+    }
+    const first = filteredHits[0]?.item || allItems.find(x => x._kind === 'skill') || allItems[0] || null;
+    if (first) {
+      wbState.selectedKey = first._key;
+      if (!wbState.trail.length) wbState.trail = pushTrail(wbState.trail, first);
+    }
+    return first;
+  }
+
+  function selectByKey(key, { switchToInspect = true } = {}) {
+    const allItems = getItems();
+    const found = allItems.find(x => x._key === key);
+    if (!found) return false;
+    wbState.selectedKey = found._key;
+    wbState.trail = pushTrail(wbState.trail, found);
+    if (switchToInspect) wbState.activeTab = 'inspect';
+    onBumpActivity?.(1);
+    render();
+    return true;
+  }
+
+  function setTab(tab) {
+    wbState.activeTab = tab;
+    syncTabs();
+    if (tab === 'prompt') renderPromptPanel();
+    if (tab === 'rag') renderRagPanel();
+  }
+
+  function syncTabs() {
+    els.inspectorTabs.forEach((btn) => {
+      const match = btn.getAttribute('data-wb-tab') === wbState.activeTab;
+      btn.classList.toggle('is-active', match);
+      btn.setAttribute('aria-selected', match ? 'true' : 'false');
+    });
+    if (els.panelInspect) els.panelInspect.hidden = wbState.activeTab !== 'inspect';
+    if (els.panelPrompt) els.panelPrompt.hidden = wbState.activeTab !== 'prompt';
+    if (els.panelRag) els.panelRag.hidden = wbState.activeTab !== 'rag';
+  }
+
+  function renderScopeBar(allItems) {
+    if (!els.scopeBar) return;
+    const counts = {
+      all: allItems.filter(x => x._kind !== 'news').length,
+      skill: allItems.filter(x => x._kind === 'skill').length,
+      tool: allItems.filter(x => x._kind === 'tool').length,
+      note: allItems.filter(x => x._kind === 'note').length,
+      project: allItems.filter(x => x._kind === 'project').length,
+      news: allItems.filter(x => x._kind === 'news').length
+    };
+    els.scopeBar.innerHTML = WORKBENCH_SCOPES.map((s) => {
+      const active = wbState.scope === s.id;
+      const count = counts[s.id] ?? 0;
+      return `<button type="button" class="wb-scope-pill${active ? ' is-active' : ''}" data-wb-scope="${s.id}" aria-pressed="${active}">` +
+        `<span>${escapeHtml(s.label)}</span>` +
+        `<span class="wb-scope-count">${count}</span>` +
+      `</button>`;
+    }).join('');
+  }
+
+  function renderTagBar(allItems) {
+    if (!els.tagBar) return;
+    const topTags = extractTopTags(allItems, 7);
+    if (!topTags.length) {
+      els.tagBar.innerHTML = '';
+      return;
+    }
+    const clearChip = wbState.tag
+      ? `<button type="button" class="wb-tag-chip is-clear" data-wb-tag="">清除筛选 ×</button>`
+      : '';
+    els.tagBar.innerHTML = clearChip + topTags.map(({ tag }) => {
+      const active = wbState.tag === tag;
+      return `<button type="button" class="wb-tag-chip${active ? ' is-active' : ''}" data-wb-tag="${escapeHtml(tag)}">#${escapeHtml(tag)}</button>`;
+    }).join('');
+  }
+
+  function renderFeed(hits, selectedItem) {
+    if (!els.feedList) return;
+    if (hasKnowledgeError() && wbState.scope !== 'news') {
+      if (els.feedCount) els.feedCount.textContent = '加载失败';
+      els.feedList.innerHTML = `<div class="wb-empty">` +
+        `<div class="wb-empty-title">本地知识库数据暂未加载</div>` +
+        `<div class="wb-empty-desc">请检查网络或本地静态服务状态后重试。</div>` +
+        `<button type="button" class="btn-white-sm" data-wb-retry="true">重新加载知识库</button>` +
+      `</div>`;
+      return;
+    }
+
+    if (!isKnowledgeLoaded() && !hits.length) {
+      if (els.feedCount) els.feedCount.textContent = '正在加载…';
+      els.feedList.innerHTML = Array.from({ length: 5 }, () =>
+        `<div class="wb-feed-skel"><div class="skel-line w40"></div><div class="skel-line w85"></div><div class="skel-line w65"></div></div>`
+      ).join('');
+      return;
+    }
+
+    if (els.feedCount) {
+      els.feedCount.textContent = wbState.query.trim()
+        ? `命中 ${hits.length} 条`
+        : `${hits.length} 条可用`;
+    }
+
+    if (!hits.length) {
+      els.feedList.innerHTML = `<div class="wb-empty">` +
+        `<div class="wb-empty-title">当前筛选下没有匹配条目</div>` +
+        `<div class="wb-empty-desc">试试切换分类、清空标签或改用更短的关键词。</div>` +
+        `<button type="button" class="btn-subtle" data-wb-reset="true">重置工作台筛选</button>` +
+      `</div>`;
+      return;
+    }
+
+    els.feedList.innerHTML = hits.map(({ item, snippet, terms }) => {
+      const kind = KIND_META[item._kind] || KIND_META.note;
+      const active = selectedItem && selectedItem._key === item._key;
+      const saved = isSaved(item._key);
+      const titleHtml = terms?.length ? highlightText(item.title || '', terms) : escapeHtml(item.title || '');
+      const descText = snippet || item.desc || item.summary || '';
+      const descHtml = terms?.length ? highlightText(descText, terms) : escapeHtml(descText);
+      const tags = getItemTags(item).slice(0, 3);
+      return `<article class="wb-item${active ? ' is-selected' : ''}" data-wb-select="${escapeHtml(item._key)}" tabindex="0" role="button" aria-pressed="${active}">` +
+        `<div class="wb-item-top">` +
+          `<span class="wb-kind-badge tone-${kind.tone}">${escapeHtml(item.label || kind.short)}</span>` +
+          `<div class="wb-item-mini-actions">` +
+            (item._kind === 'skill' ? `<button type="button" class="wb-mini-btn" data-wb-copy-key="${escapeHtml(item._key)}" title="一键复制 Skill">复制</button>` : '') +
+            `<button type="button" class="wb-mini-btn${saved ? ' is-saved' : ''}" data-wb-bm-key="${escapeHtml(item._key)}" title="${saved ? '取消收藏' : '收藏'}">${saved ? '★' : '☆'}</button>` +
+          `</div>` +
+        `</div>` +
+        `<h3 class="wb-item-title">${titleHtml}</h3>` +
+        `<p class="wb-item-desc">${descHtml}</p>` +
+        (tags.length ? `<div class="wb-item-tags">${tags.map(t => `<span class="wb-item-tag">${escapeHtml(t)}</span>`).join('')}</div>` : '') +
+      `</article>`;
+    }).join('');
+  }
+
+  function renderInspector(selectedItem, allItems) {
+    if (els.trailBar) {
+      if (wbState.trail.length > 1) {
+        els.trailBar.hidden = false;
+        els.trailBar.innerHTML = `<span class="wb-trail-label">探索路径</span>` +
+          wbState.trail.map((step, i) => {
+            const isCur = selectedItem && step.key === selectedItem._key;
+            return `${i > 0 ? '<span class="wb-trail-sep">→</span>' : ''}` +
+              `<button type="button" class="wb-trail-pill${isCur ? ' is-current' : ''}" data-wb-select="${escapeHtml(step.key)}">${escapeHtml(step.title)}</button>`;
+          }).join('');
+      } else {
+        els.trailBar.hidden = true;
+      }
+    }
+
+    if (!selectedItem) {
+      if (els.inspectHead) els.inspectHead.innerHTML = '';
+      if (els.inspectBody) {
+        els.inspectBody.innerHTML = `<div class="wb-empty"><div class="wb-empty-title">从左侧选择任意知识条目</div><div class="wb-empty-desc">点击即可在此处实时阅读、复制 Skill、查看关联脉络或试填 Prompt。</div></div>`;
+      }
+      if (els.inspectRelated) els.inspectRelated.innerHTML = '';
+      return;
+    }
+
+    const kind = KIND_META[selectedItem._kind] || KIND_META.note;
+    const saved = isSaved(selectedItem._key);
+    const rawMd = selectedItem.content || selectedItem.full_content || selectedItem.summary || selectedItem.desc || '';
+    const extractedPrompts = extractSkillPrompts(selectedItem);
+    const hasPrompt = extractedPrompts.length > 0 || selectedItem._kind === 'skill';
+
+    if (els.inspectHead) {
+      const metaTags = getItemTags(selectedItem).slice(0, 5);
+      els.inspectHead.innerHTML = `
+        <div class="wb-inspect-meta-row">
+          <span class="wb-kind-badge tone-${kind.tone}">${escapeHtml(kind.label)}</span>
+          <span class="mono-dim">${escapeHtml(estimateReadTime(rawMd))}</span>
+          ${selectedItem.tier ? `<span class="wb-tier-pill">Tier ${escapeHtml(selectedItem.tier)}</span>` : ''}
+        </div>
+        <h2 class="wb-inspect-title">${escapeHtml(selectedItem.title || '')}</h2>
+        ${selectedItem.desc ? `<p class="wb-inspect-desc">${escapeHtml(selectedItem.desc)}</p>` : ''}
+        <div class="wb-inspect-actions">
+          <button type="button" class="btn-white-sm" data-wb-open-drawer="${escapeHtml(selectedItem._key)}">展开全屏阅读</button>
+          <button type="button" class="btn-subtle" data-wb-copy-key="${escapeHtml(selectedItem._key)}">复制原文</button>
+          ${hasPrompt ? `<button type="button" class="btn-subtle" data-wb-try-prompt="${escapeHtml(selectedItem._key)}">试填 Prompt</button>` : ''}
+          <button type="button" class="btn-subtle" data-wb-send-canvas="${escapeHtml(selectedItem._key)}">发到画布</button>
+          <button type="button" class="btn-subtle${saved ? ' is-saved' : ''}" data-wb-bm-key="${escapeHtml(selectedItem._key)}">${saved ? '★ 已收藏' : '☆ 收藏'}</button>
+          ${selectedItem.url ? `<a class="btn-subtle" href="${escapeHtml(selectedItem.url)}" target="_blank" rel="noopener">原链接 ↗</a>` : ''}
+        </div>
+        ${metaTags.length ? `<div class="wb-inspect-tags">${metaTags.map(t => `<button type="button" class="wb-tag-chip" data-wb-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('')}</div>` : ''}
+      `;
+    }
+
+    if (els.inspectBody) {
+      const rendered = mdToHtml(rawMd);
+      els.inspectBody.innerHTML = rendered.html || `<p class="mono-dim">暂无正文内容。</p>`;
+    }
+
+    if (els.inspectRelated) {
+      const related = findRelatedItems(selectedItem, allItems, 5);
+      if (!related.length) {
+        els.inspectRelated.innerHTML = '';
+      } else {
+        els.inspectRelated.innerHTML = `
+          <div class="wb-related-head">
+            <span class="panel-kicker">LINKED CONTEXT · 关联脉络</span>
+            <button type="button" class="wb-inline-link" data-wb-goto="graph">在图谱中查看全部 →</button>
+          </div>
+          <div class="wb-related-grid">
+            ${related.map(({ item, reason }) => {
+              const rk = KIND_META[item._kind] || KIND_META.note;
+              return `<button type="button" class="wb-related-card" data-wb-select="${escapeHtml(item._key)}">` +
+                `<div class="wb-related-top"><span class="wb-kind-badge tone-${rk.tone}">${escapeHtml(rk.short)}</span><span class="wb-related-reason">${escapeHtml(reason)}</span></div>` +
+                `<div class="wb-related-title">${escapeHtml(item.title || '')}</div>` +
+              `</button>`;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
+  }
+
+  function getWorkbenchPromptPool() {
+    const allItems = getItems();
+    const selected = allItems.find(x => x._key === wbState.selectedKey);
+    const extracted = selected ? extractSkillPrompts(selected) : [];
+    return [...extracted, ...(getPrompts?.() || [])];
+  }
+
+  function renderPromptPanel() {
+    if (!els.promptSelect || !els.promptVars || !els.promptOutput) return;
+    const pool = getWorkbenchPromptPool();
+    if (!pool.length) return;
+    const active = pool.find(p => p.id === wbState.activePromptId) || pool[0];
+    wbState.activePromptId = active.id;
+
+    els.promptSelect.innerHTML = pool.map((tpl) =>
+      `<option value="${escapeHtml(tpl.id)}"${tpl.id === active.id ? ' selected' : ''}>[${escapeHtml(tpl.category || 'PROMPT')}] ${escapeHtml(tpl.title)}</option>`
+    ).join('');
+
+    const vars = extractVars(active.body);
+    const curVals = wbState.promptValues[active.id] || {};
+    if (!vars.length) {
+      els.promptVars.innerHTML = `<div class="mono-dim">该模板无动态变量，可直接复制使用。</div>`;
+    } else {
+      els.promptVars.innerHTML = vars.map((v) => {
+        const val = curVals[v] != null ? curVals[v] : ((active.defaults && active.defaults[v]) || '');
+        return `<label class="wb-var-field"><span>${escapeHtml(v)}</span>` +
+          `<input type="text" data-wb-var="${escapeHtml(v)}" value="${escapeHtml(val)}" placeholder="输入 ${escapeHtml(v)}..." autocomplete="off">` +
+        `</label>`;
+      }).join('');
+    }
+    els.promptOutput.textContent = compilePromptBody(active, curVals);
+  }
+
+  function renderRagPanel() {
+    if (els.ragStarters) {
+      els.ragStarters.innerHTML = RAG_STARTERS.map(q =>
+        `<button type="button" class="wb-tag-chip" data-wb-rag-q="${escapeHtml(q)}">${escapeHtml(q)}</button>`
+      ).join('');
+    }
+    if (!els.ragOutput) return;
+    if (!wbState.ragResult) {
+      els.ragOutput.innerHTML = `<div class="wb-rag-placeholder">输入问题，基于本地知识库（Skills / 工具 / 笔记 / 资讯）离线即时检索并附可点击溯源引用。</div>`;
+      return;
+    }
+    const { query, answer, citations } = wbState.ragResult;
+    const citHtml = citations?.length
+      ? `<div class="wb-rag-citations">${citations.map((c, idx) =>
+          `<button type="button" class="wb-related-card" data-wb-select="${escapeHtml(c.key)}">` +
+            `<div class="wb-related-top"><span class="wb-kind-badge tone-find">[${idx + 1}] ${escapeHtml(c.kind || 'kb')}</span><span class="wb-related-reason">点击查看详情 →</span></div>` +
+            `<div class="wb-related-title">${escapeHtml(c.title)}</div>` +
+          `</button>`
+        ).join('')}</div>`
+      : '';
+    els.ragOutput.innerHTML = `
+      <div class="wb-rag-q">Q: ${escapeHtml(query)}</div>
+      <pre class="wb-rag-answer">${escapeHtml(answer)}</pre>
+      ${citHtml}
+    `;
+  }
+
+  function runRagQuery(rawQuery) {
+    const q = String(rawQuery || '').trim();
+    if (!q) return;
+    wbState.ragQuery = q;
+    if (els.ragInput) els.ragInput.value = q;
+    const res = queryLocalRag(q, getItems());
+    wbState.ragResult = { query: q, ...res };
+    setTab('rag');
+  }
+
+  function render() {
+    const allItems = getItems();
+    const hits = filterWorkbenchItems(allItems, {
+      scope: wbState.scope,
+      tag: wbState.tag,
+      query: wbState.query,
+      searchFn: searchItems,
+      limit: 50
+    });
+    const selectedItem = getSelectedItem(allItems, hits);
+
+    if (els.searchClear) els.searchClear.hidden = !wbState.query.trim();
+    renderScopeBar(allItems);
+    renderTagBar(allItems);
+    renderFeed(hits, selectedItem);
+    syncTabs();
+    renderInspector(selectedItem, allItems);
+    if (wbState.activeTab === 'prompt') renderPromptPanel();
+    if (wbState.activeTab === 'rag') renderRagPanel();
+  }
+
+  // Bind Workbench Events
+  els.searchInput?.addEventListener('input', (e) => {
+    wbState.query = e.target.value;
+    render();
+  });
+
+  els.searchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      wbState.query = '';
+      els.searchInput.value = '';
+      render();
+      els.searchInput.blur();
+    } else if (e.key === 'Enter') {
+      const first = els.feedList?.querySelector('[data-wb-select]');
+      if (first) selectByKey(first.getAttribute('data-wb-select'));
+    }
+  });
+
+  els.searchClear?.addEventListener('click', () => {
+    wbState.query = '';
+    if (els.searchInput) els.searchInput.value = '';
+    render();
+    els.searchInput?.focus();
+  });
+
+  els.promptSelect?.addEventListener('change', (e) => {
+    wbState.activePromptId = e.target.value;
+    renderPromptPanel();
+  });
+
+  els.promptVars?.addEventListener('input', (e) => {
+    const varName = e.target.getAttribute('data-wb-var');
+    if (!varName || !wbState.activePromptId) return;
+    if (!wbState.promptValues[wbState.activePromptId]) wbState.promptValues[wbState.activePromptId] = {};
+    wbState.promptValues[wbState.activePromptId][varName] = e.target.value;
+    const pool = getWorkbenchPromptPool();
+    const active = pool.find(p => p.id === wbState.activePromptId);
+    if (active && els.promptOutput) {
+      els.promptOutput.textContent = compilePromptBody(active, wbState.promptValues[active.id]);
+    }
+  });
+
+  els.promptCopyBtn?.addEventListener('click', () => {
+    if (els.promptOutput?.textContent) {
+      onCopy?.(els.promptOutput.textContent, '已复制拼装后的 Prompt');
+    }
+  });
+
+  els.promptOpenFullBtn?.addEventListener('click', () => onNavigate?.('prompts'));
+
+  els.ragRunBtn?.addEventListener('click', () => runRagQuery(els.ragInput?.value || ''));
+  els.ragInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runRagQuery(els.ragInput.value);
+    }
+  });
+
+  root.addEventListener('click', (e) => {
+    const retryBtn = e.target.closest('[data-wb-retry]');
+    if (retryBtn) { onRetryKnowledge?.(); return; }
+
+    const resetBtn = e.target.closest('[data-wb-reset]');
+    if (resetBtn) {
+      wbState.scope = 'all';
+      wbState.tag = '';
+      wbState.query = '';
+      if (els.searchInput) els.searchInput.value = '';
+      render();
+      return;
+    }
+
+    const scopeBtn = e.target.closest('[data-wb-scope]');
+    if (scopeBtn) {
+      wbState.scope = scopeBtn.getAttribute('data-wb-scope');
+      render();
+      return;
+    }
+
+    const tagBtn = e.target.closest('[data-wb-tag]');
+    if (tagBtn) {
+      const nextTag = tagBtn.getAttribute('data-wb-tag');
+      wbState.tag = wbState.tag === nextTag ? '' : nextTag;
+      render();
+      return;
+    }
+
+    const tabBtn = e.target.closest('[data-wb-tab]');
+    if (tabBtn) {
+      setTab(tabBtn.getAttribute('data-wb-tab'));
+      return;
+    }
+
+    const copyBtn = e.target.closest('[data-wb-copy-key]');
+    if (copyBtn) {
+      e.stopPropagation();
+      const item = getItems().find(x => x._key === copyBtn.getAttribute('data-wb-copy-key'));
+      if (item) onCopy?.(item.content || item.full_content || item.desc || item.title, `已复制「${item.title}」`);
+      return;
+    }
+
+    const bmBtn = e.target.closest('[data-wb-bm-key]');
+    if (bmBtn) {
+      e.stopPropagation();
+      onToggleBookmark?.(bmBtn.getAttribute('data-wb-bm-key'));
+      render();
+      return;
+    }
+
+    const openDrawerBtn = e.target.closest('[data-wb-open-drawer]');
+    if (openDrawerBtn) {
+      const item = getItems().find(x => x._key === openDrawerBtn.getAttribute('data-wb-open-drawer'));
+      if (item) onOpenDrawer?.(item);
+      return;
+    }
+
+    const tryPromptBtn = e.target.closest('[data-wb-try-prompt]');
+    if (tryPromptBtn) {
+      const item = getItems().find(x => x._key === tryPromptBtn.getAttribute('data-wb-try-prompt'));
+      if (item) {
+        const extracted = extractSkillPrompts(item);
+        if (extracted.length) wbState.activePromptId = extracted[0].id;
+        setTab('prompt');
+      }
+      return;
+    }
+
+    const canvasBtn = e.target.closest('[data-wb-send-canvas]');
+    if (canvasBtn) {
+      const item = getItems().find(x => x._key === canvasBtn.getAttribute('data-wb-send-canvas'));
+      if (item) onSendToCanvas?.(item);
+      return;
+    }
+
+    const gotoBtn = e.target.closest('[data-wb-goto]');
+    if (gotoBtn) {
+      const target = gotoBtn.getAttribute('data-wb-goto');
+      if (target === 'terminal') onOpenTerminal?.();
+      else if (target === 'palette') onOpenCommandPalette?.();
+      else onNavigate?.(target);
+      return;
+    }
+
+    const ragQBtn = e.target.closest('[data-wb-rag-q]');
+    if (ragQBtn) {
+      runRagQuery(ragQBtn.getAttribute('data-wb-rag-q'));
+      return;
+    }
+
+    const wikiLink = e.target.closest('[data-wiki-link]');
+    if (wikiLink) {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetTitle = wikiLink.getAttribute('data-wiki-link') || '';
+      const found = getItems().find(x => (x.title || '').toLowerCase() === targetTitle.toLowerCase());
+      if (found) {
+        selectByKey(found._key);
+      } else {
+        onToast?.(`未找到双链条目「${targetTitle}」`);
+      }
+      return;
+    }
+
+    const selectEl = e.target.closest('[data-wb-select]');
+    if (selectEl) {
+      selectByKey(selectEl.getAttribute('data-wb-select'));
+    }
+  });
+
+  root.addEventListener('keydown', (e) => {
+    const itemEl = e.target.closest('[data-wb-select]');
+    if (itemEl && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      selectByKey(itemEl.getAttribute('data-wb-select'));
+    }
+  });
+
+  render();
+
+  return {
+    render,
+    selectByKey,
+    setTab,
+    runRagQuery
+  };
+}
