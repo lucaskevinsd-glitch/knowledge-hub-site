@@ -99,6 +99,7 @@
     column-gap: 8px;
   }
   .brand { order: 1; }
+  .brand-text { display: inline; }
   .topbar-actions {
     order: 2;
     margin-left: auto;
@@ -114,7 +115,10 @@
     overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    padding-right: 0;
     padding-bottom: 2px;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
   .main-nav::-webkit-scrollbar { display: none; }
   .nav-pill {
@@ -145,26 +149,20 @@
   .hero-link-pill kbd { display: none; }
 
   /* Anchor rail: compact short labels so all four sections fit, sticky under the 2-row topbar */
-  .overview-anchor-bar { top: 89px; margin-bottom: 22px; }
+  .overview-anchor-bar { top: 87px; margin-bottom: 22px; }
   .overview-anchor-inner { padding: 5px 6px; gap: 6px; }
   .overview-anchor-pills {
     gap: 2px;
+    padding-right: 0;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
   .overview-anchor-pills::-webkit-scrollbar { display: none; }
-  .oa-pill { height: 36px; padding: 0 8px; font-size: 12px; gap: 4px; }
+  .oa-pill { height: 36px; padding: 0 8px; font-size: 12px; gap: 4px; white-space: nowrap; }
   .oa-label { display: none; }
   .oa-short { display: inline; }
-  .oa-top-btn { height: 36px; padding: 0 9px; }
+  .oa-top-btn { height: 36px; padding: 0 9px; white-space: nowrap; }
   .kb-section { scroll-margin-top: 144px; }
-
-  /* If the rail still overflows on very narrow phones, fade the trailing edge as a scroll hint */
-  .overview-anchor-pills.is-overflowing {
-    padding-right: 16px;
-    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 20px), transparent 100%);
-    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 20px), transparent 100%);
-  }
 }
 
 @media (max-width: 360px) {

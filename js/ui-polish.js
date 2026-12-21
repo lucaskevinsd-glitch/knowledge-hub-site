@@ -28,11 +28,6 @@ function initOverviewAnchorBar() {
     bar.hidden = hero.hidden;
   }
 
-  function syncOverflowHint() {
-    if (!pillsWrap) return;
-    pillsWrap.classList.toggle('is-overflowing', pillsWrap.scrollWidth > pillsWrap.clientWidth + 1);
-  }
-
   let lastActiveId = null;
   function setActive(sectionId) {
     for (const pill of pills) {
@@ -93,18 +88,16 @@ function initOverviewAnchorBar() {
     });
   }
 
-  const pillsContainer = bar.querySelector('.overview-anchor-pills');
-
   function syncAnchorScrollHint() {
-    if (!pillsContainer) return;
-    const maxScroll = pillsContainer.scrollWidth - pillsContainer.clientWidth;
+    if (!pillsWrap) return;
+    const maxScroll = pillsWrap.scrollWidth - pillsWrap.clientWidth;
     const hasOverflow = maxScroll > 4;
-    bar.classList.toggle('has-scroll-left', hasOverflow && pillsContainer.scrollLeft > 4);
-    bar.classList.toggle('has-scroll-right', hasOverflow && pillsContainer.scrollLeft < maxScroll - 4);
+    bar.classList.toggle('has-scroll-left', hasOverflow && pillsWrap.scrollLeft > 4);
+    bar.classList.toggle('has-scroll-right', hasOverflow && pillsWrap.scrollLeft < maxScroll - 4);
   }
 
-  if (pillsContainer) {
-    pillsContainer.addEventListener('scroll', syncAnchorScrollHint, { passive: true });
+  if (pillsWrap) {
+    pillsWrap.addEventListener('scroll', syncAnchorScrollHint, { passive: true });
     window.addEventListener('resize', syncAnchorScrollHint, { passive: true });
     syncAnchorScrollHint();
   }
@@ -126,8 +119,6 @@ function initOverviewAnchorBar() {
     });
   }, { passive: true });
 
-  syncOverflowHint();
-  window.addEventListener('resize', syncOverflowHint, { passive: true });
   updateScrollSpy();
 }
 
