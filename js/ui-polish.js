@@ -19,6 +19,7 @@ function initOverviewAnchorBar() {
   if (!bar || !hero) return;
 
   const pills = Array.from(bar.querySelectorAll('[data-spy-target]'));
+  const pillsWrap = bar.querySelector('.overview-anchor-pills');
   const sections = SECTION_META
     .map((meta) => ({ ...meta, el: document.getElementById(meta.id) }))
     .filter((item) => item.el);
@@ -27,6 +28,12 @@ function initOverviewAnchorBar() {
     bar.hidden = hero.hidden;
   }
 
+  function syncOverflowHint() {
+    if (!pillsWrap) return;
+    pillsWrap.classList.toggle('is-overflowing', pillsWrap.scrollWidth > pillsWrap.clientWidth + 1);
+  }
+
+  let lastActiveId = null;
   function setActive(sectionId) {
     for (const pill of pills) {
       const isMatch = pill.dataset.spyTarget === sectionId;
@@ -37,6 +44,16 @@ function initOverviewAnchorBar() {
         pill.removeAttribute('aria-current');
       }
     }
+    // Narrow screens: keep the active pill visible in the horizontal rail
+    if (pillsWrap && sectionId !== lastActiveId && pillsWrap.scrollWidth > pillsWrap.clientWidth + 1) {
+      const activePill = pills.find((p) => p.dataset.spyTarget === sectionId);
+      if (activePill) {
+        const targetLeft = activePill.offsetLeft - (pillsWrap.clientWidth - activePill.offsetWidth) / 2;
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        pillsWrap.scrollTo({ left: Math.max(0, targetLeft), behavior: reduce ? 'auto' : 'smooth' });
+      }
+    }
+    lastActiveId = sectionId;
     const found = SECTION_META.find((m) => m.id === sectionId);
     if (found && currentLabel) {
       currentLabel.textContent = found.label;
@@ -90,6 +107,8 @@ function initOverviewAnchorBar() {
     });
   }, { passive: true });
 
+  syncOverflowHint();
+  window.addEventListener('resize', syncOverflowHint, { passive: true });
   updateScrollSpy();
 }
 

@@ -67,17 +67,106 @@
 @media (max-width: 768px) {
   .dropdown-panel {
     position: fixed;
-    top: 62px;
+    top: 92px;
     left: 12px;
     right: 12px;
     width: auto;
     max-width: none;
-    max-height: calc(100vh - 78px);
-    max-height: calc(100dvh - 78px);
+    max-height: calc(100vh - 106px);
+    max-height: calc(100dvh - 106px);
     overflow-y: auto;
     transform: none;
     animation: none;
   }
   .dd-item { min-height: 44px; }
   .dd-foot-link { min-height: 40px; }
+}
+
+/* =========================================================
+   Mobile topbar / hero / anchor rail (390px audit fixes)
+   Two-row topbar: brand + actions on row 1, full-width
+   swipeable nav on row 2. No squeezed labels, no clipped CTA.
+   ========================================================= */
+.oa-short { display: none; }
+
+@media (max-width: 768px) {
+  .topbar { height: auto; }
+  .topbar-inner {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px 14px 6px;
+    row-gap: 4px;
+    column-gap: 8px;
+  }
+  .brand { order: 1; }
+  .topbar-actions {
+    order: 2;
+    margin-left: auto;
+    gap: 6px;
+  }
+  .main-nav {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    min-width: 0;
+    gap: 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .main-nav::-webkit-scrollbar { display: none; }
+  .nav-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+    height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .nav-dropdown { flex-shrink: 0; }
+  .cmd-text { display: none; }
+  .cmd-trigger { padding: 0 9px; }
+  .cmd-trigger kbd { display: none; }
+  .btn-white-sm { padding: 0 11px; }
+  .icon-btn-sm { width: 34px; height: 34px; }
+}
+
+@media (max-width: 680px) {
+  /* Hero: keep "为 Vibe Coding 而生的" on one line instead of orphaning "的" */
+  .hero-title {
+    font-size: clamp(27px, 8.3vw, 38px);
+    line-height: 1.16;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .hero-desc { text-wrap: balance; }
+  .hero-primary-cta kbd,
+  .hero-link-pill kbd { display: none; }
+
+  /* Anchor rail: compact short labels so all four sections fit, sticky under the 2-row topbar */
+  .overview-anchor-bar { top: 89px; margin-bottom: 22px; }
+  .overview-anchor-inner { padding: 5px 6px; gap: 6px; }
+  .overview-anchor-pills {
+    gap: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .overview-anchor-pills::-webkit-scrollbar { display: none; }
+  .oa-pill { height: 36px; padding: 0 8px; font-size: 12px; gap: 4px; }
+  .oa-label { display: none; }
+  .oa-short { display: inline; }
+  .oa-top-btn { height: 36px; padding: 0 9px; }
+  .kb-section { scroll-margin-top: 144px; }
+
+  /* If the rail still overflows on very narrow phones, fade the trailing edge as a scroll hint */
+  .overview-anchor-pills.is-overflowing {
+    padding-right: 16px;
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 20px), transparent 100%);
+  }
+}
+
+@media (max-width: 360px) {
+  .nav-pill { padding: 0 7px; font-size: 12.5px; }
 }
