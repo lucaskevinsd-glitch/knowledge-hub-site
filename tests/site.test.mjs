@@ -280,3 +280,36 @@ test('loading states never show fake zeros; empty states are actionable and esca
   assert.ok(html.includes('role="status"'));
   assert.ok(!html.includes('<匹配>'));
 });
+
+test('dark and light themes define WCAG AA contrast tokens and semantic reader prose styling', () => {
+  const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+  const extractBlock = (selector) => {
+    const idx = css.indexOf(selector);
+    assert.ok(idx !== -1, `missing block ${selector}`);
+    const open = css.indexOf('{', idx);
+    const close = css.indexOf('}', open);
+    return css.slice(open + 1, close);
+  };
+  const readHex = (block, name) => {
+    const m = block.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`));
+    assert.ok(m, `missing hex token ${name}`);
+    return m[1];
+  };
+
+  const dark = extractBlock(':root {');
+  const light = extractBlock('html[data-theme="light"] {');
+
+  for (const [label, block] of [['dark', dark], ['light', light]]) {
+    const bg = readHex(block, '--bg');
+    const drawerBg = readHex(block, '--drawer-bg');
+    assert.ok(contrastRatio(readHex(block, '--text'), bg) >= 7, `${label} --text AAA contrast`);
+    assert.ok(contrastRatio(readHex(block, '--text-secondary'), bg) >= 4.5, `${label} --text-secondary AA contrast`);
+    assert.ok(contrastRatio(readHex(block, '--text-muted'), bg) >= 4.5, `${label} --text-muted AA contrast`);
+    assert.ok(contrastRatio(readHex(block, '--prose-text'), drawerBg) >= 7, `${label} --prose-text AAA contrast`);
+    assert.ok(contrastRatio(readHex(block, '--accent'), drawerBg) >= 4.5, `${label} --accent AA contrast`);
+  }
+
+  assert.ok(css.includes('background: var(--drawer-bg);'));
+  assert.ok(css.includes('color: var(--prose-text);'));
+  assert.ok(css.includes('.reader-drawer.wide .prose'));
+});
