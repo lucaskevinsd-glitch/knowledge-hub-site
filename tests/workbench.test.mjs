@@ -143,6 +143,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(!html.includes('overview-anchor-bar'), 'Redundant overview-anchor-bar should be removed');
   assert.ok(css.includes('@media (max-width: 960px)'));
   assert.ok(css.includes('@media (max-width: 560px)'));
+  assert.match(css, /\.wb-inspector-tabs\s*\{[^}]*overflow-x:\s*auto/s, 'Inspector tabs should horizontally scroll when narrow');
+  assert.match(css, /\.wb-tab-btn\s*\{[^}]*white-space:\s*nowrap/s, 'Inspector tab buttons must never wrap text');
   assert.ok(sw.includes('./workbench.css'));
   assert.ok(sw.includes('./js/workbench.js'));
   assert.ok(sw.includes('./js/workbench-model.js'));

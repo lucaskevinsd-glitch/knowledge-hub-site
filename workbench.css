@@ -471,9 +471,17 @@
   border-radius: 9px;
   background: var(--subtle-tint);
   border: 1px solid var(--border);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
+.wb-inspector-tabs::-webkit-scrollbar { display: none; }
 
 .wb-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 28px;
   padding: 0 11px;
   border: 0;
@@ -482,6 +490,8 @@
   color: var(--text-secondary);
   font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background 0.15s, color 0.15s;
 }
 
@@ -645,6 +655,8 @@
   color: var(--accent);
   font-size: 12px;
   padding: 2px 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .wb-inline-link:hover {
@@ -903,6 +915,17 @@ html[data-theme="light"] .wb-item.is-selected {
   }
   .wb-metrics-strip .h-stat {
     justify-content: space-between;
+  }
+  .wb-inspector-topbar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .wb-inspector-tabs {
+    width: 100%;
+  }
+  .wb-tab-btn {
+    padding: 0 9px;
+    font-size: 12px;
   }
   .wb-panel {
     padding: 14px 12px;
