@@ -108,12 +108,59 @@ function initCardSpecularSheen() {
   }, { passive: true });
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    initOverviewAnchorBar();
-    initCardSpecularSheen();
-  });
-} else {
+function initExternalProjectBadges() {
+  const grid = document.getElementById('grid-projects');
+  if (!grid) return;
+
+  function annotateCards() {
+    const cards = grid.querySelectorAll('.project-card');
+    for (const card of cards) {
+      if (card.dataset.destAnnotated === 'true') continue;
+      const linkRow = card.querySelector('.project-link');
+      if (!linkRow) continue;
+
+      const extLink = linkRow.querySelector('a[href]');
+      if (extLink) {
+        let host = '';
+        try {
+          host = new URL(extLink.href).hostname;
+        } catch {
+          host = extLink.getAttribute('href') || '';
+        }
+        extLink.setAttribute('title', `新标签页打开外部站点：${extLink.href}`);
+        extLink.setAttribute('aria-label', `在新标签页打开外部站点 ${host}`);
+
+        const badge = document.createElement('span');
+        badge.className = 'project-dest-badge is-external';
+        badge.textContent = `外链 · ${host} · 新标签页`;
+        badge.title = `点击链接将跳转到外部站点 ${host}`;
+        linkRow.appendChild(badge);
+        card.dataset.destType = 'external';
+      } else {
+        const badge = document.createElement('span');
+        badge.className = 'project-dest-badge is-internal';
+        badge.textContent = '站内详情 · 抽屉阅读';
+        badge.title = '点击卡片在当前页面打开项目架构详情';
+        linkRow.appendChild(badge);
+        card.dataset.destType = 'internal';
+      }
+      card.dataset.destAnnotated = 'true';
+    }
+  }
+
+  const observer = new MutationObserver(annotateCards);
+  observer.observe(grid, { childList: true });
+  annotateCards();
+}
+
+function initAllPolish() {
   initOverviewAnchorBar();
   initCardSpecularSheen();
+  initExternalProjectBadges();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initAllPolish);
+} else {
+  initAllPolish();
 }
