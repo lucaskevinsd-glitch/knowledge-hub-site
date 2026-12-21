@@ -280,7 +280,14 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
     return { node: null, sx, sy, world: pt };
   }
 
+  function stopPointerInteraction() {
+    dragNode = null;
+    isPanning = false;
+    if (tooltip) tooltip.hidden = true;
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const hit = hitNode(e.clientX, e.clientY);
     dragMoved = false;
     if (hit.node && !hit.node.fixed) {
@@ -332,9 +339,13 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
 
   canvas.addEventListener('pointerleave', () => {
     hoverNode = null;
-    dragNode = null;
-    isPanning = false;
-    if (tooltip) tooltip.hidden = true;
+    stopPointerInteraction();
+  });
+
+  // Browser takes over the gesture (e.g. touch scroll) -> release drag/pan state.
+  canvas.addEventListener('pointercancel', () => {
+    hoverNode = null;
+    stopPointerInteraction();
   });
 
   canvas.addEventListener('wheel', (e) => {

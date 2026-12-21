@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=20261221-v17">
+  <link rel="stylesheet" href="interaction.css?v=20261221-v17">
 </head>
 <body>
   <!-- Subtle Linear/Vercel Top Horizon Light -->
@@ -139,7 +140,7 @@
     <section class="hero-stage" id="hero-band">
       <div class="hero-badge">
         <span class="live-dot"></span>
-        <span id="hero-sync-status">VIBE.KB · 实时资讯同步中...</span>
+        <span id="hero-sync-status">VIBE.KB · 个人 Vibe Coding 知识工作室</span>
       </div>
       <h1 class="hero-title">
         为 Vibe Coding 而生的<br>
@@ -166,21 +167,21 @@
       </div>
 
       <!-- Subtle Linear Glass Stats Strip -->
-      <div class="hero-stats-strip" id="hero-metrics">
+      <div class="hero-stats-strip" id="hero-metrics" aria-busy="true">
         <button type="button" class="h-stat" data-view="skills">
-          <strong id="stat-skills">0</strong><span>Agent Skills</span>
+          <strong id="stat-skills" class="stat-pending" aria-label="加载中">—</strong><span>Agent Skills</span>
         </button>
         <span class="h-stat-sep"></span>
         <button type="button" class="h-stat" data-view="tools">
-          <strong id="stat-tools">0</strong><span>AI 工具雷达</span>
+          <strong id="stat-tools" class="stat-pending" aria-label="加载中">—</strong><span>AI 工具雷达</span>
         </button>
         <span class="h-stat-sep"></span>
         <button type="button" class="h-stat" data-view="notes">
-          <strong id="stat-notes">0</strong><span>工程笔记</span>
+          <strong id="stat-notes" class="stat-pending" aria-label="加载中">—</strong><span>工程笔记</span>
         </button>
         <span class="h-stat-sep"></span>
         <button type="button" class="h-stat" data-view="news">
-          <strong id="stat-news">0</strong><span>实时资讯</span>
+          <strong id="stat-news" class="stat-pending" aria-label="加载中">—</strong><span>实时资讯</span>
         </button>
       </div>
 
@@ -296,7 +297,7 @@
       <div class="section-head">
         <div>
           <h2 class="section-title">全球 AI 与科技动态</h2>
-          <p class="section-sub" id="news-status-line">正在同步实时资讯...</p>
+          <p class="section-sub" id="news-status-line">正在加载最新资讯…</p>
         </div>
         <div class="section-controls news-controls">
           <div class="inline-search">
@@ -320,7 +321,12 @@
         <div class="news-topics-bar" id="news-topics-bar" hidden></div>
       </div>
 
-      <div class="news-feed" id="grid-news"></div>
+      <div class="news-feed" id="grid-news" aria-busy="true">
+        <div class="news-skeleton"><div class="skel-line w40"></div><div class="skel-line w85"></div><div class="skel-line w65"></div></div>
+        <div class="news-skeleton"><div class="skel-line w40"></div><div class="skel-line w85"></div><div class="skel-line w65"></div></div>
+        <div class="news-skeleton"><div class="skel-line w40"></div><div class="skel-line w85"></div><div class="skel-line w65"></div></div>
+        <div class="news-skeleton"><div class="skel-line w40"></div><div class="skel-line w85"></div><div class="skel-line w65"></div></div>
+      </div>
 
       <div class="news-more-wrap" id="news-more-wrap" hidden>
         <button class="btn-glass" id="news-load-more" type="button">查看更多资讯</button>
@@ -763,6 +769,7 @@
         <div class="sc-row"><span>锻造台 / 闪卡 / 工具箱</span><div><kbd>F</kbd> <kbd>R</kbd> <kbd>B</kbd></div></div>
         <div class="sc-row"><span>架构图 / 看板 / 返回首页</span><div><kbd>D</kbd> <kbd>K</kbd> <kbd>H</kbd></div></div>
       </div>
+      <p class="sc-touch-hint">触屏设备没有键盘？点顶部「实验室」菜单可进入全部模块；看板卡片用「上一步 / 开始做」按钮移动；画布与图谱用缩放、重置视角按钮操作。</p>
     </div>
   </div>
 

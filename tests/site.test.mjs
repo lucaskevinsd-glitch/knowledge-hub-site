@@ -189,3 +189,94 @@ test('spatial canvas bezier wire path & local RAG semantic retrieval', () => {
   assert.equal(res.citations[0].key, 'note:1');
   assert.ok(res.answer.includes('[1] Linear 深色 UI 视觉规范'));
 });
+
+import { APP_VIEWS, resolveShortcut, parseHashRoute } from '../js/shortcuts.js';
+
+test('keyboard shortcuts: browser combos, IME, inputs, modals and drawer are respected', () => {
+  // Bare key opens a view.
+  assert.deepEqual(resolveShortcut({ key: 'c' }), { type: 'view', view: 'canvas', preventDefault: true });
+  assert.equal(resolveShortcut({ key: '?' , shiftKey: true }).type, 'open-shortcuts');
+
+  // Browser/OS combos must never be hijacked (Ctrl+C copy, Ctrl+R reload, Ctrl+F find...).
+  for (const key of ['c', 'r', 'f', 'p', 's', 'd', 'b', 't', 'h', 'g', 'n', 'q']) {
+    assert.equal(resolveShortcut({ key, ctrlKey: true }), null, `Ctrl+${key} should pass through`);
+    assert.equal(resolveShortcut({ key, metaKey: true }), null, `Cmd+${key} should pass through`);
+    assert.equal(resolveShortcut({ key, altKey: true }), null, `Alt+${key} should pass through`);
+  }
+  // Ctrl/Cmd+K is the one combo we own: it toggles the command palette.
+  assert.equal(resolveShortcut({ key: 'k', ctrlKey: true }).type, 'open-palette');
+  assert.equal(resolveShortcut({ key: 'K', metaKey: true, inInput: true }).type, 'open-palette');
+  assert.equal(resolveShortcut({ key: 'k', ctrlKey: true, paletteOpen: true }).type, 'close-palette');
+
+  // IME composition, text inputs and open modals swallow shortcuts.
+  assert.equal(resolveShortcut({ key: 'c', isComposing: true }), null);
+  assert.equal(resolveShortcut({ key: 'c', inInput: true }), null);
+  assert.equal(resolveShortcut({ key: 'c', modalOpen: true }), null);
+  assert.equal(resolveShortcut({ key: 'n', modalOpen: true }), null);
+  assert.equal(resolveShortcut({ key: 'Escape', modalOpen: true }).type, 'escape');
+
+  // Drawer: arrows navigate only when available; other bare keys do nothing.
+  assert.equal(resolveShortcut({ key: 'ArrowLeft', drawerOpen: true, canDrawerPrev: true }).type, 'drawer-prev');
+  assert.equal(resolveShortcut({ key: 'ArrowRight', drawerOpen: true, canDrawerNext: false }), null);
+  assert.equal(resolveShortcut({ key: 'c', drawerOpen: true }), null);
+});
+
+test('hash routing round-trips every app view, including the spatial canvas', () => {
+  assert.ok(APP_VIEWS.includes('canvas'));
+  for (const view of APP_VIEWS) {
+    assert.deepEqual(parseHashRoute(`#/${view}`), { type: 'view', view });
+  }
+  assert.deepEqual(parseHashRoute('#/canvas'), { type: 'view', view: 'canvas' });
+  assert.deepEqual(parseHashRoute('#/category/AI'), { type: 'category', category: 'AI' });
+  assert.deepEqual(parseHashRoute('#/category/all'), { type: 'category', category: '全部' });
+  assert.deepEqual(parseHashRoute('#/category/%E7%A7%91%E6%8A%80'), { type: 'category', category: '科技' });
+  assert.deepEqual(parseHashRoute('#/unknown-view'), { type: 'view', view: 'overview' });
+  assert.deepEqual(parseHashRoute(''), { type: 'view', view: 'overview' });
+});
+
+import { emptyStateHtml, heroStatsModel } from '../js/ui-state.js';
+
+test('loading states never show fake zeros; empty states are actionable and escaped', () => {
+  // Before any data arrives every counter is a pending placeholder, not 0.
+  const loading = heroStatsModel({});
+  assert.equal(loading.pending, true);
+  assert.ok(loading.items.every(i => i.pending && i.value === null && !i.hidden));
+
+  // Knowledge loaded but news still loading: 3 real numbers + 1 placeholder.
+  const partial = heroStatsModel({ knowledgeLoaded: true, counts: { skills: 7, tools: 9, notes: 12, news: 80 } });
+  assert.equal(partial.pending, true);
+  assert.deepEqual(partial.items.map(i => [i.id, i.value, i.pending, i.hidden]), [
+    ['skills', 7, false, false],
+    ['tools', 9, false, false],
+    ['notes', 12, false, false],
+    ['news', null, true, false]
+  ]);
+
+  // Knowledge request failed: hide knowledge counters instead of showing 0.
+  const failed = heroStatsModel({ knowledgeError: true, newsLoaded: true, counts: { news: 80 } });
+  assert.equal(failed.error, true);
+  assert.equal(failed.pending, false);
+  assert.deepEqual(failed.items.map(i => [i.id, i.hidden]), [
+    ['skills', true], ['tools', true], ['notes', true], ['news', false]
+  ]);
+
+  // Everything ready, including legitimate zero counts.
+  const ready = heroStatsModel({ knowledgeLoaded: true, newsLoaded: true, counts: { skills: 0, tools: 2, notes: 3, news: 4 } });
+  assert.equal(ready.pending, false);
+  assert.equal(ready.items[0].value, 0);
+  assert.equal(ready.items[0].pending, false);
+
+  const html = emptyStateHtml({
+    title: '没有 <匹配> 的笔记',
+    desc: '试试清空搜索 & 重试',
+    actions: [
+      { label: '重新加载', action: 'retry-knowledge', primary: true },
+      { label: '去锻造台', view: 'forge' }
+    ]
+  });
+  assert.ok(html.includes('没有 &lt;匹配&gt; 的笔记'));
+  assert.ok(html.includes('data-empty-action="retry-knowledge"'));
+  assert.ok(html.includes('data-view="forge"'));
+  assert.ok(html.includes('role="status"'));
+  assert.ok(!html.includes('<匹配>'));
+});
