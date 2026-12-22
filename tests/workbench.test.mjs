@@ -17,7 +17,9 @@ import {
   relationTone,
   CONSTELLATION_MAX_NODES,
   pushTrail,
-  computeWorkbenchHealth
+  computeWorkbenchHealth,
+  WORKBENCH_PAGE_SIZE,
+  formatFeedCount
 } from '../js/workbench-model.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -221,6 +223,29 @@ test('inspector wires interactive relation constellation with accessible nodes a
   assert.match(css, /\.wb-cnode-label\s*\{[^}]*text-overflow:\s*ellipsis/s);
 });
 
+test('formatFeedCount reports true totals and filterWorkbenchItems paginates via limit', () => {
+  assert.equal(WORKBENCH_PAGE_SIZE, 50);
+  assert.equal(formatFeedCount({ shown: 50, total: 50, query: '' }), '50 条可用');
+  assert.equal(formatFeedCount({ shown: 50, total: 213, query: '' }), '已显示 50 / 213 条');
+  assert.equal(formatFeedCount({ shown: 12, total: 12, query: 'css' }), '命中 12 条');
+  assert.equal(formatFeedCount({ shown: 12, total: 87, query: 'css' }), '命中 87 条');
+  assert.equal(formatFeedCount({}), '0 条可用');
+
+  const many = Array.from({ length: 130 }, (_, i) => ({
+    _key: `note:n-${i}`,
+    _kind: 'note',
+    title: `笔记 ${i}`,
+    desc: '批量分页测试',
+    tags: ['批量'],
+    content: `正文 ${i}`
+  }));
+  const page1 = filterWorkbenchItems(many, { scope: 'all', limit: WORKBENCH_PAGE_SIZE });
+  const all = filterWorkbenchItems(many, { scope: 'all', limit: Number.MAX_SAFE_INTEGER });
+  assert.equal(page1.length, 50);
+  assert.equal(all.length, 130);
+  assert.equal(new Set([...page1, ...all.slice(50)].map(h => h.item._key)).size, 130);
+});
+
 test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
@@ -247,4 +272,13 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(sw.includes('./workbench.css'));
   assert.ok(sw.includes('./js/workbench.js'));
   assert.ok(sw.includes('./js/workbench-model.js'));
+
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  assert.ok(js.includes('formatFeedCount'));
+  assert.ok(js.includes('data-wb-load-more'));
+  assert.ok(js.includes('WORKBENCH_PAGE_SIZE'));
+  assert.ok(css.includes('.wb-load-more'));
+  assert.ok(css.includes('.wb-feed-more'));
+  assert.ok(html.includes('v=20261222-v24'));
+  assert.ok(sw.includes('vibekb-studio-v24'));
 });

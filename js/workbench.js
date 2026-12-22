@@ -18,6 +18,8 @@ import {
   computeConstellationLayout,
   formatConstellationReadout,
   stepSelectionKey,
+  WORKBENCH_PAGE_SIZE,
+  formatFeedCount,
   pushTrail
 } from './workbench-model.js';
 
@@ -74,6 +76,7 @@ export function createWorkbench({
     tag: '',
     query: '',
     savedOnly: false,
+    feedLimit: WORKBENCH_PAGE_SIZE,
     selectedKey: null,
     activeTab: 'inspect', // 'inspect' | 'prompt' | 'rag'
     trail: [],
@@ -196,7 +199,7 @@ export function createWorkbench({
     }).join('');
   }
 
-  function renderFeed(hits, selectedItem) {
+  function renderFeed(hits, selectedItem, total = hits.length) {
     if (!els.feedList) return;
     if (hasKnowledgeError() && wbState.scope !== 'news') {
       if (els.feedCount) els.feedCount.textContent = '加载失败';
@@ -217,9 +220,11 @@ export function createWorkbench({
     }
 
     if (els.feedCount) {
-      els.feedCount.textContent = wbState.query.trim()
-        ? `命中 ${hits.length} 条`
-        : `${hits.length} 条可用`;
+      els.feedCount.textContent = formatFeedCount({
+        shown: hits.length,
+        total,
+        query: wbState.query
+      });
     }
 
     if (!hits.length) {
@@ -251,7 +256,13 @@ export function createWorkbench({
         `<p class="wb-item-desc">${descHtml}</p>` +
         (tags.length ? `<div class="wb-item-tags">${tags.map(t => `<span class="wb-item-tag">${escapeHtml(t)}</span>`).join('')}</div>` : '') +
       `</article>`;
-    }).join('');
+    }).join('') + (total > hits.length
+      ? `<div class="wb-feed-more">` +
+          `<button type="button" class="wb-load-more" data-wb-load-more="true">` +
+            `加载更多 <span class="wb-load-more-rest">剩余 ${total - hits.length} 条</span>` +
+          `</button>` +
+        `</div>`
+      : '');
   }
 
   function renderConstellation(selectedItem, related) {
@@ -479,22 +490,24 @@ export function createWorkbench({
 
   function render() {
     const allItems = getItems();
-    const hits = filterWorkbenchItems(allItems, {
+    const allHits = filterWorkbenchItems(allItems, {
       scope: wbState.scope,
       tag: wbState.tag,
       query: wbState.query,
       savedOnly: wbState.savedOnly,
       isSavedFn: isSaved,
       searchFn: searchItems,
-      limit: 50
+      limit: Number.MAX_SAFE_INTEGER
     });
+    const totalHits = allHits.length;
+    const hits = allHits.slice(0, wbState.feedLimit);
     wbState.lastHits = hits;
     const selectedItem = getSelectedItem(allItems, hits);
 
     if (els.searchClear) els.searchClear.hidden = !wbState.query.trim();
     renderScopeBar(allItems);
     renderTagBar(allItems);
-    renderFeed(hits, selectedItem);
+    renderFeed(hits, selectedItem, totalHits);
     syncTabs();
     renderInspector(selectedItem, allItems);
     if (wbState.activeTab === 'prompt') renderPromptPanel();
@@ -515,12 +528,14 @@ export function createWorkbench({
   // Bind Workbench Events
   els.searchInput?.addEventListener('input', (e) => {
     wbState.query = e.target.value;
+    wbState.feedLimit = WORKBENCH_PAGE_SIZE;
     render();
   });
 
   els.searchInput?.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       wbState.query = '';
+      wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       els.searchInput.value = '';
       render();
       els.searchInput.blur();
@@ -538,6 +553,7 @@ export function createWorkbench({
 
   els.searchClear?.addEventListener('click', () => {
     wbState.query = '';
+    wbState.feedLimit = WORKBENCH_PAGE_SIZE;
     if (els.searchInput) els.searchInput.value = '';
     render();
     els.searchInput?.focus();
@@ -586,14 +602,26 @@ export function createWorkbench({
       wbState.tag = '';
       wbState.query = '';
       wbState.savedOnly = false;
+      wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       if (els.searchInput) els.searchInput.value = '';
       render();
+      return;
+    }
+
+    const loadMoreBtn = e.target.closest('[data-wb-load-more]');
+    if (loadMoreBtn) {
+      wbState.feedLimit += WORKBENCH_PAGE_SIZE;
+      render();
+      const nextBtn = els.feedList?.querySelector('[data-wb-load-more]');
+      if (nextBtn) nextBtn.focus?.();
+      else els.feedList?.querySelector('.wb-item:last-of-type')?.focus?.();
       return;
     }
 
     const savedOnlyBtn = e.target.closest('[data-wb-saved-only]');
     if (savedOnlyBtn) {
       wbState.savedOnly = !wbState.savedOnly;
+      wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       render();
       return;
     }
@@ -601,6 +629,7 @@ export function createWorkbench({
     const scopeBtn = e.target.closest('[data-wb-scope]');
     if (scopeBtn) {
       wbState.scope = scopeBtn.getAttribute('data-wb-scope');
+      wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       render();
       return;
     }
@@ -609,6 +638,7 @@ export function createWorkbench({
     if (tagBtn) {
       const nextTag = tagBtn.getAttribute('data-wb-tag');
       wbState.tag = wbState.tag === nextTag ? '' : nextTag;
+      wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       render();
       return;
     }

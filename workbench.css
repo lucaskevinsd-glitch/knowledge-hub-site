@@ -461,6 +461,42 @@
   gap: 8px;
 }
 
+.wb-feed-more {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 2px;
+}
+
+.wb-load-more {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--subtle-tint);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: border-color 0.16s, background 0.16s, color 0.16s;
+}
+
+.wb-load-more:hover,
+.wb-load-more:focus-visible {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.wb-load-more-rest {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 /* Right Inspector & Playground Pane */
 .wb-inspector-topbar {
   display: flex;

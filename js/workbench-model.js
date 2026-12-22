@@ -49,6 +49,22 @@ export function extractTopTags(items, limit = 8) {
     .map(([tag, count]) => ({ tag, count }));
 }
 
+export const WORKBENCH_PAGE_SIZE = 50;
+
+/**
+ * Human-readable feed counter for the live index header.
+ * Shows both the rendered slice and the real total when more hits exist,
+ * so the feed never claims "50 available" while 200+ items match.
+ */
+export function formatFeedCount({ shown = 0, total = shown, query = '' } = {}) {
+  const shownSafe = Math.max(0, Number(shown) || 0);
+  const totalSafe = Math.max(shownSafe, Number(total) || 0);
+  if (String(query || '').trim()) return `命中 ${totalSafe} 条`;
+  return totalSafe > shownSafe
+    ? `已显示 ${shownSafe} / ${totalSafe} 条`
+    : `${totalSafe} 条可用`;
+}
+
 export function filterWorkbenchItems(items, { scope = 'all', tag = '', query = '', savedOnly = false, isSavedFn = null, searchFn = null, limit = 40 } = {}) {
   const list = Array.isArray(items) ? items : [];
   let scoped = list.filter((item) => {
