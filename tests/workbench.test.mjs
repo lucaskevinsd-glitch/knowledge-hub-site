@@ -19,7 +19,9 @@ import {
   pushTrail,
   computeWorkbenchHealth,
   WORKBENCH_PAGE_SIZE,
-  formatFeedCount
+  formatFeedCount,
+  computeScopeCounts,
+  buildActiveFilterChips
 } from '../js/workbench-model.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -246,6 +248,49 @@ test('formatFeedCount reports true totals and filterWorkbenchItems paginates via
   assert.equal(new Set([...page1, ...all.slice(50)].map(h => h.item._key)).size, 130);
 });
 
+test('computeScopeCounts matches filterWorkbenchItems across tag, query, and savedOnly', () => {
+  const savedSet = new Set(['tool:cursor', 'news:1']);
+  const isSavedFn = k => savedSet.has(k);
+
+  const globalCounts = computeScopeCounts(SAMPLE_ITEMS, { isSavedFn, searchFn: searchItems });
+  assert.equal(globalCounts.all, 3);
+  assert.equal(globalCounts.skill, 2);
+  assert.equal(globalCounts.tool, 1);
+  assert.equal(globalCounts.news, 1);
+  assert.equal(globalCounts.saved, 2);
+
+  const savedCounts = computeScopeCounts(SAMPLE_ITEMS, { savedOnly: true, isSavedFn, searchFn: searchItems });
+  assert.equal(savedCounts.all, 2);
+  assert.equal(savedCounts.skill, 0);
+  assert.equal(savedCounts.tool, 1);
+  assert.equal(savedCounts.news, 1);
+  assert.equal(savedCounts.saved, 2);
+
+  const tagCounts = computeScopeCounts(SAMPLE_ITEMS, { tag: 'CSS', isSavedFn, searchFn: searchItems });
+  assert.equal(tagCounts.all, 2);
+  assert.equal(tagCounts.skill, 2);
+  assert.equal(tagCounts.tool, 0);
+  assert.equal(tagCounts.saved, 0);
+
+  const queryCounts = computeScopeCounts(SAMPLE_ITEMS, { query: 'Cloudflare', isSavedFn, searchFn: searchItems });
+  assert.equal(queryCounts.all, 1);
+  assert.equal(queryCounts.news, 1);
+  assert.equal(queryCounts.skill, 0);
+  assert.equal(queryCounts.saved, 1);
+});
+
+test('buildActiveFilterChips reflects active scope, savedOnly, tag, and trimmed query', () => {
+  assert.deepEqual(buildActiveFilterChips({}), []);
+  assert.deepEqual(buildActiveFilterChips({ scope: 'all', tag: '', query: '   ', savedOnly: false }), []);
+
+  const chips = buildActiveFilterChips({ scope: 'tool', tag: 'CSS', query: '  cursor  ', savedOnly: true });
+  assert.deepEqual(chips.map(c => c.kind), ['scope', 'savedOnly', 'tag', 'query']);
+  assert.equal(chips[0].label, '分类 · 工具');
+  assert.equal(chips[1].label, '★ 仅收藏');
+  assert.equal(chips[2].label, '#CSS');
+  assert.equal(chips[3].label, '搜索 · cursor');
+});
+
 test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
@@ -255,6 +300,7 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
     'wb-search-input',
     'wb-scope-bar',
     'wb-tag-bar',
+    'wb-active-filters',
     'wb-feed-list',
     'wb-panel-inspect',
     'wb-panel-prompt',
@@ -263,6 +309,7 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   ]) {
     assert.ok(html.includes(`id="${id}"`), `Missing workbench DOM #${id}`);
   }
+  assert.ok(html.includes('id="wb-feed-count" aria-live="polite"'));
   assert.ok(html.includes('workbench.css'));
   assert.ok(!html.includes('overview-anchor-bar'), 'Redundant overview-anchor-bar should be removed');
   assert.ok(css.includes('@media (max-width: 960px)'));
@@ -275,10 +322,15 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
 
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   assert.ok(js.includes('formatFeedCount'));
+  assert.ok(js.includes('computeScopeCounts'));
+  assert.ok(js.includes('buildActiveFilterChips'));
+  assert.ok(js.includes('data-wb-clear-filter'));
   assert.ok(js.includes('data-wb-load-more'));
   assert.ok(js.includes('WORKBENCH_PAGE_SIZE'));
   assert.ok(css.includes('.wb-load-more'));
   assert.ok(css.includes('.wb-feed-more'));
-  assert.ok(html.includes('v=20261222-v24'));
-  assert.ok(sw.includes('vibekb-studio-v24'));
+  assert.ok(css.includes('.wb-active-filters'));
+  assert.ok(css.includes('.wb-scope-pill.is-zero'));
+  assert.ok(html.includes('v=20261222-v25'));
+  assert.ok(sw.includes('vibekb-studio-v25'));
 });

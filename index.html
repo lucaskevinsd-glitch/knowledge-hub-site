@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261222-v24">
-  <link rel="stylesheet" href="interaction.css?v=20261222-v24">
-  <link rel="stylesheet" href="workbench.css?v=20261222-v24">
+  <link rel="stylesheet" href="style.css?v=20261222-v25">
+  <link rel="stylesheet" href="interaction.css?v=20261222-v25">
+  <link rel="stylesheet" href="workbench.css?v=20261222-v25">
 </head>
 <body>
   <!-- Subtle Linear/Vercel Top Horizon Light -->
@@ -198,9 +198,10 @@
           <div class="wb-feed-head">
             <div class="wb-feed-head-row">
               <span class="panel-kicker">LIVE INDEX · 实时索引</span>
-              <span class="mono-dim" id="wb-feed-count">加载中…</span>
+              <span class="mono-dim" id="wb-feed-count" aria-live="polite">加载中…</span>
             </div>
             <div class="wb-tag-bar" id="wb-tag-bar"></div>
+            <div class="wb-active-filters" id="wb-active-filters" role="region" aria-label="当前已启用筛选" hidden></div>
           </div>
           <div class="wb-feed-list" id="wb-feed-list"></div>
         </aside>
@@ -871,7 +872,7 @@
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261222-v24"></script>
-  <script type="module" src="js/ui-polish.js?v=20261222-v24"></script>
+  <script type="module" src="js/app.js?v=20261222-v25"></script>
+  <script type="module" src="js/ui-polish.js?v=20261222-v25"></script>
 </body>
 </html>

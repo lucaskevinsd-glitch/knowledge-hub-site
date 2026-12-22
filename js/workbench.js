@@ -20,6 +20,8 @@ import {
   stepSelectionKey,
   WORKBENCH_PAGE_SIZE,
   formatFeedCount,
+  computeScopeCounts,
+  buildActiveFilterChips,
   pushTrail
 } from './workbench-model.js';
 
@@ -93,6 +95,7 @@ export function createWorkbench({
     searchClear: root.querySelector('#wb-search-clear'),
     scopeBar: root.querySelector('#wb-scope-bar'),
     tagBar: root.querySelector('#wb-tag-bar'),
+    activeFilters: root.querySelector('#wb-active-filters'),
     feedCount: root.querySelector('#wb-feed-count'),
     feedList: root.querySelector('#wb-feed-list'),
     inspectorTabs: root.querySelectorAll('[data-wb-tab]'),
@@ -159,28 +162,54 @@ export function createWorkbench({
 
   function renderScopeBar(allItems) {
     if (!els.scopeBar) return;
-    const counts = {
-      all: allItems.filter(x => x._kind !== 'news').length,
-      skill: allItems.filter(x => x._kind === 'skill').length,
-      tool: allItems.filter(x => x._kind === 'tool').length,
-      note: allItems.filter(x => x._kind === 'note').length,
-      project: allItems.filter(x => x._kind === 'project').length,
-      news: allItems.filter(x => x._kind === 'news').length
-    };
-    const savedCount = allItems.filter(x => isSaved(x._key)).length;
+    const hasNarrowingFilter = Boolean(wbState.savedOnly || wbState.tag || wbState.query.trim());
+    const counts = computeScopeCounts(allItems, {
+      tag: wbState.tag,
+      query: wbState.query,
+      savedOnly: wbState.savedOnly,
+      isSavedFn: isSaved,
+      searchFn: searchItems
+    });
     const scopeHtml = WORKBENCH_SCOPES.map((s) => {
       const active = wbState.scope === s.id;
       const count = counts[s.id] ?? 0;
-      return `<button type="button" class="wb-scope-pill${active ? ' is-active' : ''}" data-wb-scope="${s.id}" aria-pressed="${active}">` +
+      const zeroCls = hasNarrowingFilter && count === 0 ? ' is-zero' : '';
+      return `<button type="button" class="wb-scope-pill${active ? ' is-active' : ''}${zeroCls}" data-wb-scope="${s.id}" aria-pressed="${active}">` +
         `<span>${escapeHtml(s.label)}</span>` +
         `<span class="wb-scope-count">${count}</span>` +
       `</button>`;
     }).join('');
-    const savedPill = `<button type="button" class="wb-scope-pill wb-saved-pill${wbState.savedOnly ? ' is-active' : ''}" data-wb-saved-only="true" aria-pressed="${wbState.savedOnly}" title="仅看已收藏条目">` +
+    const savedZeroCls = (wbState.tag || wbState.query.trim()) && counts.saved === 0 ? ' is-zero' : '';
+    const savedPill = `<button type="button" class="wb-scope-pill wb-saved-pill${wbState.savedOnly ? ' is-active' : ''}${savedZeroCls}" data-wb-saved-only="true" aria-pressed="${wbState.savedOnly}" title="仅看已收藏条目">` +
       `<span>★ 收藏</span>` +
-      `<span class="wb-scope-count">${savedCount}</span>` +
+      `<span class="wb-scope-count">${counts.saved}</span>` +
     `</button>`;
     els.scopeBar.innerHTML = scopeHtml + savedPill;
+  }
+
+  function renderActiveFilters() {
+    if (!els.activeFilters) return;
+    const chips = buildActiveFilterChips(wbState);
+    if (!chips.length) {
+      els.activeFilters.hidden = true;
+      els.activeFilters.innerHTML = '';
+      return;
+    }
+    els.activeFilters.hidden = false;
+    const chipsHtml = chips.map((chip) =>
+      `<button type="button" class="wb-active-chip" data-wb-clear-filter="${escapeHtml(chip.kind)}" aria-label="${escapeHtml(chip.ariaLabel)}">` +
+        `<span class="wb-active-chip-label">${escapeHtml(chip.label)}</span>` +
+        `<span class="wb-active-chip-x" aria-hidden="true">×</span>` +
+      `</button>`
+    ).join('');
+    const resetHtml = chips.length >= 2
+      ? `<button type="button" class="wb-active-reset" data-wb-reset="true">清空全部</button>`
+      : '';
+    els.activeFilters.innerHTML = chipsHtml + resetHtml;
+  }
+
+  function resetFeedScroll() {
+    if (els.feedList) els.feedList.scrollTop = 0;
   }
 
   function renderTagBar(allItems) {
@@ -507,6 +536,7 @@ export function createWorkbench({
     if (els.searchClear) els.searchClear.hidden = !wbState.query.trim();
     renderScopeBar(allItems);
     renderTagBar(allItems);
+    renderActiveFilters();
     renderFeed(hits, selectedItem, totalHits);
     syncTabs();
     renderInspector(selectedItem, allItems);
@@ -529,6 +559,7 @@ export function createWorkbench({
   els.searchInput?.addEventListener('input', (e) => {
     wbState.query = e.target.value;
     wbState.feedLimit = WORKBENCH_PAGE_SIZE;
+    resetFeedScroll();
     render();
   });
 
@@ -537,6 +568,7 @@ export function createWorkbench({
       wbState.query = '';
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       els.searchInput.value = '';
+      resetFeedScroll();
       render();
       els.searchInput.blur();
     } else if (e.key === 'ArrowDown') {
@@ -555,6 +587,7 @@ export function createWorkbench({
     wbState.query = '';
     wbState.feedLimit = WORKBENCH_PAGE_SIZE;
     if (els.searchInput) els.searchInput.value = '';
+    resetFeedScroll();
     render();
     els.searchInput?.focus();
   });
@@ -604,6 +637,23 @@ export function createWorkbench({
       wbState.savedOnly = false;
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       if (els.searchInput) els.searchInput.value = '';
+      resetFeedScroll();
+      render();
+      return;
+    }
+
+    const clearFilterBtn = e.target.closest('[data-wb-clear-filter]');
+    if (clearFilterBtn) {
+      const kind = clearFilterBtn.getAttribute('data-wb-clear-filter');
+      if (kind === 'scope') wbState.scope = 'all';
+      else if (kind === 'savedOnly') wbState.savedOnly = false;
+      else if (kind === 'tag') wbState.tag = '';
+      else if (kind === 'query') {
+        wbState.query = '';
+        if (els.searchInput) els.searchInput.value = '';
+      }
+      wbState.feedLimit = WORKBENCH_PAGE_SIZE;
+      resetFeedScroll();
       render();
       return;
     }
@@ -622,6 +672,7 @@ export function createWorkbench({
     if (savedOnlyBtn) {
       wbState.savedOnly = !wbState.savedOnly;
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
+      resetFeedScroll();
       render();
       return;
     }
@@ -630,6 +681,7 @@ export function createWorkbench({
     if (scopeBtn) {
       wbState.scope = scopeBtn.getAttribute('data-wb-scope');
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
+      resetFeedScroll();
       render();
       return;
     }
@@ -639,6 +691,7 @@ export function createWorkbench({
       const nextTag = tagBtn.getAttribute('data-wb-tag');
       wbState.tag = wbState.tag === nextTag ? '' : nextTag;
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
+      resetFeedScroll();
       render();
       return;
     }
