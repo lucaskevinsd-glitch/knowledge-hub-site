@@ -22,6 +22,10 @@ import {
   formatFeedCount,
   computeScopeCounts,
   buildActiveFilterChips,
+  WORKBENCH_SORT_MODES,
+  sortWorkbenchHits,
+  parseWorkbenchState,
+  mergeWorkbenchUrl,
   pushTrail
 } from './workbench-model.js';
 
@@ -78,6 +82,7 @@ export function createWorkbench({
     tag: '',
     query: '',
     savedOnly: false,
+    sort: 'relevance',
     feedLimit: WORKBENCH_PAGE_SIZE,
     selectedKey: null,
     activeTab: 'inspect', // 'inspect' | 'prompt' | 'rag'
@@ -90,6 +95,20 @@ export function createWorkbench({
     ragResult: null
   };
 
+  // Hydrate the view from shareable URL params (?wbs=…#/route preserved).
+  let pendingSelectedKey = null;
+  if (typeof window !== 'undefined' && window.location) {
+    const initial = parseWorkbenchState(window.location.search);
+    wbState.scope = initial.scope;
+    wbState.tag = initial.tag;
+    wbState.query = initial.query;
+    wbState.savedOnly = initial.savedOnly;
+    wbState.sort = initial.sort;
+    wbState.activeTab = initial.tab;
+    pendingSelectedKey = initial.selectedKey || null;
+    if (pendingSelectedKey) wbState.selectedKey = pendingSelectedKey;
+  }
+
   const els = {
     searchInput: root.querySelector('#wb-search-input'),
     searchClear: root.querySelector('#wb-search-clear'),
@@ -98,6 +117,8 @@ export function createWorkbench({
     activeFilters: root.querySelector('#wb-active-filters'),
     feedCount: root.querySelector('#wb-feed-count'),
     feedList: root.querySelector('#wb-feed-list'),
+    sortSelect: root.querySelector('#wb-sort-select'),
+    copyLinkBtn: root.querySelector('#wb-copy-link'),
     inspectorTabs: root.querySelectorAll('[data-wb-tab]'),
     panelInspect: root.querySelector('#wb-panel-inspect'),
     panelPrompt: root.querySelector('#wb-panel-prompt'),
@@ -122,6 +143,18 @@ export function createWorkbench({
       const exact = allItems.find(x => x._key === wbState.selectedKey);
       if (exact) return exact;
     }
+    // A deep-linked item (e.g. a news entry) may arrive after the first render:
+    // keep waiting for it instead of overwriting the pending key with a fallback.
+    if (pendingSelectedKey) {
+      const pending = allItems.find(x => x._key === pendingSelectedKey);
+      if (pending) {
+        wbState.selectedKey = pending._key;
+        pendingSelectedKey = null;
+        if (!wbState.trail.length) wbState.trail = pushTrail(wbState.trail, pending);
+        return pending;
+      }
+      return filteredHits[0]?.item || allItems.find(x => x._kind === 'skill') || allItems[0] || null;
+    }
     const first = filteredHits[0]?.item || allItems.find(x => x._kind === 'skill') || allItems[0] || null;
     if (first) {
       wbState.selectedKey = first._key;
@@ -130,11 +163,46 @@ export function createWorkbench({
     return first;
   }
 
+  function syncUrl() {
+    if (typeof window === 'undefined' || !window.location || !window.history?.replaceState) return;
+    try {
+      const next = mergeWorkbenchUrl(window.location.href, {
+        scope: wbState.scope,
+        tag: wbState.tag,
+        query: wbState.query,
+        savedOnly: wbState.savedOnly,
+        sort: wbState.sort,
+        selectedKey: wbState.selectedKey,
+        tab: wbState.activeTab
+      });
+      if (next !== window.location.href) window.history.replaceState(window.history.state, '', next);
+    } catch {
+      // URL sync is a progressive enhancement; never break rendering over it.
+    }
+  }
+
+  function applyStateFromUrl() {
+    if (typeof window === 'undefined' || !window.location) return;
+    const next = parseWorkbenchState(window.location.search);
+    wbState.scope = next.scope;
+    wbState.tag = next.tag;
+    wbState.query = next.query;
+    wbState.savedOnly = next.savedOnly;
+    wbState.sort = next.sort;
+    wbState.activeTab = next.tab;
+    wbState.feedLimit = WORKBENCH_PAGE_SIZE;
+    pendingSelectedKey = next.selectedKey || null;
+    if (pendingSelectedKey) wbState.selectedKey = pendingSelectedKey;
+    if (els.searchInput) els.searchInput.value = wbState.query;
+    render();
+  }
+
   function selectByKey(key, { switchToInspect = true } = {}) {
     const allItems = getItems();
     const found = allItems.find(x => x._key === key);
     if (!found) return false;
     wbState.selectedKey = found._key;
+    pendingSelectedKey = null;
     wbState.trail = pushTrail(wbState.trail, found);
     if (switchToInspect) wbState.activeTab = 'inspect';
     onBumpActivity?.(1);
@@ -145,6 +213,7 @@ export function createWorkbench({
   function setTab(tab) {
     wbState.activeTab = tab;
     syncTabs();
+    syncUrl();
     if (tab === 'prompt') renderPromptPanel();
     if (tab === 'rag') renderRagPanel();
   }
@@ -519,7 +588,7 @@ export function createWorkbench({
 
   function render() {
     const allItems = getItems();
-    const allHits = filterWorkbenchItems(allItems, {
+    const rawHits = filterWorkbenchItems(allItems, {
       scope: wbState.scope,
       tag: wbState.tag,
       query: wbState.query,
@@ -528,12 +597,14 @@ export function createWorkbench({
       searchFn: searchItems,
       limit: Number.MAX_SAFE_INTEGER
     });
-    const totalHits = allHits.length;
-    const hits = allHits.slice(0, wbState.feedLimit);
+    const sortedHits = sortWorkbenchHits(rawHits, wbState.sort);
+    const totalHits = sortedHits.length;
+    const hits = sortedHits.slice(0, wbState.feedLimit);
     wbState.lastHits = hits;
     const selectedItem = getSelectedItem(allItems, hits);
 
     if (els.searchClear) els.searchClear.hidden = !wbState.query.trim();
+    if (els.sortSelect) els.sortSelect.value = wbState.sort;
     renderScopeBar(allItems);
     renderTagBar(allItems);
     renderActiveFilters();
@@ -542,6 +613,7 @@ export function createWorkbench({
     renderInspector(selectedItem, allItems);
     if (wbState.activeTab === 'prompt') renderPromptPanel();
     if (wbState.activeTab === 'rag') renderRagPanel();
+    syncUrl();
   }
 
   function stepFeedSelection(delta, { focusItem = false } = {}) {
@@ -596,6 +668,25 @@ export function createWorkbench({
     wbState.activePromptId = e.target.value;
     renderPromptPanel();
   });
+
+  els.sortSelect?.addEventListener('change', (e) => {
+    wbState.sort = WORKBENCH_SORT_MODES.some(m => m.id === e.target.value) ? e.target.value : 'relevance';
+    wbState.feedLimit = WORKBENCH_PAGE_SIZE;
+    render();
+    els.feedList?.querySelector('.wb-item.is-selected')?.scrollIntoView?.({ block: 'nearest' });
+  });
+
+  const copyViewLink = () => {
+    const href = typeof window !== 'undefined' && window.location ? window.location.href : '';
+    if (!href) return;
+    if (typeof onCopy === 'function') onCopy(href, '已复制当前视图链接');
+    else navigator.clipboard?.writeText(href).then(() => onToast?.('已复制当前视图链接')).catch(() => {});
+  };
+  els.copyLinkBtn?.addEventListener('click', copyViewLink);
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('popstate', applyStateFromUrl);
+  }
 
   els.promptVars?.addEventListener('input', (e) => {
     const varName = e.target.getAttribute('data-wb-var');
@@ -812,6 +903,8 @@ export function createWorkbench({
     const entering = e.relatedTarget?.closest?.('[data-wb-constellation-key]');
     if (!entering) setConstellationFocus(null);
   });
+
+  if (els.searchInput && wbState.query) els.searchInput.value = wbState.query;
 
   render();
 

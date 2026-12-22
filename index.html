@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="UTF-8">
@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261222-v25">
-  <link rel="stylesheet" href="interaction.css?v=20261222-v25">
-  <link rel="stylesheet" href="workbench.css?v=20261222-v25">
+  <link rel="stylesheet" href="style.css?v=20261222-v26">
+  <link rel="stylesheet" href="interaction.css?v=20261222-v26">
+  <link rel="stylesheet" href="workbench.css?v=20261222-v26">
 </head>
 <body>
   <!-- Subtle Linear/Vercel Top Horizon Light -->
@@ -197,8 +197,21 @@
         <aside class="wb-pane wb-feed-pane" aria-label="知识流列表">
           <div class="wb-feed-head">
             <div class="wb-feed-head-row">
-              <span class="panel-kicker">LIVE INDEX · 实时索引</span>
-              <span class="mono-dim" id="wb-feed-count" aria-live="polite">加载中…</span>
+              <div class="wb-feed-head-meta">
+                <span class="panel-kicker">LIVE INDEX · 实时索引</span>
+                <span class="mono-dim" id="wb-feed-count" aria-live="polite">加载中…</span>
+              </div>
+              <div class="wb-feed-head-tools">
+                <label class="wb-sort-field" title="调整左侧索引排序方式">
+                  <span class="wb-sort-label">排序</span>
+                  <select class="wb-sort-select" id="wb-sort-select" aria-label="排序方式">
+                    <option value="relevance">相关度</option>
+                    <option value="newest">最新</option>
+                    <option value="title">标题</option>
+                  </select>
+                </label>
+                <button type="button" class="wb-copy-link" id="wb-copy-link" title="复制当前筛选、排序与选中条目的视图链接">复制链接</button>
+              </div>
             </div>
             <div class="wb-tag-bar" id="wb-tag-bar"></div>
             <div class="wb-active-filters" id="wb-active-filters" role="region" aria-label="当前已启用筛选" hidden></div>
@@ -872,7 +885,7 @@
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261222-v25"></script>
-  <script type="module" src="js/ui-polish.js?v=20261222-v25"></script>
+  <script type="module" src="js/app.js?v=20261222-v26"></script>
+  <script type="module" src="js/ui-polish.js?v=20261222-v26"></script>
 </body>
 </html>
