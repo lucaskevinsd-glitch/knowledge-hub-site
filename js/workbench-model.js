@@ -418,6 +418,74 @@ export function resolveFeedNavigation(hits, currentKey, key, { pageSize = FEED_N
   return null;
 }
 
+export const SEARCH_HISTORY_MAX = 8;
+export const SEARCH_DEBOUNCE_MS = 120;
+
+/**
+ * Clean and cap a list of recent search queries (trimmed, collapsed spaces,
+ * case-insensitive dedupe, newest first).
+ */
+export function normalizeSearchHistory(list, max = SEARCH_HISTORY_MAX) {
+  const limit = Math.max(1, Number(max) || SEARCH_HISTORY_MAX);
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(list) ? list : []) {
+    const q = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    if (!q) continue;
+    const k = q.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(q);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Record a committed search query as the newest history entry.
+ * Typing refinements coalesce with the newest entry while it is still a prefix
+ * ("Clau" → "Claude" → "Claude Code" leaves a single entry); re-running an older
+ * query moves it back to the front.
+ */
+export function pushSearchHistory(history, query, max = SEARCH_HISTORY_MAX) {
+  const limit = Math.max(1, Number(max) || SEARCH_HISTORY_MAX);
+  const q = String(query == null ? '' : query).replace(/\s+/g, ' ').trim();
+  const list = normalizeSearchHistory(history, limit);
+  if (!q) return list;
+  const k = q.toLowerCase();
+  const newest = list[0];
+  if (newest && newest.toLowerCase() !== k && k.startsWith(newest.toLowerCase())) {
+    list.shift();
+  } else {
+    const idx = list.findIndex(x => x.toLowerCase() === k);
+    if (idx !== -1) list.splice(idx, 1);
+  }
+  list.unshift(q);
+  return list.slice(0, limit);
+}
+
+/** Remove one query from history (case-insensitive). */
+export function removeSearchHistory(history, query) {
+  const k = String(query == null ? '' : query).trim().toLowerCase();
+  if (!k) return normalizeSearchHistory(history);
+  return normalizeSearchHistory(history).filter(x => x.toLowerCase() !== k);
+}
+
+/** Parse persisted history defensively: bad JSON or non-arrays yield []. */
+export function parseSearchHistory(raw, max = SEARCH_HISTORY_MAX) {
+  if (Array.isArray(raw)) return normalizeSearchHistory(raw, max);
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  try {
+    return normalizeSearchHistory(JSON.parse(raw), max);
+  } catch {
+    return [];
+  }
+}
+
+export function serializeSearchHistory(list, max = SEARCH_HISTORY_MAX) {
+  return JSON.stringify(normalizeSearchHistory(list, max));
+}
+
 export function pushTrail(trail, item, max = 5) {
   if (!item || !item._key) return Array.isArray(trail) ? trail : [];
   const prev = Array.isArray(trail) ? trail : [];

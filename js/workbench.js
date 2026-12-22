@@ -26,6 +26,12 @@ import {
   mergeWorkbenchUrl,
   resolveFeedNavigation,
   FEED_NAV_PAGE,
+  SEARCH_DEBOUNCE_MS,
+  normalizeSearchHistory,
+  pushSearchHistory,
+  removeSearchHistory,
+  parseSearchHistory,
+  serializeSearchHistory,
   pushTrail
 } from './workbench-model.js';
 
@@ -77,6 +83,16 @@ export function createWorkbench({
     return { render() {}, selectByKey() {} };
   }
 
+  const SEARCH_HISTORY_KEY = 'vibekb_search_history_v1';
+  function loadSearchHistory() {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return [];
+      return parseSearchHistory(window.localStorage.getItem(SEARCH_HISTORY_KEY) || '');
+    } catch {
+      return [];
+    }
+  }
+
   const wbState = {
     scope: 'all',
     tag: '',
@@ -84,6 +100,7 @@ export function createWorkbench({
     savedOnly: false,
     sort: 'relevance',
     feedLimit: WORKBENCH_PAGE_SIZE,
+    searchHistory: loadSearchHistory(),
     selectedKey: null,
     activeTab: 'inspect', // 'inspect' | 'prompt' | 'rag'
     trail: [],
@@ -112,6 +129,7 @@ export function createWorkbench({
   const els = {
     searchInput: root.querySelector('#wb-search-input'),
     searchClear: root.querySelector('#wb-search-clear'),
+    searchHistory: root.querySelector('#wb-search-history'),
     scopeBar: root.querySelector('#wb-scope-bar'),
     tagBar: root.querySelector('#wb-tag-bar'),
     feedCount: root.querySelector('#wb-feed-count'),
@@ -180,8 +198,66 @@ export function createWorkbench({
     }
   }
 
+  let searchTimer = null;
+
+  function cancelPendingSearch() {
+    if (searchTimer) {
+      clearTimeout(searchTimer);
+      searchTimer = null;
+    }
+  }
+
+  function persistSearchHistory() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(SEARCH_HISTORY_KEY, serializeSearchHistory(wbState.searchHistory));
+      }
+    } catch {
+      // Storage can be unavailable (private mode / quota); history stays in memory.
+    }
+  }
+
+  function recordSearch(query) {
+    const q = String(query || '').trim();
+    if (q.length < 2) return;
+    const next = pushSearchHistory(wbState.searchHistory, q);
+    if (JSON.stringify(next) === JSON.stringify(wbState.searchHistory)) return;
+    wbState.searchHistory = next;
+    persistSearchHistory();
+  }
+
+  function renderSearchHistory() {
+    if (!els.searchHistory) return;
+    const history = wbState.searchHistory || [];
+    // Hidden while the user is typing or when there is nothing to recall.
+    if (!history.length || wbState.query.trim()) {
+      els.searchHistory.hidden = true;
+      els.searchHistory.innerHTML = '';
+      return;
+    }
+    els.searchHistory.hidden = false;
+    els.searchHistory.innerHTML =
+      `<span class="wb-search-history-label">最近搜索</span>` +
+      history.map((q) =>
+        `<span class="wb-search-history-item">` +
+          `<button type="button" class="wb-search-history-chip" data-wb-history-query="${escapeHtml(q)}" title="再次搜索：${escapeHtml(q)}">${escapeHtml(q)}</button>` +
+          `<button type="button" class="wb-search-history-remove" data-wb-history-remove="${escapeHtml(q)}" aria-label="移除搜索记录：${escapeHtml(q)}">×</button>` +
+        `</span>`
+      ).join('') +
+      `<button type="button" class="wb-search-history-clear" data-wb-history-clear="true" aria-label="清空全部搜索历史">清除记录</button>`;
+  }
+
+  function commitSearch({ record = true } = {}) {
+    cancelPendingSearch();
+    if (record) recordSearch(wbState.query);
+    wbState.feedLimit = WORKBENCH_PAGE_SIZE;
+    if (els.feedList) els.feedList.scrollTop = 0;
+    render();
+  }
+
   function applyStateFromUrl() {
     if (typeof window === 'undefined' || !window.location) return;
+    cancelPendingSearch();
     const next = parseWorkbenchState(window.location.search);
     wbState.scope = next.scope;
     wbState.tag = next.tag;
@@ -613,6 +689,7 @@ export function createWorkbench({
     renderScopeBar(allItems);
     renderTagBar(allItems);
     renderFeed(hits, selectedItem, totalHits);
+    renderSearchHistory();
     syncTabs();
     renderInspector(selectedItem, allItems);
     if (wbState.activeTab === 'prompt') renderPromptPanel();
@@ -658,11 +735,24 @@ export function createWorkbench({
   els.searchInput?.addEventListener('input', (e) => {
     wbState.query = e.target.value;
     wbState.feedLimit = WORKBENCH_PAGE_SIZE;
-    render();
+    if (els.searchClear) els.searchClear.hidden = !wbState.query.trim();
+    cancelPendingSearch();
+    if (!wbState.query.trim()) {
+      // Empty input: reveal recent searches right away; results render on commit.
+      renderSearchHistory();
+    } else if (els.searchHistory) {
+      els.searchHistory.hidden = true;
+    }
+    // Debounce the full workbench re-render while typing.
+    searchTimer = setTimeout(() => {
+      searchTimer = null;
+      commitSearch();
+    }, SEARCH_DEBOUNCE_MS);
   });
 
   els.searchInput?.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      cancelPendingSearch();
       wbState.query = '';
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       els.searchInput.value = '';
@@ -675,12 +765,15 @@ export function createWorkbench({
       e.preventDefault();
       stepFeedSelection(-1);
     } else if (e.key === 'Enter') {
+      // Flush a pending debounce so Enter always acts on what is typed.
+      if (searchTimer) commitSearch();
       const first = els.feedList?.querySelector('[data-wb-select]');
       if (first) selectByKey(first.getAttribute('data-wb-select'));
     }
   });
 
   els.searchClear?.addEventListener('click', () => {
+    cancelPendingSearch();
     wbState.query = '';
     wbState.feedLimit = WORKBENCH_PAGE_SIZE;
     if (els.searchInput) els.searchInput.value = '';
@@ -744,8 +837,37 @@ export function createWorkbench({
     const retryBtn = e.target.closest('[data-wb-retry]');
     if (retryBtn) { onRetryKnowledge?.(); return; }
 
+    const historyQueryBtn = e.target.closest('[data-wb-history-query]');
+    if (historyQueryBtn) {
+      const q = historyQueryBtn.getAttribute('data-wb-history-query') || '';
+      wbState.query = q;
+      if (els.searchInput) els.searchInput.value = q;
+      commitSearch();
+      els.searchInput?.focus?.();
+      return;
+    }
+
+    const historyRemoveBtn = e.target.closest('[data-wb-history-remove]');
+    if (historyRemoveBtn) {
+      wbState.searchHistory = removeSearchHistory(wbState.searchHistory, historyRemoveBtn.getAttribute('data-wb-history-remove') || '');
+      persistSearchHistory();
+      render();
+      els.searchInput?.focus?.();
+      return;
+    }
+
+    const historyClearBtn = e.target.closest('[data-wb-history-clear]');
+    if (historyClearBtn) {
+      wbState.searchHistory = [];
+      persistSearchHistory();
+      render();
+      els.searchInput?.focus?.();
+      return;
+    }
+
     const resetBtn = e.target.closest('[data-wb-reset]');
     if (resetBtn) {
+      cancelPendingSearch();
       wbState.scope = 'all';
       wbState.tag = '';
       wbState.query = '';
