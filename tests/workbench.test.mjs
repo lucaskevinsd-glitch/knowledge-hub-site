@@ -346,8 +346,24 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261222-v29'));
-  assert.ok(sw.includes('vibekb-studio-v29'));
+  assert.ok(html.includes('v=20261222-v30'));
+  assert.ok(sw.includes('vibekb-studio-v30'));
+  // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
+  assert.ok(html.includes('class="wb-command-strip"'));
+  assert.ok(html.includes('class="wb-search-kbd"'));
+  assert.ok(html.includes('class="topbar-icon-group"'));
+  assert.ok(css.includes('.wb-command-strip'));
+  assert.ok(css.includes('.wb-search-kbd'));
+  assert.ok(css.includes('.topbar-icon-group'));
+  assert.ok(css.includes('@media (max-width: 1180px)'));
+  // subtraction: duplicate metrics row, topbar search button, lab dock and inspector palette link are gone
+  assert.ok(!html.includes('wb-command-top'));
+  assert.ok(!html.includes('wb-metrics-strip'));
+  assert.ok(!html.includes('wb-lab-dock'));
+  assert.ok(!html.includes('wb-dock-shortcuts'));
+  assert.ok(!html.includes('id="cmd-trigger"'));
+  assert.ok(!html.includes('data-wb-goto="palette"'));
+  assert.ok(html.includes('id="hero-sync-status" class="sr-only"') || html.includes('class="sr-only" id="hero-sync-status"'));
 });
 
 test('sortWorkbenchHits supports relevance, newest, and locale title order without mutating input', () => {

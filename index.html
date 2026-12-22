@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261222-v29">
-  <link rel="stylesheet" href="interaction.css?v=20261222-v29">
-  <link rel="stylesheet" href="workbench.css?v=20261222-v29">
+  <link rel="stylesheet" href="style.css?v=20261222-v30">
+  <link rel="stylesheet" href="interaction.css?v=20261222-v30">
+  <link rel="stylesheet" href="workbench.css?v=20261222-v30">
 </head>
 <body>
   <!-- Subtle Linear/Vercel Top Horizon Light -->
@@ -30,6 +30,7 @@
           </svg>
         </span>
         <span class="brand-text">VIBE.KB</span>
+        <span class="brand-live" aria-hidden="true" title="实时索引同步中"></span>
       </a>
 
       <nav class="main-nav" aria-label="主导航">
@@ -119,23 +120,18 @@
       </nav>
 
       <div class="topbar-actions">
-        <button class="theme-toggle-btn" id="topbar-theme-btn" type="button" title="切换明暗主题 (T)" aria-label="切换明暗主题">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
-          </svg>
-        </button>
-        <button class="icon-btn-sm" id="terminal-trigger" type="button" title="打开交互终端与本地 RAG (`)">
-          <span style="font-family:var(--font-mono)">&gt;_</span>
-        </button>
-        <button class="cmd-trigger" id="cmd-trigger" type="button" aria-label="全局检索">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-          </svg>
-          <span class="cmd-text">搜索</span>
-          <kbd>⌘K</kbd>
-        </button>
-
-        <button class="btn-white-sm" id="open-note-editor" type="button">记笔记</button>
+        <div class="topbar-icon-group" role="group" aria-label="主题与终端">
+          <button class="theme-toggle-btn" id="topbar-theme-btn" type="button" title="切换明暗主题 (T)" aria-label="切换明暗主题">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+            </svg>
+          </button>
+          <button class="icon-btn-sm" id="terminal-trigger" type="button" title="打开交互终端与本地 RAG (`)">
+            <span style="font-family:var(--font-mono)">&gt;_</span>
+          </button>
+        </div>
+        <span class="topbar-actions-divider" aria-hidden="true"></span>
+        <button class="btn-white-sm" id="open-note-editor" type="button">+ 记笔记</button>
       </div>
     </div>
   </header>
@@ -144,55 +140,22 @@
 
     <!-- LIVE INTERACTIVE KNOWLEDGE WORKBENCH (Overview First Screen) -->
     <section class="workbench-stage" id="hero-band" aria-label="活知识工作台">
-      <!-- Top Command & Search Strip -->
-      <div class="wb-command-bar">
-        <div class="wb-command-left">
-          <div class="wb-status-pill">
-            <span class="live-dot"></span>
-            <span id="hero-sync-status">VIBE.KB · 活知识工作台</span>
-          </div>
-          <div class="wb-search-stack">
-            <label class="wb-search-box" aria-label="实时检索知识工作台">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-              </svg>
-              <input type="text" id="wb-search-input" placeholder="即输即筛 Skills、AI 工具、笔记、项目或资讯… (⌘K 全局)" autocomplete="off">
-              <button type="button" class="wb-search-clear" id="wb-search-clear" aria-label="清空检索" hidden>×</button>
-            </label>
-            <div class="wb-search-history" id="wb-search-history" role="region" aria-label="最近搜索" hidden></div>
-          </div>
-        </div>
+      <span class="sr-only" id="hero-sync-status" role="status" aria-live="polite">VIBE.KB · 活知识工作台</span>
 
-        <div class="wb-metrics-strip" id="hero-metrics" aria-busy="true">
-          <button type="button" class="h-stat" data-view="skills">
-            <strong id="stat-skills" class="stat-pending" aria-label="加载中">—</strong><span>Skills</span>
-          </button>
-          <span class="h-stat-sep"></span>
-          <button type="button" class="h-stat" data-view="tools">
-            <strong id="stat-tools" class="stat-pending" aria-label="加载中">—</strong><span>工具</span>
-          </button>
-          <span class="h-stat-sep"></span>
-          <button type="button" class="h-stat" data-view="notes">
-            <strong id="stat-notes" class="stat-pending" aria-label="加载中">—</strong><span>笔记</span>
-          </button>
-          <span class="h-stat-sep"></span>
-          <button type="button" class="h-stat" data-view="news">
-            <strong id="stat-news" class="stat-pending" aria-label="加载中">—</strong><span>资讯</span>
-          </button>
+      <!-- Single-row Command & Scope Strip: one search entry + counted scope tabs -->
+      <div class="wb-command-strip">
+        <div class="wb-search-stack">
+          <label class="wb-search-box" aria-label="实时检索知识工作台">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input type="text" id="wb-search-input" placeholder="搜索 Skills、工具、笔记或资讯…" autocomplete="off">
+            <kbd class="wb-search-kbd" aria-hidden="true">⌘K</kbd>
+            <button type="button" class="wb-search-clear" id="wb-search-clear" aria-label="清空检索" hidden>×</button>
+          </label>
+          <div class="wb-search-history" id="wb-search-history" role="region" aria-label="最近搜索" hidden></div>
         </div>
-      </div>
-
-      <!-- Scope Filters + Direct First-Screen Lab Dock -->
-      <div class="wb-lab-dock">
         <div class="wb-scope-bar" id="wb-scope-bar" role="group" aria-label="按类型筛选"></div>
-        <div class="wb-dock-shortcuts" aria-label="实验室快捷入口">
-          <button type="button" class="wb-dock-btn" data-wb-goto="graph">知识图谱 <kbd>G</kbd></button>
-          <button type="button" class="wb-dock-btn" data-wb-goto="canvas">无限画布 <kbd>C</kbd></button>
-          <button type="button" class="wb-dock-btn" data-wb-goto="prompts">Prompt 工坊 <kbd>P</kbd></button>
-          <button type="button" class="wb-dock-btn" data-wb-goto="sandbox">代码沙盒 <kbd>S</kbd></button>
-          <button type="button" class="wb-dock-btn" data-wb-goto="forge">Skill 锻造 <kbd>F</kbd></button>
-          <button type="button" class="wb-dock-btn" data-wb-goto="terminal">Vibe 终端 <kbd>`</kbd></button>
-        </div>
       </div>
 
       <!-- 2-Pane Live Workbench: Left Scannable Feed + Right Interactive Inspector / Prompt / RAG -->
@@ -201,19 +164,18 @@
           <div class="wb-feed-head">
             <div class="wb-feed-head-row">
               <div class="wb-feed-head-meta">
-                <span class="panel-kicker">LIVE INDEX · 实时索引</span>
+                <span class="panel-kicker">LIVE INDEX</span>
                 <span class="mono-dim" id="wb-feed-count" aria-live="polite">加载中…</span>
               </div>
               <div class="wb-feed-head-tools">
-                <label class="wb-sort-field" title="调整左侧索引排序方式">
-                  <span class="wb-sort-label">排序</span>
-                  <select class="wb-sort-select" id="wb-sort-select" aria-label="排序方式">
-                    <option value="relevance">相关度</option>
-                    <option value="newest">最新</option>
-                    <option value="title">标题</option>
-                  </select>
-                </label>
-                <button type="button" class="wb-copy-link" id="wb-copy-link" title="复制当前筛选、排序与选中条目的视图链接">复制链接</button>
+                <select class="wb-sort-select" id="wb-sort-select" aria-label="排序方式" title="调整左侧索引排序方式">
+                  <option value="relevance">相关度</option>
+                  <option value="newest">最新</option>
+                  <option value="title">标题</option>
+                </select>
+                <button type="button" class="wb-copy-link" id="wb-copy-link" title="复制当前筛选、排序与选中条目的视图链接" aria-label="复制当前视图链接">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                </button>
               </div>
             </div>
             <div class="wb-tag-bar" id="wb-tag-bar"></div>
@@ -229,7 +191,6 @@
               <button type="button" class="wb-tab-btn" role="tab" aria-selected="false" data-wb-tab="prompt">Prompt 试填台</button>
               <button type="button" class="wb-tab-btn" role="tab" aria-selected="false" data-wb-tab="rag">本地 RAG 速问</button>
             </div>
-            <button type="button" class="wb-inline-link" data-wb-goto="palette">⌘K 全局命令</button>
           </div>
 
           <div class="wb-trail-bar" id="wb-trail-bar" hidden></div>
@@ -891,7 +852,7 @@
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261222-v29"></script>
-  <script type="module" src="js/ui-polish.js?v=20261222-v29"></script>
+  <script type="module" src="js/app.js?v=20261222-v30"></script>
+  <script type="module" src="js/ui-polish.js?v=20261222-v30"></script>
 </body>
 </html>
