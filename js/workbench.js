@@ -15,6 +15,7 @@ import {
   filterWorkbenchItems,
   findRelatedItems,
   extractSkillPrompts,
+  computeConstellationLayout,
   pushTrail
 } from './workbench-model.js';
 
@@ -242,6 +243,46 @@ export function createWorkbench({
     }).join('');
   }
 
+  function renderConstellation(selectedItem, related) {
+    const layout = computeConstellationLayout(related);
+    if (!layout.nodes.length) return '';
+    const currentKind = KIND_META[selectedItem._kind] || KIND_META.note;
+    const { width, height, center } = layout;
+    const pct = (value, total) => `${((value / total) * 100).toFixed(2)}%`;
+    const lines = layout.nodes.map(n =>
+      `<line class="wb-cline tone-${n.tone}" x1="${center.x}" y1="${center.y}" x2="${n.x}" y2="${n.y}" vector-effect="non-scaling-stroke" />`
+    ).join('');
+    const satellites = layout.nodes.map((n, i) => {
+      const nk = KIND_META[n.item._kind] || KIND_META.note;
+      const title = n.item.title || '';
+      return `<button type="button" class="wb-cnode-sat tone-${n.tone}" data-wb-select="${escapeHtml(n.item._key)}" ` +
+        `style="left:${pct(n.x, width)};top:${pct(n.y, height)};--wb-i:${i}" ` +
+        `aria-label="关联条目：${escapeHtml(title)}（${escapeHtml(n.reason)}，${escapeHtml(nk.label)}）" ` +
+        `title="${escapeHtml(title)} · ${escapeHtml(n.reason)}">` +
+        `<span class="wb-cnode-dot" aria-hidden="true"></span>` +
+        `<span class="wb-cnode-label">${escapeHtml(title)}</span>` +
+      `</button>`;
+    }).join('');
+    return `
+      <div class="wb-constellation" role="group" aria-label="${escapeHtml(selectedItem.title || '当前条目')} 的关联星图，共 ${layout.nodes.length} 个关联条目">
+        <svg class="wb-constellation-lines" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <ellipse class="wb-constellation-orbit" cx="${center.x}" cy="${center.y}" rx="${layout.rx}" ry="${layout.ry}" />
+          ${lines}
+        </svg>
+        <div class="wb-cnode-center tone-${currentKind.tone}" aria-hidden="true">
+          <span class="wb-cnode-core"></span>
+          <span class="wb-cnode-center-label">当前 · ${escapeHtml(currentKind.short)}</span>
+        </div>
+        ${satellites}
+      </div>
+      <div class="wb-constellation-legend" aria-hidden="true">
+        <span class="wb-legend-item tone-link"><i></i>双链引用</span>
+        <span class="wb-legend-item tone-tag"><i></i>同标签</span>
+        <span class="wb-legend-item tone-kind"><i></i>同分类 / 关联</span>
+      </div>
+    `;
+  }
+
   function renderInspector(selectedItem, allItems) {
     if (els.trailBar) {
       if (wbState.trail.length > 1) {
@@ -309,6 +350,7 @@ export function createWorkbench({
             <span class="panel-kicker">LINKED CONTEXT · 关联脉络</span>
             <button type="button" class="wb-inline-link" data-wb-goto="graph">在图谱中查看全部 →</button>
           </div>
+          ${renderConstellation(selectedItem, related)}
           <div class="wb-related-grid">
             ${related.map(({ item, reason }) => {
               const rk = KIND_META[item._kind] || KIND_META.note;

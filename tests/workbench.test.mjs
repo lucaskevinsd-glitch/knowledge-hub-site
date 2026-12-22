@@ -11,6 +11,9 @@ import {
   extractWikiLinks,
   findRelatedItems,
   extractSkillPrompts,
+  computeConstellationLayout,
+  relationTone,
+  CONSTELLATION_MAX_NODES,
   pushTrail,
   computeWorkbenchHealth
 } from '../js/workbench-model.js';
@@ -120,6 +123,65 @@ test('pushTrail deduplicates and caps exploration breadcrumbs; health summary re
     computeWorkbenchHealth({ knowledgeLoaded: true, newsLoaded: true, counts: { skills: 7, tools: 9, notes: 10, projects: 4, news: 80 } }).text,
     '工作台就绪 · 30 条知识 + 80 条实时资讯'
   );
+});
+
+test('relationTone maps relation reasons to visual tones', () => {
+  assert.equal(relationTone('双链引用'), 'link');
+  assert.equal(relationTone('反向双链'), 'link');
+  assert.equal(relationTone('同标签 · CSS'), 'tag');
+  assert.equal(relationTone('同分类 · AI IDE'), 'kind');
+  assert.equal(relationTone(''), 'kind');
+});
+
+test('computeConstellationLayout lays satellites on an ellipse within bounds and caps nodes', () => {
+  const related = [
+    { item: SAMPLE_ITEMS[1], reason: '双链引用', score: 50 },
+    { item: SAMPLE_ITEMS[2], reason: '同标签 · Claude Code', score: 10 },
+    { item: SAMPLE_ITEMS[3], reason: '关联条目', score: 1 }
+  ];
+  const layout = computeConstellationLayout(related);
+  assert.equal(layout.width, 520);
+  assert.equal(layout.height, 210);
+  assert.deepEqual(layout.center, { x: 260, y: 105 });
+  assert.equal(layout.nodes.length, 3);
+  assert.deepEqual(layout.nodes.map(n => n.tone), ['link', 'tag', 'kind']);
+  // First satellite fans out from the top, all stay inside the canvas
+  assert.ok(Math.abs(layout.nodes[0].x - layout.center.x) < 0.01);
+  assert.ok(layout.nodes[0].y < layout.center.y);
+  for (const node of layout.nodes) {
+    assert.ok(node.x >= 0 && node.x <= layout.width);
+    assert.ok(node.y >= 0 && node.y <= layout.height);
+    assert.ok(node.item._key);
+  }
+  // One satellite sits to the right; two sit left/right
+  const single = computeConstellationLayout([related[0]]);
+  assert.equal(single.nodes[0].x, layout.center.x + layout.rx);
+  assert.equal(single.nodes[0].y, layout.center.y);
+  const pair = computeConstellationLayout([related[0], related[1]]);
+  assert.ok(pair.nodes[0].x > layout.center.x && pair.nodes[1].x < layout.center.x);
+  // More than the max are capped
+  const many = computeConstellationLayout(Array.from({ length: 8 }, (_, i) => ({
+    item: { _key: `k${i}`, title: `T${i}` },
+    reason: '同标签'
+  })));
+  assert.equal(many.nodes.length, CONSTELLATION_MAX_NODES);
+  // Empty / malformed input is safe
+  assert.equal(computeConstellationLayout(null).nodes.length, 0);
+  assert.equal(computeConstellationLayout([null, { reason: 'x' }]).nodes.length, 0);
+});
+
+test('inspector wires interactive relation constellation with accessible nodes and reduced-motion CSS', () => {
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  assert.ok(js.includes('renderConstellation'));
+  assert.ok(js.includes('wb-constellation'));
+  assert.ok(js.includes('data-wb-select="${escapeHtml(n.item._key)}"'));
+  assert.ok(js.includes('aria-label="关联条目：'));
+  assert.ok(css.includes('.wb-constellation'));
+  assert.ok(css.includes('.wb-cnode-sat'));
+  assert.ok(css.includes('@keyframes wb-cnode-pop'));
+  assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'));
+  assert.match(css, /\.wb-cnode-label\s*\{[^}]*text-overflow:\s*ellipsis/s);
 });
 
 test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () => {

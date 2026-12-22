@@ -177,6 +177,66 @@ export function extractSkillPrompts(item) {
   return prompts;
 }
 
+export const CONSTELLATION_MAX_NODES = 5;
+
+/**
+ * Map a relation reason to a visual tone used by the constellation lines/nodes.
+ *   link  → [[wiki-links]] / backlinks (solid accent line)
+ *   tag   → shared tag (dashed line)
+ *   kind  → same kind / fallback (dotted neutral line)
+ */
+export function relationTone(reason = '') {
+  const text = String(reason || '');
+  if (text.includes('双链')) return 'link';
+  if (text.includes('同标签')) return 'tag';
+  return 'kind';
+}
+
+/**
+ * Deterministic radial layout for the inspector's relation constellation.
+ * Satellites sit on an ellipse around the selected item; one satellite sits
+ * on the right, two sit left/right, and three or more fan out from the top.
+ */
+export function computeConstellationLayout(related, {
+  width = 520,
+  height = 210,
+  rx = 178,
+  ry = 58,
+  max = CONSTELLATION_MAX_NODES
+} = {}) {
+  const list = (Array.isArray(related) ? related : [])
+    .filter(entry => entry && entry.item && entry.item._key)
+    .slice(0, Math.max(0, max));
+  const cx = width / 2;
+  const cy = height / 2;
+  const count = list.length;
+
+  const nodes = list.map((entry, index) => {
+    let angle;
+    if (count === 1) angle = 0;
+    else if (count === 2) angle = index === 0 ? 0 : Math.PI;
+    else angle = -Math.PI / 2 + (index * 2 * Math.PI) / count;
+    return {
+      item: entry.item,
+      reason: entry.reason || '关联条目',
+      score: entry.score ?? 0,
+      tone: relationTone(entry.reason),
+      x: Number((cx + rx * Math.cos(angle)).toFixed(2)),
+      y: Number((cy + ry * Math.sin(angle)).toFixed(2)),
+      angle
+    };
+  });
+
+  return {
+    width,
+    height,
+    rx,
+    ry,
+    center: { x: cx, y: cy },
+    nodes
+  };
+}
+
 export function pushTrail(trail, item, max = 5) {
   if (!item || !item._key) return Array.isArray(trail) ? trail : [];
   const prev = Array.isArray(trail) ? trail : [];
