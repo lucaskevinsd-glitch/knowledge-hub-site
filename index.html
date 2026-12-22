@@ -690,13 +690,14 @@
         <div class="drawer-meta-left">
           <span class="drawer-type-pill" id="drawer-type">文档</span>
           <span class="drawer-readtime" id="drawer-readtime"></span>
+          <span class="drawer-progress-pct" id="drawer-progress-pct" hidden>0%</span>
         </div>
         <div class="drawer-actions">
           <button class="icon-btn-sm" id="drawer-bookmark-btn" type="button"><span id="drawer-bookmark-label">收藏</span></button>
           <button class="icon-btn-sm" id="drawer-copy-btn" type="button">复制</button>
           <div class="drawer-more-wrap">
-            <button class="icon-btn-sm" id="drawer-more-btn" type="button" aria-label="更多操作">⋯</button>
-            <div class="drawer-more-menu" id="drawer-more-menu" hidden>
+            <button class="icon-btn-sm" id="drawer-more-btn" type="button" aria-label="更多操作" aria-haspopup="menu" aria-expanded="false" aria-controls="drawer-more-menu">⋯</button>
+            <div class="drawer-more-menu" id="drawer-more-menu" role="menu" hidden>
               <button type="button" id="drawer-font-inc">增大字号 (A+)</button>
               <button type="button" id="drawer-font-dec">减小字号 (A-)</button>
               <button type="button" id="drawer-wide-btn">切换宽屏阅读</button>
@@ -712,12 +713,13 @@
         </div>
       </div>
 
+      <nav class="drawer-toc-bar" id="drawer-toc" aria-label="文章目录" hidden></nav>
+
       <div class="drawer-scroll" id="drawer-scroll">
         <header class="drawer-header">
           <h2 class="drawer-title" id="drawer-title"></h2>
           <p class="drawer-subtitle" id="drawer-subtitle"></p>
           <div class="drawer-tags" id="drawer-tags"></div>
-          <div class="drawer-toc" id="drawer-toc" hidden></div>
         </header>
         <div class="drawer-body prose" id="drawer-body"></div>
         <section class="backlinks-box" id="drawer-backlinks" hidden>
@@ -733,6 +735,7 @@
           <button type="button" class="drawer-nav-btn" id="drawer-next-btn" hidden>下一篇 →</button>
         </nav>
       </div>
+      <button type="button" class="drawer-back-top" id="drawer-back-top" aria-label="回到顶部" hidden>↑ 顶部</button>
     </article>
   </div>
 

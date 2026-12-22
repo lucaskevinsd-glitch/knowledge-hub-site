@@ -19,6 +19,13 @@ import { initHeroPosterCanvas, initMagneticButtons, triggerViewEntrance, stagger
 import { APP_VIEWS, MODAL_IDS, resolveShortcut, parseHashRoute } from './shortcuts.js';
 import { emptyStateHtml, heroStatsModel } from './ui-state.js';
 import { createWorkbench } from './workbench.js';
+import {
+  computeReadingProgress,
+  selectTocHeadings,
+  findActiveHeadingId,
+  computeDrawerScrollTarget,
+  shouldShowDrawerBackTop
+} from './drawer-nav.js';
 
 /* ===== PROTECTED RSS WORKER CONFIG ===== */
 const RSS_WORKER_URL = 'https://knowledge-hub-rss.fjony5754.workers.dev';
@@ -1181,6 +1188,69 @@ function applyHashRoute() {
 }
 
 /* ===== READING DRAWER ===== */
+function setDrawerMoreMenu(open) {
+  const menu = $('drawer-more-menu');
+  const btn = $('drawer-more-btn');
+  if (menu) menu.hidden = !open;
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function syncDrawerTocActive(activeId) {
+  const tocEl = $('drawer-toc');
+  if (!tocEl || tocEl.hidden) return;
+  let activePill = null;
+  tocEl.querySelectorAll('.toc-pill').forEach(pill => {
+    const match = Boolean(activeId) && pill.getAttribute('data-scroll-id') === activeId;
+    pill.classList.toggle('is-active', match);
+    if (match) {
+      pill.setAttribute('aria-current', 'location');
+      activePill = pill;
+    } else {
+      pill.removeAttribute('aria-current');
+    }
+  });
+  if (activePill && typeof activePill.scrollIntoView === 'function') {
+    activePill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+  }
+}
+
+function syncDrawerScrollState() {
+  const scroller = $('drawer-scroll');
+  if (!scroller) return;
+  const pct = computeReadingProgress(scroller.scrollTop, scroller.scrollHeight, scroller.clientHeight);
+  const progressBar = $('reader-progress-bar');
+  if (progressBar) progressBar.style.width = `${pct}%`;
+
+  const pctEl = $('drawer-progress-pct');
+  if (pctEl) {
+    pctEl.textContent = `${pct}%`;
+    pctEl.hidden = pct <= 0;
+  }
+
+  const backTopBtn = $('drawer-back-top');
+  if (backTopBtn) {
+    backTopBtn.hidden = !shouldShowDrawerBackTop(scroller.scrollTop);
+  }
+
+  const tocEl = $('drawer-toc');
+  const bodyEl = $('drawer-body');
+  if (tocEl && !tocEl.hidden && bodyEl) {
+    const containerTop = scroller.getBoundingClientRect().top;
+    const pills = [...tocEl.querySelectorAll('.toc-pill')];
+    const headingMetrics = pills.map(p => {
+      const id = p.getAttribute('data-scroll-id');
+      const el = [...bodyEl.querySelectorAll('h2, h3, h4')].find(h => h.id === id);
+      if (!el) return null;
+      return {
+        id,
+        top: scroller.scrollTop + (el.getBoundingClientRect().top - containerTop)
+      };
+    }).filter(Boolean);
+    const activeId = findActiveHeadingId(headingMetrics, scroller.scrollTop, 96);
+    syncDrawerTocActive(activeId);
+  }
+}
+
 function syncDrawerBookmarkBtn(isSaved) {
   $('drawer-bookmark-btn').classList.toggle('is-saved', isSaved);
   $('drawer-bookmark-label').textContent = isSaved ? '已收藏' : '收藏';
@@ -1208,8 +1278,9 @@ function openDrawerForItem(item, searchContext = null) {
   }
   if (item._kind === 'project' && item.url) rawMd = `**线上地址**：[${item.url}](${item.url})\n\n---\n\n${rawMd}`;
 
-  const rendered = mdToHtml(rawMd);
+  const rendered = mdToHtml(rawMd, { idPrefix: 'drawer-h-' });
   state.activeItem = { key: item._key, item, rawMd, codeBlocks: rendered.codeBlocks };
+  setDrawerMoreMenu(false);
 
   $('drawer-type').textContent = kindMap[item._kind] || '文档';
   $('drawer-readtime').textContent = estimateReadTime(rawMd);
@@ -1224,11 +1295,17 @@ function openDrawerForItem(item, searchContext = null) {
   bodyEl.innerHTML = rendered.html || '<p>暂无正文内容。</p>';
   const evidenceHits = searchContext?.query ? highlightElement(bodyEl, searchContext.query) : 0;
 
-  const headings = bodyEl.querySelectorAll('h2');
+  const headings = selectTocHeadings(
+    [...bodyEl.querySelectorAll('h2')],
+    [...bodyEl.querySelectorAll('h2, h3')]
+  );
   const tocEl = $('drawer-toc');
   if (headings.length >= 2) {
     tocEl.hidden = false;
-    tocEl.innerHTML = [...headings].map(h => `<button type="button" class="toc-pill" data-scroll-id="${h.id}">${escapeHtml(h.textContent)}</button>`).join('');
+    tocEl.scrollLeft = 0;
+    tocEl.innerHTML = headings.map((h, idx) =>
+      `<button type="button" class="toc-pill${h.tagName === 'H3' ? ' is-sub' : ''}${idx === 0 ? ' is-active' : ''}" data-scroll-id="${escapeHtml(h.id)}"${idx === 0 ? ' aria-current="location"' : ''}>${escapeHtml(h.textContent)}</button>`
+    ).join('');
   } else {
     tocEl.hidden = true;
     tocEl.innerHTML = '';
@@ -1310,7 +1387,7 @@ function openDrawerForItem(item, searchContext = null) {
     }
   }
   $('drawer-scroll').scrollTop = 0;
-  $('reader-progress-bar').style.width = '0%';
+  syncDrawerScrollState();
 
   const backdrop = $('drawer-backdrop');
   rememberFocusBeforeOverlay(backdrop);
@@ -1362,6 +1439,9 @@ function toggleSpeech() {
 
 function closeDrawer() {
   stopSpeech();
+  setDrawerMoreMenu(false);
+  if ($('drawer-back-top')) $('drawer-back-top').hidden = true;
+  if ($('drawer-progress-pct')) $('drawer-progress-pct').hidden = true;
   const backdrop = $('drawer-backdrop');
   const wasOpen = backdrop.classList.contains('open');
   backdrop.classList.remove('open');
@@ -1812,7 +1892,27 @@ function bindEvents() {
     if (promptBtn) { state.activePromptId = promptBtn.getAttribute('data-prompt-id'); renderPromptWorkbench(); return; }
 
     const tocBtn = e.target.closest('[data-scroll-id]');
-    if (tocBtn) { $(tocBtn.getAttribute('data-scroll-id'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (tocBtn) {
+      const targetId = tocBtn.getAttribute('data-scroll-id');
+      if (tocBtn.closest('#drawer-toc')) {
+        const bodyEl = $('drawer-body');
+        const scroller = $('drawer-scroll');
+        const heading = bodyEl ? [...bodyEl.querySelectorAll('h2, h3, h4')].find(h => h.id === targetId) : null;
+        if (heading && scroller) {
+          const top = computeDrawerScrollTarget(
+            scroller.getBoundingClientRect().top,
+            scroller.scrollTop,
+            heading.getBoundingClientRect().top,
+            20
+          );
+          scroller.scrollTo({ top, behavior: 'smooth' });
+          syncDrawerTocActive(targetId);
+        }
+      } else {
+        $(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
 
     const cmdSuggest = e.target.closest('[data-cmd-suggest]');
     if (cmdSuggest) {
@@ -1961,17 +2061,17 @@ function bindEvents() {
   $('drawer-more-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const menu = $('drawer-more-menu');
-    if (menu) menu.hidden = !menu.hidden;
+    if (menu) setDrawerMoreMenu(menu.hidden);
   });
   $('drawer-more-menu')?.addEventListener('click', () => {
-    if ($('drawer-more-menu')) $('drawer-more-menu').hidden = true;
+    setDrawerMoreMenu(false);
   });
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#labs-dropdown') && !e.target.closest('#hero-labs-btn')) {
       setLabsDropdown(false);
     }
     if (!e.target.closest('.drawer-more-wrap') && $('drawer-more-menu')) {
-      $('drawer-more-menu').hidden = true;
+      setDrawerMoreMenu(false);
     }
   });
 
@@ -2202,10 +2302,9 @@ function bindEvents() {
     graphController?.build(getGraphItems());
     showToast(item._kind === 'skill' ? '已删除本地 Skill' : '已删除本地笔记');
   });
-  $('drawer-scroll').addEventListener('scroll', () => {
-    const el = $('drawer-scroll');
-    const max = el.scrollHeight - el.clientHeight;
-    $('reader-progress-bar').style.width = `${max > 0 ? Math.min(100, (el.scrollTop / max) * 100) : 0}%`;
+  $('drawer-scroll').addEventListener('scroll', syncDrawerScrollState, { passive: true });
+  $('drawer-back-top')?.addEventListener('click', () => {
+    $('drawer-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   // Command palette
@@ -2318,7 +2417,11 @@ function bindEvents() {
         terminalController?.close();
         if ($('sel-popover')) $('sel-popover').hidden = true;
         if ($('scratchpad-popover')) $('scratchpad-popover').hidden = true;
-        if ($('drawer-more-menu')) $('drawer-more-menu').hidden = true;
+        if ($('drawer-more-menu') && !$('drawer-more-menu').hidden) {
+          setDrawerMoreMenu(false);
+          $('drawer-more-btn')?.focus();
+          break;
+        }
         MODAL_IDS.forEach(id => {
           if ($(id)?.classList.contains('open')) closeModal(id);
         });

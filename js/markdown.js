@@ -78,8 +78,11 @@ export function highlightCode(rawCode, lang = '') {
  * - Headings with stable anchor IDs for TOC
  * - Tables, task checkboxes, blockquotes, nested lists, inline formatting
  */
-export function mdToHtml(md) {
+export function mdToHtml(md, options = {}) {
   if (!md) return { html: '', codeBlocks: [] };
+  const idPrefix = typeof options?.idPrefix === 'string' && /^[a-zA-Z][\w-]*$/.test(options.idPrefix)
+    ? options.idPrefix
+    : 'doc-h-';
   const codeBlocks = [];
   let text = String(md).replace(/\r\n/g, '\n');
 
@@ -157,7 +160,7 @@ export function mdToHtml(md) {
     if (hMatch) {
       closeLists();
       const level = Math.min(4, Math.max(2, hMatch[1].length));
-      const hid = `doc-h-${headingIndex++}`;
+      const hid = `${idPrefix}${headingIndex++}`;
       out.push(`<h${level} id="${hid}">${inline(hMatch[2])}</h${level}>`);
       continue;
     }
