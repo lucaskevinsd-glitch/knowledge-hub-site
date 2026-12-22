@@ -27,7 +27,9 @@ import {
   serializeWorkbenchState,
   parseWorkbenchState,
   mergeWorkbenchUrl,
-  itemTimestamp
+  itemTimestamp,
+  resolveFeedNavigation,
+  FEED_NAV_PAGE
 } from '../js/workbench-model.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -436,4 +438,43 @@ test('workbench wires sort control, copy-link button, and URL sync hooks', () =>
   // Hash-route updates must keep workbench view params in the query string
   const appJs = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.ok(appJs.includes('`${window.location.search}${targetHash}`'));
+});
+
+test('resolveFeedNavigation handles arrows, Home/End, and clamped PageUp/PageDown', () => {
+  const hits = Array.from({ length: 12 }, (_, i) => ({ item: { _key: `k${i}`, title: `T${i}` } }));
+  assert.equal(FEED_NAV_PAGE, 5);
+  assert.equal(resolveFeedNavigation(hits, 'k0', 'ArrowDown'), 'k1');
+  assert.equal(resolveFeedNavigation(hits, 'k0', 'ArrowUp'), 'k11');
+  assert.equal(resolveFeedNavigation(hits, 'k11', 'ArrowDown'), 'k0');
+  assert.equal(resolveFeedNavigation(hits, 'k4', 'Home'), 'k0');
+  assert.equal(resolveFeedNavigation(hits, 'k4', 'End'), 'k11');
+  assert.equal(resolveFeedNavigation(hits, 'k2', 'PageDown'), 'k7');
+  assert.equal(resolveFeedNavigation(hits, 'k10', 'PageDown'), 'k11');
+  assert.equal(resolveFeedNavigation(hits, 'k8', 'PageUp'), 'k3');
+  assert.equal(resolveFeedNavigation(hits, 'k2', 'PageUp'), 'k0');
+  assert.equal(resolveFeedNavigation(hits, null, 'PageDown'), 'k5');
+  assert.equal(resolveFeedNavigation(hits, 'missing', 'Home'), 'k0');
+  assert.equal(resolveFeedNavigation(hits, 'k2', 'PageDown', { pageSize: 3 }), 'k5');
+  assert.equal(resolveFeedNavigation(hits, 'k2', 'a'), null);
+  assert.equal(resolveFeedNavigation([], 'k0', 'ArrowDown'), null);
+  assert.equal(resolveFeedNavigation(null, 'k0', 'End'), null);
+});
+
+test('workbench feed uses roving tabindex, extended keyboard navigation, and focus restoration', () => {
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(js.includes('resolveFeedNavigation'));
+  assert.ok(js.includes('navigateFeedByKey'));
+  assert.ok(js.includes('focusSelectedFeedItem'));
+  assert.ok(js.includes("tabindex=\"${tabbable ? '0' : '-1'}\""));
+  assert.ok(js.includes('aria-current="true"'));
+  for (const key of ['Home', 'End', 'PageDown', 'PageUp']) {
+    assert.ok(js.includes(`'${key}'`), `Missing feed key handling for ${key}`);
+  }
+  assert.ok(js.includes("e.key === 'Escape'"));
+  assert.ok(html.includes('aria-keyshortcuts="ArrowUp ArrowDown Home End PageUp PageDown Escape"'));
+  // Focus is restored after re-rendering interactive controls
+  assert.ok(js.includes("root.querySelector('[data-wb-saved-only]')?.focus?.()"));
+  assert.ok(js.includes("root.querySelector(`[data-wb-scope=\"${cssEscape(nextScope)}\"]`)?.focus?.()"));
+  assert.ok(js.includes("root.querySelector(`[data-wb-bm-key=\"${cssEscape(bmKey)}\"]`)?.focus?.()"));
 });

@@ -26,6 +26,8 @@ import {
   sortWorkbenchHits,
   parseWorkbenchState,
   mergeWorkbenchUrl,
+  resolveFeedNavigation,
+  FEED_NAV_PAGE,
   pushTrail
 } from './workbench-model.js';
 
@@ -334,15 +336,19 @@ export function createWorkbench({
       return;
     }
 
-    els.feedList.innerHTML = hits.map(({ item, snippet, terms }) => {
+    const hasSelectedInHits = hits.some(({ item }) => selectedItem && selectedItem._key === item._key);
+    els.feedList.innerHTML = hits.map(({ item, snippet, terms }, index) => {
       const kind = KIND_META[item._kind] || KIND_META.note;
       const active = selectedItem && selectedItem._key === item._key;
+      // Roving tabindex: only the selected row (or the first row when the
+      // selection is outside the current filter) is a tab stop.
+      const tabbable = active || (!hasSelectedInHits && index === 0);
       const saved = isSaved(item._key);
       const titleHtml = terms?.length ? highlightText(item.title || '', terms) : escapeHtml(item.title || '');
       const descText = snippet || item.desc || item.summary || '';
       const descHtml = terms?.length ? highlightText(descText, terms) : escapeHtml(descText);
       const tags = getItemTags(item).slice(0, 3);
-      return `<article class="wb-item${active ? ' is-selected' : ''}" data-wb-select="${escapeHtml(item._key)}" tabindex="0" role="button" aria-pressed="${active}">` +
+      return `<article class="wb-item${active ? ' is-selected' : ''}" data-wb-select="${escapeHtml(item._key)}" tabindex="${tabbable ? '0' : '-1'}" role="button" aria-pressed="${active}"${active ? ' aria-current="true"' : ''}>` +
         `<div class="wb-item-top">` +
           `<span class="wb-kind-badge tone-${kind.tone}">${escapeHtml(item.label || kind.short)}</span>` +
           `<div class="wb-item-mini-actions">` +
@@ -586,7 +592,35 @@ export function createWorkbench({
     setTab('rag');
   }
 
+  function captureFocus() {
+    if (typeof document === 'undefined') return null;
+    const ae = document.activeElement;
+    if (!ae || !root.contains(ae)) return null;
+    const desc = {};
+    if (ae.id) desc.id = ae.id;
+    for (const attr of ['data-wb-select', 'data-wb-bm-key', 'data-wb-scope', 'data-wb-tag', 'data-wb-saved-only', 'data-wb-tab', 'data-wb-load-more']) {
+      const val = ae.getAttribute?.(attr);
+      if (val) desc[attr] = val;
+    }
+    return Object.keys(desc).length ? desc : null;
+  }
+
+  function restoreFocus(desc) {
+    if (!desc || typeof document === 'undefined') return;
+    const ae = document.activeElement;
+    if (ae && ae !== document.body && root.contains(ae)) return;
+    for (const [attr, val] of Object.entries(desc)) {
+      const selector = attr === 'id' ? `#${cssEscape(val)}` : `[${attr}="${cssEscape(val)}"]`;
+      const el = root.querySelector(selector);
+      if (el) {
+        el.focus?.();
+        return;
+      }
+    }
+  }
+
   function render() {
+    const focusDesc = captureFocus();
     const allItems = getItems();
     const rawHits = filterWorkbenchItems(allItems, {
       scope: wbState.scope,
@@ -614,6 +648,15 @@ export function createWorkbench({
     if (wbState.activeTab === 'prompt') renderPromptPanel();
     if (wbState.activeTab === 'rag') renderRagPanel();
     syncUrl();
+    restoreFocus(focusDesc);
+  }
+
+  function focusSelectedFeedItem() {
+    const activeEl = els.feedList?.querySelector('.wb-item.is-selected, .wb-item[tabindex="0"]');
+    if (activeEl) {
+      activeEl.scrollIntoView?.({ block: 'nearest' });
+      activeEl.focus?.();
+    }
   }
 
   function stepFeedSelection(delta, { focusItem = false } = {}) {
@@ -626,6 +669,20 @@ export function createWorkbench({
       if (focusItem) activeEl.focus?.();
     }
   }
+
+  function navigateFeedByKey(key, { focusItem = true } = {}) {
+    const nextKey = resolveFeedNavigation(wbState.lastHits, wbState.selectedKey, key, { pageSize: FEED_NAV_PAGE });
+    if (!nextKey) return false;
+    if (nextKey === wbState.selectedKey) {
+      if (focusItem) focusSelectedFeedItem();
+      return true;
+    }
+    selectByKey(nextKey);
+    if (focusItem) focusSelectedFeedItem();
+    return true;
+  }
+
+  const cssEscape = (value) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(value) : String(value).replace(/["\\]/g, '\\$&'));
 
   // Bind Workbench Events
   els.searchInput?.addEventListener('input', (e) => {
@@ -746,6 +803,7 @@ export function createWorkbench({
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       resetFeedScroll();
       render();
+      els.searchInput?.focus?.();
       return;
     }
 
@@ -765,15 +823,18 @@ export function createWorkbench({
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       resetFeedScroll();
       render();
+      root.querySelector('[data-wb-saved-only]')?.focus?.();
       return;
     }
 
     const scopeBtn = e.target.closest('[data-wb-scope]');
     if (scopeBtn) {
-      wbState.scope = scopeBtn.getAttribute('data-wb-scope');
+      const nextScope = scopeBtn.getAttribute('data-wb-scope');
+      wbState.scope = nextScope;
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       resetFeedScroll();
       render();
+      root.querySelector(`[data-wb-scope="${cssEscape(nextScope)}"]`)?.focus?.();
       return;
     }
 
@@ -784,6 +845,8 @@ export function createWorkbench({
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       resetFeedScroll();
       render();
+      if (wbState.tag) root.querySelector(`[data-wb-tag="${cssEscape(wbState.tag)}"]`)?.focus?.();
+      else els.tagBar?.querySelector('.wb-tag-chip')?.focus?.();
       return;
     }
 
@@ -804,8 +867,10 @@ export function createWorkbench({
     const bmBtn = e.target.closest('[data-wb-bm-key]');
     if (bmBtn) {
       e.stopPropagation();
-      onToggleBookmark?.(bmBtn.getAttribute('data-wb-bm-key'));
+      const bmKey = bmBtn.getAttribute('data-wb-bm-key');
+      onToggleBookmark?.(bmKey);
       render();
+      root.querySelector(`[data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.();
       return;
     }
 
@@ -865,17 +930,33 @@ export function createWorkbench({
 
     const selectEl = e.target.closest('[data-wb-select]');
     if (selectEl) {
+      const isFeedItem = selectEl.classList.contains('wb-item');
       selectByKey(selectEl.getAttribute('data-wb-select'));
+      if (isFeedItem) focusSelectedFeedItem();
     }
   });
 
   root.addEventListener('keydown', (e) => {
     const itemEl = e.target.closest('[data-wb-select]');
     if (!itemEl) return;
-    if (itemEl.classList.contains('wb-item') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-      e.preventDefault();
-      stepFeedSelection(e.key === 'ArrowDown' ? 1 : -1, { focusItem: true });
-      return;
+    if (itemEl.classList.contains('wb-item')) {
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp'].includes(e.key)) {
+        e.preventDefault();
+        navigateFeedByKey(e.key, { focusItem: true });
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        els.searchInput?.focus?.();
+        els.searchInput?.select?.();
+        return;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectByKey(itemEl.getAttribute('data-wb-select'));
+        focusSelectedFeedItem();
+        return;
+      }
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();

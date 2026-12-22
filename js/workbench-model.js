@@ -471,6 +471,31 @@ export function stepSelectionKey(hits, currentKey, delta = 1) {
   return list[nextIdx]?.item?._key || null;
 }
 
+export const FEED_NAV_PAGE = 5;
+
+/**
+ * Resolve keyboard navigation inside the live index feed.
+ *   ArrowUp/ArrowDown → wrap around (same as stepSelectionKey)
+ *   Home / End        → first / last rendered item
+ *   PageUp/PageDown   → jump by `pageSize` items, clamped to the list bounds
+ * Returns the target item key, or null when the key is not a feed navigation key.
+ */
+export function resolveFeedNavigation(hits, currentKey, key, { pageSize = FEED_NAV_PAGE } = {}) {
+  const list = Array.isArray(hits) ? hits : [];
+  if (!list.length) return null;
+  const keyName = String(key || '');
+  if (keyName === 'ArrowDown') return stepSelectionKey(list, currentKey, 1);
+  if (keyName === 'ArrowUp') return stepSelectionKey(list, currentKey, -1);
+  const last = list.length - 1;
+  const idx = list.findIndex((entry) => entry?.item?._key === currentKey);
+  const clamp = (n) => Math.max(0, Math.min(last, n));
+  if (keyName === 'Home') return list[0]?.item?._key || null;
+  if (keyName === 'End') return list[last]?.item?._key || null;
+  if (keyName === 'PageDown') return list[clamp((idx === -1 ? 0 : idx) + Math.max(1, pageSize))]?.item?._key || null;
+  if (keyName === 'PageUp') return list[clamp((idx === -1 ? 0 : idx) - Math.max(1, pageSize))]?.item?._key || null;
+  return null;
+}
+
 export function pushTrail(trail, item, max = 5) {
   if (!item || !item._key) return Array.isArray(trail) ? trail : [];
   const prev = Array.isArray(trail) ? trail : [];
