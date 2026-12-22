@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261222-v26'));
-  assert.ok(sw.includes('vibekb-studio-v26'));
+  assert.ok(html.includes('v=20261222-v29'));
+  assert.ok(sw.includes('vibekb-studio-v29'));
 });
 
 test('sortWorkbenchHits supports relevance, newest, and locale title order without mutating input', () => {

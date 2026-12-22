@@ -65,84 +65,6 @@ export function formatFeedCount({ shown = 0, total = shown, query = '' } = {}) {
     : `${totalSafe} 条可用`;
 }
 
-/**
- * Compute per-scope hit counts consistent with filterWorkbenchItems so the
- * scope pills always agree with the live index counter under active tag,
- * search query, and savedOnly filters.
- */
-export function computeScopeCounts(items, {
-  tag = '',
-  query = '',
-  savedOnly = false,
-  isSavedFn = null,
-  searchFn = null
-} = {}) {
-  const counts = { all: 0, skill: 0, tool: 0, note: 0, project: 0, news: 0, saved: 0 };
-  for (const s of WORKBENCH_SCOPES) {
-    counts[s.id] = filterWorkbenchItems(items, {
-      scope: s.id,
-      tag,
-      query,
-      savedOnly,
-      isSavedFn,
-      searchFn,
-      limit: Number.MAX_SAFE_INTEGER
-    }).length;
-  }
-  if (typeof isSavedFn === 'function') {
-    counts.saved = filterWorkbenchItems(items, {
-      scope: 'all',
-      tag,
-      query,
-      savedOnly: true,
-      isSavedFn,
-      searchFn,
-      limit: Number.MAX_SAFE_INTEGER
-    }).length;
-  }
-  return counts;
-}
-
-/**
- * Build removable active-filter chips for the workbench live index header.
- */
-export function buildActiveFilterChips({ scope = 'all', tag = '', query = '', savedOnly = false } = {}) {
-  const chips = [];
-  if (scope && scope !== 'all') {
-    const scopeMeta = WORKBENCH_SCOPES.find(s => s.id === scope);
-    const scopeLabel = scopeMeta ? scopeMeta.label : scope;
-    chips.push({
-      kind: 'scope',
-      label: `分类 · ${scopeLabel}`,
-      ariaLabel: `移除分类筛选：${scopeLabel}`
-    });
-  }
-  if (savedOnly) {
-    chips.push({
-      kind: 'savedOnly',
-      label: '★ 仅收藏',
-      ariaLabel: '取消仅看收藏'
-    });
-  }
-  const cleanTag = String(tag || '').trim();
-  if (cleanTag) {
-    chips.push({
-      kind: 'tag',
-      label: `#${cleanTag}`,
-      ariaLabel: `移除标签筛选：${cleanTag}`
-    });
-  }
-  const cleanQuery = String(query || '').trim();
-  if (cleanQuery) {
-    chips.push({
-      kind: 'query',
-      label: `搜索 · ${cleanQuery}`,
-      ariaLabel: `清空搜索词：${cleanQuery}`
-    });
-  }
-  return chips;
-}
-
 export const WORKBENCH_SORT_MODES = [
   { id: 'relevance', label: '相关度' },
   { id: 'newest', label: '最新' },
@@ -255,6 +177,84 @@ export function mergeWorkbenchUrl(href, state = {}) {
   const next = new URLSearchParams(serializeWorkbenchState(state));
   next.forEach((value, key) => url.searchParams.set(key, value));
   return url.toString();
+}
+
+/**
+ * Compute per-scope hit counts consistent with filterWorkbenchItems so the
+ * scope pills always agree with the live index counter under active tag,
+ * search query, and savedOnly filters.
+ */
+export function computeScopeCounts(items, {
+  tag = '',
+  query = '',
+  savedOnly = false,
+  isSavedFn = null,
+  searchFn = null
+} = {}) {
+  const counts = { all: 0, skill: 0, tool: 0, note: 0, project: 0, news: 0, saved: 0 };
+  for (const s of WORKBENCH_SCOPES) {
+    counts[s.id] = filterWorkbenchItems(items, {
+      scope: s.id,
+      tag,
+      query,
+      savedOnly,
+      isSavedFn,
+      searchFn,
+      limit: Number.MAX_SAFE_INTEGER
+    }).length;
+  }
+  if (typeof isSavedFn === 'function') {
+    counts.saved = filterWorkbenchItems(items, {
+      scope: 'all',
+      tag,
+      query,
+      savedOnly: true,
+      isSavedFn,
+      searchFn,
+      limit: Number.MAX_SAFE_INTEGER
+    }).length;
+  }
+  return counts;
+}
+
+/**
+ * Build removable active-filter chips for the workbench live index header.
+ */
+export function buildActiveFilterChips({ scope = 'all', tag = '', query = '', savedOnly = false } = {}) {
+  const chips = [];
+  if (scope && scope !== 'all') {
+    const scopeMeta = WORKBENCH_SCOPES.find(s => s.id === scope);
+    const scopeLabel = scopeMeta ? scopeMeta.label : scope;
+    chips.push({
+      kind: 'scope',
+      label: `分类 · ${scopeLabel}`,
+      ariaLabel: `移除分类筛选：${scopeLabel}`
+    });
+  }
+  if (savedOnly) {
+    chips.push({
+      kind: 'savedOnly',
+      label: '★ 仅收藏',
+      ariaLabel: '取消仅看收藏'
+    });
+  }
+  const cleanTag = String(tag || '').trim();
+  if (cleanTag) {
+    chips.push({
+      kind: 'tag',
+      label: `#${cleanTag}`,
+      ariaLabel: `移除标签筛选：${cleanTag}`
+    });
+  }
+  const cleanQuery = String(query || '').trim();
+  if (cleanQuery) {
+    chips.push({
+      kind: 'query',
+      label: `搜索 · ${cleanQuery}`,
+      ariaLabel: `清空搜索词：${cleanQuery}`
+    });
+  }
+  return chips;
 }
 
 export function filterWorkbenchItems(items, { scope = 'all', tag = '', query = '', savedOnly = false, isSavedFn = null, searchFn = null, limit = 40 } = {}) {
