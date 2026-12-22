@@ -19,7 +19,13 @@ import {
   pushTrail,
   computeWorkbenchHealth,
   WORKBENCH_PAGE_SIZE,
-  formatFeedCount
+  formatFeedCount,
+  WORKBENCH_SORT_MODES,
+  sortWorkbenchHits,
+  serializeWorkbenchState,
+  parseWorkbenchState,
+  mergeWorkbenchUrl,
+  itemTimestamp
 } from '../js/workbench-model.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -279,6 +285,103 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(js.includes('WORKBENCH_PAGE_SIZE'));
   assert.ok(css.includes('.wb-load-more'));
   assert.ok(css.includes('.wb-feed-more'));
-  assert.ok(html.includes('v=20261222-v24'));
-  assert.ok(sw.includes('vibekb-studio-v24'));
+  assert.ok(html.includes('v=20261222-v25'));
+  assert.ok(sw.includes('vibekb-studio-v25'));
+});
+
+test('sortWorkbenchHits supports relevance, newest, and locale title order without mutating input', () => {
+  const hits = [
+    { item: { _key: 'a', title: 'Beta 笔记', _kind: 'note' } },
+    { item: { _key: 'b', title: 'Alpha 工具', _kind: 'tool' } },
+    { item: { _key: 'n1', title: '旧闻', _kind: 'news', time: '2026-12-20T08:00:00.000Z' } },
+    { item: { _key: 'n2', title: '新闻', _kind: 'news', time: '2026-12-22T09:00:00.000Z' } }
+  ];
+  assert.deepEqual(WORKBENCH_SORT_MODES.map(m => m.id), ['relevance', 'newest', 'title']);
+
+  const original = hits.map(h => h.item._key);
+  assert.deepEqual(sortWorkbenchHits(hits, 'relevance').map(h => h.item._key), original);
+  assert.deepEqual(sortWorkbenchHits(hits).map(h => h.item._key), original);
+
+  // Newest: dated entries first (newest → oldest), undated keep original order
+  assert.deepEqual(sortWorkbenchHits(hits, 'newest').map(h => h.item._key), ['n2', 'n1', 'a', 'b']);
+
+  // Title: locale-aware order
+  const titles = sortWorkbenchHits(hits, 'title').map(h => h.item.title);
+  assert.deepEqual([...titles].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN')), titles);
+
+  // Malformed inputs stay safe and timestamps tolerate missing/bad dates
+  assert.deepEqual(sortWorkbenchHits(null, 'newest'), []);
+  assert.equal(itemTimestamp(null), 0);
+  assert.equal(itemTimestamp({ time: 'not-a-date' }), 0);
+  assert.equal(itemTimestamp({ time: '2026-12-22T09:00:00.000Z' }), Date.parse('2026-12-22T09:00:00.000Z'));
+  assert.deepEqual(sortWorkbenchHits(hits, 'title').map(h => h.item._key).length, 4);
+});
+
+test('workbench view state round-trips through URL params while preserving hash and unrelated params', () => {
+  // Defaults are omitted from the query string
+  assert.equal(serializeWorkbenchState({}), '');
+  assert.equal(serializeWorkbenchState({ scope: 'all', sort: 'relevance', tab: 'inspect' }), '');
+
+  const state = {
+    scope: 'news',
+    tag: 'AI',
+    savedOnly: true,
+    sort: 'newest',
+    query: 'Cloudflare Workers',
+    selectedKey: 'news:12',
+    tab: 'rag'
+  };
+  const qs = serializeWorkbenchState(state);
+  const parsed = parseWorkbenchState(`?${qs}`);
+  assert.deepEqual(parsed, state);
+
+  // Unknown values fall back safely instead of breaking the UI
+  const bad = parseWorkbenchState('?wbs=evil&wbo=drop&wbtab=nope&wbf=0');
+  assert.equal(bad.scope, 'all');
+  assert.equal(bad.sort, 'relevance');
+  assert.equal(bad.tab, 'inspect');
+  assert.equal(bad.savedOnly, false);
+  assert.equal(parseWorkbenchState('').scope, 'all');
+
+  // Merge keeps the hash route and unrelated params, replacing only workbench params
+  const merged = mergeWorkbenchUrl('https://lucaskevin.eu.cc/?utm=group&wbs=old&wbk=old#/canvas', state);
+  const url = new URL(merged);
+  assert.equal(url.hash, '#/canvas');
+  assert.equal(url.searchParams.get('utm'), 'group');
+  assert.equal(url.searchParams.get('wbs'), 'news');
+  assert.equal(url.searchParams.get('wbk'), 'news:12');
+  assert.equal(url.searchParams.get('wbo'), 'newest');
+  assert.equal(url.searchParams.get('wbtab'), 'rag');
+  assert.equal(url.searchParams.get('wbf'), '1');
+
+  // Clearing state removes stale workbench params
+  const cleared = mergeWorkbenchUrl(merged, {});
+  const clearedUrl = new URL(cleared);
+  assert.equal(clearedUrl.searchParams.get('wbs'), null);
+  assert.equal(clearedUrl.searchParams.get('wbk'), null);
+  assert.equal(clearedUrl.searchParams.get('utm'), 'group');
+  assert.equal(clearedUrl.hash, '#/canvas');
+});
+
+test('workbench wires sort control, copy-link button, and URL sync hooks', () => {
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  assert.ok(html.includes('id="wb-sort-select"'));
+  assert.ok(html.includes('id="wb-copy-link"'));
+  for (const value of ['relevance', 'newest', 'title']) {
+    assert.ok(html.includes(`value="${value}"`), `Missing sort option ${value}`);
+  }
+  assert.ok(js.includes('sortWorkbenchHits'));
+  assert.ok(js.includes('parseWorkbenchState'));
+  assert.ok(js.includes('mergeWorkbenchUrl'));
+  assert.ok(js.includes('syncUrl'));
+  assert.ok(js.includes("window.addEventListener('popstate'"));
+  assert.ok(js.includes("onCopy(href, '已复制当前视图链接')"));
+  assert.ok(css.includes('.wb-sort-select'));
+  assert.ok(css.includes('.wb-copy-link'));
+  assert.ok(css.includes('.wb-feed-head-tools'));
+  // Hash-route updates must keep workbench view params in the query string
+  const appJs = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.ok(appJs.includes('`${window.location.search}${targetHash}`'));
 });

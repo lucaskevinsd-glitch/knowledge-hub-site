@@ -1164,7 +1164,7 @@ function setView(view, updateHash = true) {
 
   if (updateHash) {
     const targetHash = view === 'overview' ? '#/' : `#/${view}`;
-    if (window.location.hash !== targetHash) history.replaceState(null, '', targetHash);
+    if (window.location.hash !== targetHash) history.replaceState(null, '', `${window.location.search}${targetHash}`);
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }

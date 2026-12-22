@@ -65,6 +65,120 @@ export function formatFeedCount({ shown = 0, total = shown, query = '' } = {}) {
     : `${totalSafe} 条可用`;
 }
 
+export const WORKBENCH_SORT_MODES = [
+  { id: 'relevance', label: '相关度' },
+  { id: 'newest', label: '最新' },
+  { id: 'title', label: '标题' }
+];
+
+export const WORKBENCH_TABS = ['inspect', 'prompt', 'rag'];
+
+export const WORKBENCH_URL_KEYS = {
+  query: 'wbq',
+  scope: 'wbs',
+  tag: 'wbt',
+  savedOnly: 'wbf',
+  sort: 'wbo',
+  selected: 'wbk',
+  tab: 'wbtab'
+};
+
+/**
+ * Best-effort timestamp for an item. News articles carry ISO `time`;
+ * curated knowledge entries usually have none (returns 0 and keeps order).
+ */
+export function itemTimestamp(item) {
+  if (!item) return 0;
+  const raw = item.time || item.publishedAt || item.pubDate || item.date || item.updatedAt || item.createdAt || '';
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/**
+ * Sort workbench hits without mutating the input.
+ *   relevance → keep search/score order
+ *   newest    → dated entries first (newest → oldest), undated keep original order
+ *   title     → locale-aware alphabetical order
+ * Ties always fall back to the original index so rendering stays deterministic.
+ */
+export function sortWorkbenchHits(hits, mode = 'relevance') {
+  const list = Array.isArray(hits) ? hits.slice() : [];
+  if (mode === 'newest') {
+    return list
+      .map((hit, idx) => ({ hit, idx, ts: itemTimestamp(hit?.item) }))
+      .sort((a, b) => (b.ts - a.ts) || (a.idx - b.idx))
+      .map(entry => entry.hit);
+  }
+  if (mode === 'title') {
+    return list
+      .map((hit, idx) => ({ hit, idx, title: String(hit?.item?.title || '') }))
+      .sort((a, b) => a.title.localeCompare(b.title, 'zh-Hans-CN') || (a.idx - b.idx))
+      .map(entry => entry.hit);
+  }
+  return list;
+}
+
+export function normalizeWorkbenchSort(sort) {
+  return WORKBENCH_SORT_MODES.some(m => m.id === sort) ? sort : 'relevance';
+}
+
+export function normalizeWorkbenchScope(scope) {
+  return WORKBENCH_SCOPES.some(s => s.id === scope) ? scope : 'all';
+}
+
+export function normalizeWorkbenchTab(tab) {
+  return WORKBENCH_TABS.includes(tab) ? tab : 'inspect';
+}
+
+/**
+ * Encode the workbench view state into shareable query parameters.
+ * Defaults are omitted so clean URLs stay clean.
+ */
+export function serializeWorkbenchState(state = {}) {
+  const params = new URLSearchParams();
+  const scope = normalizeWorkbenchScope(state.scope);
+  const sort = normalizeWorkbenchSort(state.sort);
+  const tab = normalizeWorkbenchTab(state.tab);
+  if (scope !== 'all') params.set(WORKBENCH_URL_KEYS.scope, scope);
+  if (state.tag) params.set(WORKBENCH_URL_KEYS.tag, String(state.tag));
+  if (state.savedOnly) params.set(WORKBENCH_URL_KEYS.savedOnly, '1');
+  if (sort !== 'relevance') params.set(WORKBENCH_URL_KEYS.sort, sort);
+  const query = String(state.query || '').trim();
+  if (query) params.set(WORKBENCH_URL_KEYS.query, query);
+  if (state.selectedKey) params.set(WORKBENCH_URL_KEYS.selected, String(state.selectedKey));
+  if (tab !== 'inspect') params.set(WORKBENCH_URL_KEYS.tab, tab);
+  return params.toString();
+}
+
+/**
+ * Decode query parameters back into a safe workbench view state.
+ * Unknown scopes/sorts/tabs fall back to defaults instead of breaking the UI.
+ */
+export function parseWorkbenchState(search = '') {
+  const params = new URLSearchParams(String(search || ''));
+  return {
+    scope: normalizeWorkbenchScope(params.get(WORKBENCH_URL_KEYS.scope) || 'all'),
+    tag: params.get(WORKBENCH_URL_KEYS.tag) || '',
+    savedOnly: params.get(WORKBENCH_URL_KEYS.savedOnly) === '1',
+    sort: normalizeWorkbenchSort(params.get(WORKBENCH_URL_KEYS.sort) || 'relevance'),
+    query: params.get(WORKBENCH_URL_KEYS.query) || '',
+    selectedKey: params.get(WORKBENCH_URL_KEYS.selected) || '',
+    tab: normalizeWorkbenchTab(params.get(WORKBENCH_URL_KEYS.tab) || 'inspect')
+  };
+}
+
+/**
+ * Merge workbench view params into an absolute URL while preserving the hash
+ * route and any unrelated query parameters.
+ */
+export function mergeWorkbenchUrl(href, state = {}) {
+  const url = new URL(String(href));
+  Object.values(WORKBENCH_URL_KEYS).forEach((key) => url.searchParams.delete(key));
+  const next = new URLSearchParams(serializeWorkbenchState(state));
+  next.forEach((value, key) => url.searchParams.set(key, value));
+  return url.toString();
+}
+
 export function filterWorkbenchItems(items, { scope = 'all', tag = '', query = '', savedOnly = false, isSavedFn = null, searchFn = null, limit = 40 } = {}) {
   const list = Array.isArray(items) ? items : [];
   let scoped = list.filter((item) => {
