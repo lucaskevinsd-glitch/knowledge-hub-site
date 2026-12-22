@@ -16,6 +16,8 @@ import {
   findRelatedItems,
   extractSkillPrompts,
   computeConstellationLayout,
+  formatConstellationReadout,
+  stepSelectionKey,
   pushTrail
 } from './workbench-model.js';
 
@@ -71,9 +73,12 @@ export function createWorkbench({
     scope: 'all',
     tag: '',
     query: '',
+    savedOnly: false,
     selectedKey: null,
     activeTab: 'inspect', // 'inspect' | 'prompt' | 'rag'
     trail: [],
+    lastHits: [],
+    constellationNodes: [],
     activePromptId: null,
     promptValues: {},
     ragQuery: '',
@@ -159,7 +164,8 @@ export function createWorkbench({
       project: allItems.filter(x => x._kind === 'project').length,
       news: allItems.filter(x => x._kind === 'news').length
     };
-    els.scopeBar.innerHTML = WORKBENCH_SCOPES.map((s) => {
+    const savedCount = allItems.filter(x => isSaved(x._key)).length;
+    const scopeHtml = WORKBENCH_SCOPES.map((s) => {
       const active = wbState.scope === s.id;
       const count = counts[s.id] ?? 0;
       return `<button type="button" class="wb-scope-pill${active ? ' is-active' : ''}" data-wb-scope="${s.id}" aria-pressed="${active}">` +
@@ -167,6 +173,11 @@ export function createWorkbench({
         `<span class="wb-scope-count">${count}</span>` +
       `</button>`;
     }).join('');
+    const savedPill = `<button type="button" class="wb-scope-pill wb-saved-pill${wbState.savedOnly ? ' is-active' : ''}" data-wb-saved-only="true" aria-pressed="${wbState.savedOnly}" title="仅看已收藏条目">` +
+      `<span>★ 收藏</span>` +
+      `<span class="wb-scope-count">${savedCount}</span>` +
+    `</button>`;
+    els.scopeBar.innerHTML = scopeHtml + savedPill;
   }
 
   function renderTagBar(allItems) {
@@ -245,17 +256,18 @@ export function createWorkbench({
 
   function renderConstellation(selectedItem, related) {
     const layout = computeConstellationLayout(related);
+    wbState.constellationNodes = layout.nodes;
     if (!layout.nodes.length) return '';
     const currentKind = KIND_META[selectedItem._kind] || KIND_META.note;
     const { width, height, center } = layout;
     const pct = (value, total) => `${((value / total) * 100).toFixed(2)}%`;
     const lines = layout.nodes.map(n =>
-      `<line class="wb-cline tone-${n.tone}" x1="${center.x}" y1="${center.y}" x2="${n.x}" y2="${n.y}" vector-effect="non-scaling-stroke" />`
+      `<line class="wb-cline tone-${n.tone}" data-wb-edge-key="${escapeHtml(n.item._key)}" x1="${center.x}" y1="${center.y}" x2="${n.x}" y2="${n.y}" vector-effect="non-scaling-stroke" />`
     ).join('');
     const satellites = layout.nodes.map((n, i) => {
       const nk = KIND_META[n.item._kind] || KIND_META.note;
       const title = n.item.title || '';
-      return `<button type="button" class="wb-cnode-sat tone-${n.tone}" data-wb-select="${escapeHtml(n.item._key)}" ` +
+      return `<button type="button" class="wb-cnode-sat tone-${n.tone}" data-wb-select="${escapeHtml(n.item._key)}" data-wb-constellation-key="${escapeHtml(n.item._key)}" ` +
         `style="left:${pct(n.x, width)};top:${pct(n.y, height)};--wb-i:${i}" ` +
         `aria-label="关联条目：${escapeHtml(title)}（${escapeHtml(n.reason)}，${escapeHtml(nk.label)}）" ` +
         `title="${escapeHtml(title)} · ${escapeHtml(n.reason)}">` +
@@ -275,12 +287,42 @@ export function createWorkbench({
         </div>
         ${satellites}
       </div>
+      <div class="wb-constellation-readout" id="wb-constellation-readout" aria-live="polite">
+        <span class="wb-readout-hint">悬停或聚焦星图节点查看完整标题，点击跳转</span>
+      </div>
       <div class="wb-constellation-legend" aria-hidden="true">
         <span class="wb-legend-item tone-link"><i></i>双链引用</span>
         <span class="wb-legend-item tone-tag"><i></i>同标签</span>
         <span class="wb-legend-item tone-kind"><i></i>同分类 / 关联</span>
       </div>
     `;
+  }
+
+  function setConstellationFocus(key) {
+    if (!els.inspectRelated) return;
+    const canvas = els.inspectRelated.querySelector('.wb-constellation');
+    const readout = els.inspectRelated.querySelector('#wb-constellation-readout');
+    if (canvas) canvas.classList.toggle('has-focus', Boolean(key));
+
+    els.inspectRelated.querySelectorAll('[data-wb-edge-key]').forEach((line) => {
+      line.classList.toggle('is-active', Boolean(key) && line.getAttribute('data-wb-edge-key') === key);
+    });
+    els.inspectRelated.querySelectorAll('[data-wb-constellation-key]').forEach((el) => {
+      el.classList.toggle('is-linked-hover', Boolean(key) && el.getAttribute('data-wb-constellation-key') === key);
+    });
+
+    if (!readout) return;
+    const node = key ? wbState.constellationNodes.find((n) => n.item._key === key) : null;
+    const info = formatConstellationReadout(node);
+    if (!info) {
+      readout.innerHTML = `<span class="wb-readout-hint">悬停或聚焦星图节点查看完整标题，点击跳转</span>`;
+      readout.classList.remove('is-active');
+      return;
+    }
+    readout.classList.add('is-active');
+    readout.innerHTML = `<span class="wb-kind-badge tone-${info.kindTone}">${escapeHtml(info.kindShort)}</span>` +
+      `<span class="wb-readout-title">${escapeHtml(info.title)}</span>` +
+      `<span class="wb-readout-reason tone-${info.relationTone}">${escapeHtml(info.reason)}</span>`;
   }
 
   function renderInspector(selectedItem, allItems) {
@@ -354,7 +396,7 @@ export function createWorkbench({
           <div class="wb-related-grid">
             ${related.map(({ item, reason }) => {
               const rk = KIND_META[item._kind] || KIND_META.note;
-              return `<button type="button" class="wb-related-card" data-wb-select="${escapeHtml(item._key)}">` +
+              return `<button type="button" class="wb-related-card" data-wb-select="${escapeHtml(item._key)}" data-wb-constellation-key="${escapeHtml(item._key)}">` +
                 `<div class="wb-related-top"><span class="wb-kind-badge tone-${rk.tone}">${escapeHtml(rk.short)}</span><span class="wb-related-reason">${escapeHtml(reason)}</span></div>` +
                 `<div class="wb-related-title">${escapeHtml(item.title || '')}</div>` +
               `</button>`;
@@ -441,9 +483,12 @@ export function createWorkbench({
       scope: wbState.scope,
       tag: wbState.tag,
       query: wbState.query,
+      savedOnly: wbState.savedOnly,
+      isSavedFn: isSaved,
       searchFn: searchItems,
       limit: 50
     });
+    wbState.lastHits = hits;
     const selectedItem = getSelectedItem(allItems, hits);
 
     if (els.searchClear) els.searchClear.hidden = !wbState.query.trim();
@@ -454,6 +499,17 @@ export function createWorkbench({
     renderInspector(selectedItem, allItems);
     if (wbState.activeTab === 'prompt') renderPromptPanel();
     if (wbState.activeTab === 'rag') renderRagPanel();
+  }
+
+  function stepFeedSelection(delta, { focusItem = false } = {}) {
+    const nextKey = stepSelectionKey(wbState.lastHits, wbState.selectedKey, delta);
+    if (!nextKey) return;
+    selectByKey(nextKey);
+    const activeEl = els.feedList?.querySelector('.wb-item.is-selected');
+    if (activeEl) {
+      activeEl.scrollIntoView?.({ block: 'nearest' });
+      if (focusItem) activeEl.focus?.();
+    }
   }
 
   // Bind Workbench Events
@@ -468,6 +524,12 @@ export function createWorkbench({
       els.searchInput.value = '';
       render();
       els.searchInput.blur();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      stepFeedSelection(1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      stepFeedSelection(-1);
     } else if (e.key === 'Enter') {
       const first = els.feedList?.querySelector('[data-wb-select]');
       if (first) selectByKey(first.getAttribute('data-wb-select'));
@@ -523,7 +585,15 @@ export function createWorkbench({
       wbState.scope = 'all';
       wbState.tag = '';
       wbState.query = '';
+      wbState.savedOnly = false;
       if (els.searchInput) els.searchInput.value = '';
+      render();
+      return;
+    }
+
+    const savedOnlyBtn = e.target.closest('[data-wb-saved-only]');
+    if (savedOnlyBtn) {
+      wbState.savedOnly = !wbState.savedOnly;
       render();
       return;
     }
@@ -627,10 +697,37 @@ export function createWorkbench({
 
   root.addEventListener('keydown', (e) => {
     const itemEl = e.target.closest('[data-wb-select]');
-    if (itemEl && (e.key === 'Enter' || e.key === ' ')) {
+    if (!itemEl) return;
+    if (itemEl.classList.contains('wb-item') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      stepFeedSelection(e.key === 'ArrowDown' ? 1 : -1, { focusItem: true });
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       selectByKey(itemEl.getAttribute('data-wb-select'));
     }
+  });
+
+  els.inspectRelated?.addEventListener('mouseover', (e) => {
+    const target = e.target.closest('[data-wb-constellation-key]');
+    if (target) setConstellationFocus(target.getAttribute('data-wb-constellation-key'));
+  });
+  els.inspectRelated?.addEventListener('mouseout', (e) => {
+    const leaving = e.target.closest('[data-wb-constellation-key]');
+    if (!leaving) return;
+    const entering = e.relatedTarget?.closest?.('[data-wb-constellation-key]');
+    if (!entering) setConstellationFocus(null);
+  });
+  els.inspectRelated?.addEventListener('focusin', (e) => {
+    const target = e.target.closest('[data-wb-constellation-key]');
+    if (target) setConstellationFocus(target.getAttribute('data-wb-constellation-key'));
+  });
+  els.inspectRelated?.addEventListener('focusout', (e) => {
+    const leaving = e.target.closest('[data-wb-constellation-key]');
+    if (!leaving) return;
+    const entering = e.relatedTarget?.closest?.('[data-wb-constellation-key]');
+    if (!entering) setConstellationFocus(null);
   });
 
   render();

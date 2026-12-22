@@ -12,6 +12,8 @@ import {
   findRelatedItems,
   extractSkillPrompts,
   computeConstellationLayout,
+  formatConstellationReadout,
+  stepSelectionKey,
   relationTone,
   CONSTELLATION_MAX_NODES,
   pushTrail,
@@ -170,14 +172,49 @@ test('computeConstellationLayout lays satellites on an ellipse within bounds and
   assert.equal(computeConstellationLayout([null, { reason: 'x' }]).nodes.length, 0);
 });
 
+test('constellation readout formats full titles, stepSelectionKey wraps feed navigation, and savedOnly filters bookmarks', () => {
+  const layout = computeConstellationLayout([
+    { item: SAMPLE_ITEMS[1], reason: '双链引用', score: 50 }
+  ]);
+  const readout = formatConstellationReadout(layout.nodes[0]);
+  assert.equal(readout.title, '前端性能与 60fps 交互体检工作流');
+  assert.equal(readout.reason, '双链引用');
+  assert.equal(readout.kindShort, 'SKILL');
+  assert.equal(readout.relationTone, 'link');
+  assert.equal(formatConstellationReadout(null), null);
+
+  const hits = filterWorkbenchItems(SAMPLE_ITEMS, { scope: 'all', searchFn: searchItems });
+  assert.equal(stepSelectionKey(hits, null, 1), hits[0].item._key);
+  assert.equal(stepSelectionKey(hits, null, -1), hits[hits.length - 1].item._key);
+  assert.equal(stepSelectionKey(hits, hits[0].item._key, 1), hits[1].item._key);
+  assert.equal(stepSelectionKey(hits, hits[0].item._key, -1), hits[hits.length - 1].item._key);
+  assert.equal(stepSelectionKey(hits, hits[hits.length - 1].item._key, 1), hits[0].item._key);
+  assert.equal(stepSelectionKey([], 'skill:vibe-web', 1), null);
+
+  const savedSet = new Set(['tool:cursor', 'news:1']);
+  const savedHits = filterWorkbenchItems(SAMPLE_ITEMS, {
+    scope: 'all',
+    savedOnly: true,
+    isSavedFn: k => savedSet.has(k),
+    searchFn: searchItems
+  });
+  assert.deepEqual(savedHits.map(h => h.item._key), ['tool:cursor', 'news:1']);
+});
+
 test('inspector wires interactive relation constellation with accessible nodes and reduced-motion CSS', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
   assert.ok(js.includes('renderConstellation'));
   assert.ok(js.includes('wb-constellation'));
+  assert.ok(js.includes('wb-constellation-readout'));
+  assert.ok(js.includes('setConstellationFocus'));
+  assert.ok(js.includes('data-wb-saved-only'));
+  assert.ok(js.includes('stepFeedSelection'));
   assert.ok(js.includes('data-wb-select="${escapeHtml(n.item._key)}"'));
   assert.ok(js.includes('aria-label="关联条目：'));
   assert.ok(css.includes('.wb-constellation'));
+  assert.ok(css.includes('.wb-constellation-readout'));
+  assert.ok(css.includes('.wb-saved-pill'));
   assert.ok(css.includes('.wb-cnode-sat'));
   assert.ok(css.includes('@keyframes wb-cnode-pop'));
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'));

@@ -49,11 +49,12 @@ export function extractTopTags(items, limit = 8) {
     .map(([tag, count]) => ({ tag, count }));
 }
 
-export function filterWorkbenchItems(items, { scope = 'all', tag = '', query = '', searchFn = null, limit = 40 } = {}) {
+export function filterWorkbenchItems(items, { scope = 'all', tag = '', query = '', savedOnly = false, isSavedFn = null, searchFn = null, limit = 40 } = {}) {
   const list = Array.isArray(items) ? items : [];
   let scoped = list.filter((item) => {
     if (!item) return false;
-    if (scope === 'all') return item._kind !== 'news' || Boolean(query.trim());
+    if (savedOnly && typeof isSavedFn === 'function' && !isSavedFn(item._key)) return false;
+    if (scope === 'all') return item._kind !== 'news' || Boolean(query.trim()) || savedOnly;
     return item._kind === scope;
   });
 
@@ -235,6 +236,31 @@ export function computeConstellationLayout(related, {
     center: { x: cx, y: cy },
     nodes
   };
+}
+
+export function formatConstellationReadout(node) {
+  if (!node || !node.item) return null;
+  const meta = KIND_META[node.item._kind] || KIND_META.note;
+  return {
+    key: node.item._key,
+    title: String(node.item.title || '未命名'),
+    reason: String(node.reason || '关联条目'),
+    kindShort: meta.short,
+    kindTone: meta.tone,
+    relationTone: node.tone || relationTone(node.reason)
+  };
+}
+
+export function stepSelectionKey(hits, currentKey, delta = 1) {
+  const list = Array.isArray(hits) ? hits : [];
+  if (!list.length) return null;
+  const step = delta >= 0 ? 1 : -1;
+  const idx = list.findIndex((entry) => entry?.item?._key === currentKey);
+  if (idx === -1) {
+    return (step > 0 ? list[0] : list[list.length - 1])?.item?._key || null;
+  }
+  const nextIdx = (idx + step + list.length) % list.length;
+  return list[nextIdx]?.item?._key || null;
 }
 
 export function pushTrail(trail, item, max = 5) {
