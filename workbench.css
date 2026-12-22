@@ -110,6 +110,111 @@
   flex-shrink: 0;
 }
 
+.wb-search-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.wb-search-stack .wb-search-box {
+  width: 100%;
+}
+
+.wb-search-history {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.wb-search-history[hidden] {
+  display: none;
+}
+
+.wb-search-history-label {
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+.wb-search-history-item {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--subtle-tint);
+  overflow: hidden;
+  transition: border-color 0.16s, background 0.16s;
+}
+
+.wb-search-history-item:hover {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+}
+
+.wb-search-history-chip {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 3px 4px 3px 9px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wb-search-history-remove {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  width: 18px;
+  height: 20px;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.wb-search-history-chip:hover,
+.wb-search-history-chip:focus-visible,
+.wb-search-history-remove:hover,
+.wb-search-history-remove:focus-visible,
+.wb-search-history-clear:hover,
+.wb-search-history-clear:focus-visible {
+  color: var(--text);
+}
+
+.wb-search-history-chip:focus-visible,
+.wb-search-history-remove:focus-visible,
+.wb-search-history-clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 999px;
+}
+
+.wb-search-history-clear {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 2px 4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 /* Compact Live Metrics Strip (preserves #hero-metrics & #stat-*) */
 .wb-metrics-strip {
   display: flex;

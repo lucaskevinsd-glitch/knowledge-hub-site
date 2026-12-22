@@ -151,13 +151,16 @@
             <span class="live-dot"></span>
             <span id="hero-sync-status">VIBE.KB · 活知识工作台</span>
           </div>
-          <label class="wb-search-box" aria-label="实时检索知识工作台">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-            </svg>
-            <input type="text" id="wb-search-input" placeholder="即输即筛 Skills、AI 工具、笔记、项目或资讯… (⌘K 全局)" autocomplete="off">
-            <button type="button" class="wb-search-clear" id="wb-search-clear" aria-label="清空检索" hidden>×</button>
-          </label>
+          <div class="wb-search-stack">
+            <label class="wb-search-box" aria-label="实时检索知识工作台">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input type="text" id="wb-search-input" placeholder="即输即筛 Skills、AI 工具、笔记、项目或资讯… (⌘K 全局)" autocomplete="off">
+              <button type="button" class="wb-search-clear" id="wb-search-clear" aria-label="清空检索" hidden>×</button>
+            </label>
+            <div class="wb-search-history" id="wb-search-history" role="region" aria-label="最近搜索" hidden></div>
+          </div>
         </div>
 
         <div class="wb-metrics-strip" id="hero-metrics" aria-busy="true">

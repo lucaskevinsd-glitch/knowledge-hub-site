@@ -29,7 +29,14 @@ import {
   mergeWorkbenchUrl,
   itemTimestamp,
   resolveFeedNavigation,
-  FEED_NAV_PAGE
+  FEED_NAV_PAGE,
+  SEARCH_HISTORY_MAX,
+  SEARCH_DEBOUNCE_MS,
+  normalizeSearchHistory,
+  pushSearchHistory,
+  removeSearchHistory,
+  parseSearchHistory,
+  serializeSearchHistory
 } from '../js/workbench-model.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -477,4 +484,80 @@ test('workbench feed uses roving tabindex, extended keyboard navigation, and foc
   assert.ok(js.includes("root.querySelector('[data-wb-saved-only]')?.focus?.()"));
   assert.ok(js.includes("root.querySelector(`[data-wb-scope=\"${cssEscape(nextScope)}\"]`)?.focus?.()"));
   assert.ok(js.includes("root.querySelector(`[data-wb-bm-key=\"${cssEscape(bmKey)}\"]`)?.focus?.()"));
+});
+
+test('search history helpers normalize, coalesce typing prefixes, dedupe, and persist safely', () => {
+  assert.equal(SEARCH_HISTORY_MAX, 8);
+  assert.equal(SEARCH_DEBOUNCE_MS, 120);
+
+  // Normalization trims, collapses spaces, dedupes case-insensitively and caps length
+  assert.deepEqual(normalizeSearchHistory(null), []);
+  assert.deepEqual(normalizeSearchHistory(['  AI  ', 'ai', '', 'Claude   Code', 'AI', 'x']), ['AI', 'Claude Code', 'x']);
+  assert.deepEqual(normalizeSearchHistory(['a', 'b', 'c'], 2), ['a', 'b']);
+
+  // Pushing trims, moves repeats to the front, and ignores blank queries
+  assert.deepEqual(pushSearchHistory([], '  Claude  '), ['Claude']);
+  assert.deepEqual(pushSearchHistory(['AI', 'CSS', 'Claude'], 'css'), ['css', 'AI', 'Claude']);
+  assert.deepEqual(pushSearchHistory(['AI', 'CSS'], '   '), ['AI', 'CSS']);
+  assert.deepEqual(pushSearchHistory(['a', 'b', 'c', 'd'], 'e', 3), ['e', 'a', 'b']);
+
+  // Typing refinements coalesce with the newest entry while it stays a prefix
+  let hist = pushSearchHistory([], 'Clau');
+  hist = pushSearchHistory(hist, 'Claude');
+  hist = pushSearchHistory(hist, 'Claude Code');
+  assert.deepEqual(hist, ['Claude Code']);
+  // Shorter follow-up is a distinct search and lands in front
+  assert.deepEqual(pushSearchHistory(hist, 'Claude'), ['Claude', 'Claude Code']);
+  // Unrelated queries simply stack newest-first
+  assert.deepEqual(pushSearchHistory(['Claude Code'], 'AI 工具'), ['AI 工具', 'Claude Code']);
+
+  // Removing one entry is case-insensitive and tolerates blanks
+  assert.deepEqual(removeSearchHistory(['AI', 'CSS', 'Claude'], 'css'), ['AI', 'Claude']);
+  assert.deepEqual(removeSearchHistory(['AI', 'CSS'], ''), ['AI', 'CSS']);
+  assert.deepEqual(removeSearchHistory(['AI'], 'missing'), ['AI']);
+  assert.deepEqual(removeSearchHistory(null, 'x'), []);
+
+  // Persisted values are parsed defensively
+  assert.deepEqual(parseSearchHistory(''), []);
+  assert.deepEqual(parseSearchHistory('not json'), []);
+  assert.deepEqual(parseSearchHistory('{"a":1}'), []);
+  assert.deepEqual(parseSearchHistory('["AI","ai","  CSS "]'), ['AI', 'CSS']);
+  assert.deepEqual(parseSearchHistory(['x', 'x', 'y']), ['x', 'y']);
+  assert.deepEqual(parseSearchHistory('["a","b","c"]', 2), ['a', 'b']);
+  assert.equal(serializeSearchHistory(null), '[]');
+  assert.deepEqual(parseSearchHistory(serializeSearchHistory(['AI', 'Claude Code', 'ai'])), ['AI', 'Claude Code']);
+});
+
+test('workbench wires debounced search, recent-search history, and its controls', () => {
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+
+  assert.ok(html.includes('id="wb-search-history"'));
+  assert.ok(html.includes('class="wb-search-stack"'));
+  assert.ok(html.includes('role="region" aria-label="最近搜索"'));
+  assert.ok(css.includes('.wb-search-stack'));
+  assert.ok(css.includes('.wb-search-history-chip'));
+  assert.ok(css.includes('.wb-search-history-remove'));
+  assert.ok(css.includes('.wb-search-history-clear'));
+  assert.ok(css.includes('.wb-search-history[hidden]'));
+
+  assert.ok(js.includes('vibekb_search_history_v1'));
+  assert.ok(js.includes('SEARCH_DEBOUNCE_MS'));
+  assert.ok(js.includes('normalizeSearchHistory'));
+  assert.ok(js.includes('pushSearchHistory'));
+  assert.ok(js.includes('removeSearchHistory'));
+  assert.ok(js.includes('parseSearchHistory'));
+  assert.ok(js.includes('serializeSearchHistory'));
+  assert.ok(js.includes('function renderSearchHistory'));
+  assert.ok(js.includes('function commitSearch'));
+  assert.ok(js.includes('function cancelPendingSearch'));
+  assert.ok(js.includes('data-wb-history-query'));
+  assert.ok(js.includes('data-wb-history-remove'));
+  assert.ok(js.includes('data-wb-history-clear'));
+  // Typing schedules a debounced commit; Enter/Escape/clear cancel the pending timer
+  assert.ok(js.includes('searchTimer = setTimeout(() => {'));
+  assert.ok(js.includes('if (searchTimer) commitSearch();'));
+  assert.ok(js.includes('clearTimeout(searchTimer)'));
+  assert.ok(js.includes('renderSearchHistory();'));
 });
