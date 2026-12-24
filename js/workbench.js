@@ -268,6 +268,20 @@ export function createWorkbench({
     target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   }
 
+  // Publish the live heights of the sticky header and outline bar so scroll
+  // offsets (scroll-margin-top) always clear them on every breakpoint.
+  function syncStickyOffsets() {
+    if (typeof document === 'undefined') return;
+    const docEl = document.documentElement;
+    const topbar = document.querySelector('.topbar') || document.getElementById('topbar');
+    if (topbar) {
+      const topbarH = Math.round(topbar.getBoundingClientRect().height);
+      docEl.style.setProperty('--wb-topbar-h', `${topbarH}px`);
+    }
+    const tocH = els.toc && !els.toc.hidden ? Math.round(els.toc.getBoundingClientRect().height) : 0;
+    docEl.style.setProperty('--wb-toc-h', `${tocH}px`);
+  }
+
   function flashCopied(btn, doneText) {
     if (!btn) return;
     clearTimeout(btn._wbCopyTimer);
@@ -313,10 +327,12 @@ export function createWorkbench({
 
   // Compact "on this page" pill strip built from the rendered article's h2/h3
   // headings (shown once there are at least 3 sections). Mirrors the drawer TOC.
-  function renderToc() {
+  function renderToc({ resetScroll = false } = {}) {
     if (!els.toc || !els.inspectBody) return;
     const prevList = els.toc.querySelector('.wb-toc-list');
-    const prevScroll = prevList ? prevList.scrollLeft : 0;
+    // Switching articles starts the new outline at its first pill; re-renders
+    // of the same article keep the strip where the reader left it.
+    const prevScroll = prevList && !resetScroll ? prevList.scrollLeft : 0;
     tocJumpLock = null;
     clearTimeout(tocJumpTimer);
     tocJumpTimer = null;
@@ -325,6 +341,7 @@ export function createWorkbench({
       els.toc.hidden = true;
       els.toc.innerHTML = '';
       lastTocActiveId = null;
+      syncStickyOffsets();
       return;
     }
     const items = headings.map((h) => {
@@ -338,7 +355,8 @@ export function createWorkbench({
       `<div class="wb-toc-list" id="wb-toc-list">${items}</div>`;
     lastTocActiveId = null;
     const nextList = els.toc.querySelector('.wb-toc-list');
-    if (nextList && prevScroll) nextList.scrollLeft = prevScroll;
+    if (nextList) nextList.scrollLeft = prevScroll;
+    syncStickyOffsets();
   }
 
   function setTocActive(id, { reveal = false } = {}) {
@@ -378,28 +396,33 @@ export function createWorkbench({
     const headings = [...els.inspectBody.querySelectorAll('h2[id], h3[id]')];
     if (!headings.length) return;
     let activeId = null;
+    const tocH = els.toc.getBoundingClientRect().height || 0;
     if (isSingleColumn()) {
       const vh = window.innerHeight || 800;
       const doc = document.documentElement;
+      const topbarH = document.querySelector('.topbar')?.getBoundingClientRect().height || 0;
+      // The heading sitting just under the sticky header + outline bar is the active one.
+      const activeLine = topbarH + tocH + 28;
       const atBottom = (window.scrollY || 0) + vh >= (doc.scrollHeight || 0) - 4;
       if (atBottom) {
         activeId = headings[headings.length - 1].id;
       } else {
         for (const h of headings) {
-          if (h.getBoundingClientRect().top <= 128) activeId = h.id;
+          if (h.getBoundingClientRect().top <= activeLine) activeId = h.id;
           else break;
         }
       }
     } else if (els.panelInspect) {
       const panel = els.panelInspect;
       const panelTop = panel.getBoundingClientRect().top;
+      const activeLine = tocH + 40;
       const atBottom = panel.scrollHeight > panel.clientHeight + 4
         && panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 4;
       if (atBottom) {
         activeId = headings[headings.length - 1].id;
       } else {
         for (const h of headings) {
-          if (h.getBoundingClientRect().top - panelTop <= 86) activeId = h.id;
+          if (h.getBoundingClientRect().top - panelTop <= activeLine) activeId = h.id;
           else break;
         }
       }
@@ -413,7 +436,17 @@ export function createWorkbench({
     if (!heading) return;
     const reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    heading.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    const behavior = reduce ? 'auto' : 'smooth';
+    const panel = els.panelInspect;
+    if (!isSingleColumn() && panel) {
+      // Scroll only the reader panel so the page behind it never jumps, and
+      // stop the heading just below the sticky outline bar instead of under it.
+      const tocH = els.toc && !els.toc.hidden ? els.toc.getBoundingClientRect().height : 0;
+      const top = panel.scrollTop + (heading.getBoundingClientRect().top - panel.getBoundingClientRect().top) - tocH - 14;
+      panel.scrollTo?.({ top: Math.max(0, top), behavior });
+    } else {
+      heading.scrollIntoView?.({ behavior, block: 'start' });
+    }
     heading.classList.remove('is-toc-flash');
     void heading.offsetWidth;
     heading.classList.add('is-toc-flash');
@@ -956,7 +989,7 @@ export function createWorkbench({
       els.inspectBody.innerHTML = enhanceWorkbenchBody(rendered.html) || `<p class="mono-dim">暂无正文内容。</p>`;
       enhanceReaderCodeBlocks(els.inspectBody);
     }
-    renderToc();
+    renderToc({ resetScroll: lastRenderedKey !== selectedItem._key });
 
     if (els.inspectRelated) {
       const related = findRelatedItems(selectedItem, allItems, 5);
@@ -1636,6 +1669,7 @@ export function createWorkbench({
     window.addEventListener('scroll', scheduleReadProgress, { passive: true });
     window.addEventListener('resize', () => {
       updateScopeOverflow();
+      syncStickyOffsets();
       scheduleReadProgress();
     }, { passive: true });
   }
@@ -1644,6 +1678,11 @@ export function createWorkbench({
   if (els.searchInput && wbState.query) els.searchInput.value = wbState.query;
 
   render();
+  syncStickyOffsets();
+  if (typeof ResizeObserver === 'function') {
+    const topbarEl = document.querySelector('.topbar') || document.getElementById('topbar');
+    if (topbarEl) new ResizeObserver(() => syncStickyOffsets()).observe(topbarEl);
+  }
 
   return {
     render,

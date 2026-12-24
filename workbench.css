@@ -2894,3 +2894,81 @@ html[data-theme="light"] .wb-search-box {
     animation: none;
   }
 }
+
+/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */
+
+/* Mobile header: let the wrapped two-row topbar grow so its blurred background
+   covers the nav row too (the fixed 54px height used to let content show
+   through behind the second row). */
+@media (max-width: 768px) {
+  .topbar {
+    height: auto;
+    min-height: 54px;
+  }
+  .topbar-inner {
+    height: auto;
+  }
+}
+
+/* Full-bleed outline bar: sticks to the reader panel on desktop and right
+   under the sticky header on single-column layouts. */
+.wb-panel {
+  --wb-panel-px: 34px;
+  --wb-panel-pt: 26px;
+}
+@media (max-width: 1180px) {
+  .wb-panel {
+    --wb-panel-px: 26px;
+    --wb-panel-pt: 22px;
+  }
+}
+@media (max-width: 560px) {
+  .wb-panel {
+    --wb-panel-px: 16px;
+    --wb-panel-pt: 16px;
+  }
+}
+
+/* The flex containing block starts after the panel's top padding, so a
+   negative top offset lets the bar stick flush to the panel's top edge. */
+.wb-toc {
+  position: sticky;
+  top: calc(-1 * var(--wb-panel-pt, 26px));
+  z-index: 6;
+  margin: 0 calc(-1 * var(--wb-panel-px, 34px));
+  padding: 8px var(--wb-panel-px, 34px);
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  border-radius: 0;
+  background: var(--reader-bg);
+}
+
+.wb-inspect-body h2[id],
+.wb-inspect-body h3[id] {
+  scroll-margin-top: calc(var(--wb-toc-h, 0px) + 14px);
+}
+
+@media (max-width: 960px) {
+  /* overflow: clip keeps the rounded shell / panel edges clipped without
+     creating a scroll container, so the sticky TOC can follow the viewport. */
+  .wb-shell,
+  .wb-pane {
+    overflow: clip;
+  }
+  .wb-panel {
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+  .wb-toc {
+    top: var(--wb-topbar-h, 62px);
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+  .wb-inspector-topbar {
+    scroll-margin-top: var(--wb-topbar-h, 62px);
+  }
+  .wb-inspect-body h2[id],
+  .wb-inspect-body h3[id] {
+    scroll-margin-top: calc(var(--wb-topbar-h, 62px) + var(--wb-toc-h, 0px) + 12px);
+  }
+}

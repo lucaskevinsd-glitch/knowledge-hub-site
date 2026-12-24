@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261224-v33'));
-  assert.ok(sw.includes('vibekb-studio-v33'));
+  assert.ok(html.includes('v=20261224-v34'));
+  assert.ok(sw.includes('vibekb-studio-v34'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v33'));
-  assert.ok(sw.includes('vibekb-studio-v33'));
+  assert.ok(html.includes('v=20261224-v34'));
+  assert.ok(sw.includes('vibekb-studio-v34'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -487,6 +487,43 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
 
   // Mobile deep-link selection (related cards, RAG citations, wiki links) returns to the reader top
   assert.match(js, /if \(isFeedItem\) \{[\s\S]*?\} else if \(isSingleColumn\(\)\) \{[\s\S]*?scrollReaderIntoView\(\);/);
+});
+
+test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+  assert.ok(html.includes('v=20261224-v34'));
+  assert.ok(sw.includes('vibekb-studio-v34'));
+
+  // Sticky outline bar: panel top on desktop, live header height on mobile
+  assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
+  assert.match(css, /\.wb-toc\s*\{[^}]*position:\s*sticky;[^}]*top:\s*calc\(-1 \* var\(--wb-panel-pt,\s*26px\)\);[^}]*background:\s*var\(--reader-bg\);/s);
+  assert.match(css, /@media \(max-width: 960px\)\s*\{[\s\S]*?\.wb-shell,\s*\.wb-pane\s*\{\s*overflow:\s*clip;\s*\}/);
+  assert.match(css, /\.wb-panel\s*\{\s*overflow-x:\s*clip;\s*overflow-y:\s*visible;\s*\}/);
+  assert.match(css, /\.wb-toc\s*\{[^}]*top:\s*var\(--wb-topbar-h,\s*62px\);/);
+  assert.match(css, /\.wb-inspector-topbar\s*\{\s*scroll-margin-top:\s*var\(--wb-topbar-h,\s*62px\);\s*\}/);
+  assert.match(css, /scroll-margin-top:\s*calc\(var\(--wb-topbar-h,\s*62px\) \+ var\(--wb-toc-h,\s*0px\) \+ 12px\)/);
+  assert.match(css, /@media \(max-width: 768px\)\s*\{\s*\.topbar\s*\{\s*height:\s*auto;/);
+
+  // Switching articles resets the outline strip; same-article re-renders keep it
+  assert.ok(js.includes('function renderToc({ resetScroll = false } = {})'));
+  assert.ok(js.includes('const prevScroll = prevList && !resetScroll ? prevList.scrollLeft : 0;'));
+  assert.ok(js.includes('if (nextList) nextList.scrollLeft = prevScroll;'));
+  assert.ok(js.includes('renderToc({ resetScroll: lastRenderedKey !== selectedItem._key });'));
+
+  // Desktop jumps scroll only the reader panel; mobile keeps scrollIntoView
+  assert.match(js, /if \(!isSingleColumn\(\) && panel\) \{[\s\S]*?panel\.scrollTo\?\.\(\{ top: Math\.max\(0, top\), behavior \}\);/);
+  assert.ok(js.includes('const top = panel.scrollTop + (heading.getBoundingClientRect().top - panel.getBoundingClientRect().top) - tocH - 14;'));
+  assert.ok(js.includes("heading.scrollIntoView?.({ behavior, block: 'start' });"));
+
+  // Live heights published as CSS variables so offsets never guess
+  assert.ok(js.includes('function syncStickyOffsets'));
+  assert.ok(js.includes("docEl.style.setProperty('--wb-topbar-h'"));
+  assert.ok(js.includes("docEl.style.setProperty('--wb-toc-h'"));
+  assert.ok(js.includes('new ResizeObserver(() => syncStickyOffsets())'));
 });
 
 test('sortWorkbenchHits supports relevance, newest, and locale title order without mutating input', () => {
