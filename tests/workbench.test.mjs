@@ -417,7 +417,24 @@ test('v32 mobile prompt ergonomics, tab keyboard navigation, and focus rings', (
   assert.ok(js.includes('target.focus();'));
   assert.ok(js.includes('setTab(target.getAttribute(\'data-wb-tab\'));'));
   assert.match(js, /function runRagQuery[\s\S]*?setTab\('rag'\);\s*scrollReaderIntoView\(\);/);
-  assert.match(js, /const tabBtn = e\.target\.closest\('\[data-wb-tab\]'\);\s*if \(tabBtn\) \{\s*setTab\(tabBtn\.getAttribute\('data-wb-tab'\)\);\s*scrollReaderIntoView\(\);/);
+  assert.match(js, /const tabBtn = e\.target\.closest\('\[data-wb-tab\]'\);[\s\S]*?setTab\(tabBtn\.getAttribute\('data-wb-tab'\)\);\s*scrollReaderIntoView\(\);/);
+
+  // Reader footer pager: prev/next + mobile back-to-list
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(html.includes('id="wb-reader-pager"'));
+  assert.ok(js.includes('function renderReaderPager'));
+  assert.ok(js.includes('data-wb-step='));
+  assert.ok(js.includes('data-wb-back-to-list'));
+  assert.ok(js.includes('function backToFeed'));
+  assert.ok(css.includes('.wb-reader-pager'));
+  assert.match(css, /@media \(max-width: 960px\)\s*\{[\s\S]*?\.wb-pager-list\s*\{\s*display:\s*inline-flex;/);
+
+  // Search hit highlight + overlay light-theme tokens
+  assert.ok(css.includes('.wb-item .search-hit'));
+  assert.ok(css.includes('html[data-theme="light"] .dd-item:hover'));
+  assert.ok(css.includes('html[data-theme="light"] .dd-foot-link:hover'));
+  assert.match(css, /\.field input,\s*\.field textarea\s*\{\s*color:\s*var\(--text\);/);
+  assert.ok(css.includes('.dd-item:focus-visible'));
 });
 
 test('sortWorkbenchHits supports relevance, newest, and locale title order without mutating input', () => {

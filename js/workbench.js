@@ -226,6 +226,7 @@ export function createWorkbench({
     inspectHead: root.querySelector('#wb-inspect-head'),
     inspectBody: root.querySelector('#wb-inspect-body'),
     inspectRelated: root.querySelector('#wb-inspect-related'),
+    pager: root.querySelector('#wb-reader-pager'),
     promptSelect: root.querySelector('#wb-prompt-select'),
     promptVars: root.querySelector('#wb-prompt-vars'),
     promptOutput: root.querySelector('#wb-prompt-output'),
@@ -716,6 +717,42 @@ export function createWorkbench({
       `<span class="wb-readout-reason tone-${info.relationTone}">${escapeHtml(info.reason)}</span>`;
   }
 
+  function renderReaderPager(selectedItem) {
+    if (!els.pager) return;
+    const hits = wbState.lastHits || [];
+    const idx = hits.findIndex((entry) => entry?.item?._key === selectedItem._key);
+    if (idx === -1 || hits.length < 2) {
+      els.pager.hidden = true;
+      els.pager.innerHTML = '';
+      return;
+    }
+    const prev = hits[(idx - 1 + hits.length) % hits.length]?.item;
+    const next = hits[(idx + 1) % hits.length]?.item;
+    els.pager.hidden = false;
+    els.pager.innerHTML =
+      `<button type="button" class="wb-pager-btn wb-pager-prev" data-wb-step="-1" title="上一篇：${escapeHtml(prev.title || '')}">` +
+        `<span class="wb-pager-dir">← 上一篇</span>` +
+        `<span class="wb-pager-title">${escapeHtml(prev.title || '')}</span>` +
+      `</button>` +
+      `<div class="wb-pager-mid">` +
+        `<span class="wb-pager-pos" aria-label="第 ${idx + 1} 篇，共 ${hits.length} 篇">${idx + 1} / ${hits.length}</span>` +
+        `<button type="button" class="wb-pager-list" data-wb-back-to-list="true">↑ 回到列表</button>` +
+      `</div>` +
+      `<button type="button" class="wb-pager-btn wb-pager-next" data-wb-step="1" title="下一篇：${escapeHtml(next.title || '')}">` +
+        `<span class="wb-pager-dir">下一篇 →</span>` +
+        `<span class="wb-pager-title">${escapeHtml(next.title || '')}</span>` +
+      `</button>`;
+  }
+
+  function backToFeed() {
+    if (isSingleColumn()) {
+      focusSelectedFeedItem();
+      return;
+    }
+    const target = els.feedList?.closest('.wb-feed-pane') || els.feedList;
+    target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }
+
   function renderInspector(selectedItem, allItems) {
     if (els.trailBar) {
       if (wbState.trail.length > 1) {
@@ -739,6 +776,7 @@ export function createWorkbench({
         els.inspectBody.innerHTML = `<div class="wb-empty"><div class="wb-empty-title">从左侧选择任意知识条目</div><div class="wb-empty-desc">点击即可在此处实时阅读、复制 Skill、查看关联脉络或试填 Prompt。</div></div>`;
       }
       if (els.inspectRelated) els.inspectRelated.innerHTML = '';
+      if (els.pager) { els.pager.hidden = true; els.pager.innerHTML = ''; }
       return;
     }
 
@@ -811,6 +849,8 @@ export function createWorkbench({
         `;
       }
     }
+
+    renderReaderPager(selectedItem);
 
     // Opening a different article always starts at its title, never mid-scroll.
     if (els.panelInspect && lastRenderedKey !== selectedItem._key) {
@@ -982,12 +1022,12 @@ export function createWorkbench({
     }
   }
 
-  function stepFeedSelection(delta, { focusItem = false } = {}) {
+  function stepFeedSelection(delta, { focusItem = false, revealFeed = true } = {}) {
     const nextKey = stepSelectionKey(wbState.lastHits, wbState.selectedKey, delta);
     if (!nextKey) return;
     selectByKey(nextKey);
     const activeEl = els.feedList?.querySelector('.wb-item.is-selected');
-    if (activeEl) {
+    if (activeEl && revealFeed) {
       activeEl.scrollIntoView?.({ block: 'nearest' });
       if (focusItem) activeEl.focus?.();
     }
@@ -1239,6 +1279,22 @@ export function createWorkbench({
     if (tabBtn) {
       setTab(tabBtn.getAttribute('data-wb-tab'));
       scrollReaderIntoView();
+      return;
+    }
+
+    const stepBtn = e.target.closest('[data-wb-step]');
+    if (stepBtn) {
+      const delta = Number(stepBtn.getAttribute('data-wb-step')) || 1;
+      const keepFocus = document.activeElement === stepBtn;
+      stepFeedSelection(delta, { revealFeed: false });
+      if (keepFocus) els.pager?.querySelector(`[data-wb-step="${delta}"]`)?.focus?.();
+      scrollReaderIntoView();
+      return;
+    }
+
+    const backToListBtn = e.target.closest('[data-wb-back-to-list]');
+    if (backToListBtn) {
+      backToFeed();
       return;
     }
 
