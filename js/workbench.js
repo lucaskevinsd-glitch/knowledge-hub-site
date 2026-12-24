@@ -177,7 +177,6 @@ export function createWorkbench({
     feedLimit: WORKBENCH_PAGE_SIZE,
     searchHistory: loadSearchHistory(),
     readerScaleIndex: loadReaderScaleIndex(),
-    tocCollapsed: null,
     selectedKey: null,
     activeTab: 'inspect', // 'inspect' | 'prompt' | 'rag'
     trail: [],
@@ -312,52 +311,34 @@ export function createWorkbench({
     });
   }
 
-  // Lightweight "on this page" outline built from the rendered article headings.
-  // Collapsed by default on single-column layouts so the article starts sooner.
-  function syncTocCollapsed() {
-    if (!els.toc) return;
-    const collapsed = Boolean(wbState.tocCollapsed);
-    els.toc.classList.toggle('is-collapsed', collapsed);
-    const list = els.toc.querySelector('.wb-toc-list');
-    if (list) list.hidden = collapsed;
-    const toggle = els.toc.querySelector('[data-wb-toc-toggle]');
-    if (toggle) {
-      toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      toggle.textContent = collapsed ? '展开' : '收起';
-    }
-  }
-
+  // Compact "on this page" pill strip built from the rendered article's h2/h3
+  // headings (shown once there are at least 3 sections). Mirrors the drawer TOC.
   function renderToc() {
     if (!els.toc || !els.inspectBody) return;
     const prevList = els.toc.querySelector('.wb-toc-list');
-    const prevScroll = prevList ? prevList.scrollTop : 0;
+    const prevScroll = prevList ? prevList.scrollLeft : 0;
     tocJumpLock = null;
     clearTimeout(tocJumpTimer);
     tocJumpTimer = null;
-    const headings = [...els.inspectBody.querySelectorAll('h2[id], h3[id], h4[id]')];
+    const headings = [...els.inspectBody.querySelectorAll('h2[id], h3[id]')];
     if (headings.length < 3) {
       els.toc.hidden = true;
       els.toc.innerHTML = '';
       lastTocActiveId = null;
       return;
     }
-    if (wbState.tocCollapsed == null) wbState.tocCollapsed = isSingleColumn();
     const items = headings.map((h) => {
       const level = h.tagName.toLowerCase();
       const text = (h.textContent || '').trim();
-      return `<button type="button" class="wb-toc-item lvl-${level}" data-wb-toc-target="${escapeHtml(h.id)}" title="${escapeHtml(text)}">${escapeHtml(text)}</button>`;
+      return `<button type="button" class="wb-toc-pill lvl-${level}" data-wb-toc-target="${escapeHtml(h.id)}" title="${escapeHtml(text)}">${escapeHtml(text)}</button>`;
     }).join('');
     els.toc.hidden = false;
     els.toc.innerHTML =
-      `<div class="wb-toc-head">` +
-        `<span class="wb-toc-title"><span class="panel-kicker">ON THIS PAGE</span><span class="wb-toc-count">${headings.length} 节</span></span>` +
-        `<button type="button" class="wb-toc-toggle" data-wb-toc-toggle="true" aria-expanded="true" aria-controls="wb-toc-list">收起</button>` +
-      `</div>` +
+      `<span class="wb-toc-label">目录<span class="wb-toc-count">${headings.length}</span></span>` +
       `<div class="wb-toc-list" id="wb-toc-list">${items}</div>`;
     lastTocActiveId = null;
-    syncTocCollapsed();
     const nextList = els.toc.querySelector('.wb-toc-list');
-    if (nextList && prevScroll) nextList.scrollTop = prevScroll;
+    if (nextList && prevScroll) nextList.scrollLeft = prevScroll;
   }
 
   function setTocActive(id, { reveal = false } = {}) {
@@ -378,11 +359,12 @@ export function createWorkbench({
     });
     if (!reveal || !activeBtn) return;
     const list = els.toc.querySelector('.wb-toc-list');
-    if (!list || list.hidden || list.scrollHeight <= list.clientHeight + 2) return;
+    if (!list || list.scrollWidth <= list.clientWidth + 2) return;
     const lr = list.getBoundingClientRect();
     const br = activeBtn.getBoundingClientRect();
-    if (br.top < lr.top + 4) list.scrollTop -= (lr.top + 4 - br.top);
-    else if (br.bottom > lr.bottom - 4) list.scrollTop += (br.bottom - lr.bottom + 4);
+    const pad = 10;
+    if (br.left < lr.left + pad) list.scrollLeft -= (lr.left + pad - br.left);
+    else if (br.right > lr.right - pad) list.scrollLeft += (br.right - lr.right + pad);
   }
 
   function updateTocActive() {
@@ -393,7 +375,7 @@ export function createWorkbench({
       setTocActive(tocJumpLock, { reveal: true });
       return;
     }
-    const headings = [...els.inspectBody.querySelectorAll('h2[id], h3[id], h4[id]')];
+    const headings = [...els.inspectBody.querySelectorAll('h2[id], h3[id]')];
     if (!headings.length) return;
     let activeId = null;
     if (isSingleColumn()) {
@@ -1433,13 +1415,6 @@ export function createWorkbench({
       return;
     }
 
-    const tocToggle = e.target.closest('[data-wb-toc-toggle]');
-    if (tocToggle) {
-      wbState.tocCollapsed = !wbState.tocCollapsed;
-      syncTocCollapsed();
-      return;
-    }
-
     const tocTarget = e.target.closest('[data-wb-toc-target]');
     if (tocTarget) {
       jumpToHeading(tocTarget.getAttribute('data-wb-toc-target') || '');
@@ -1463,8 +1438,12 @@ export function createWorkbench({
       const delta = Number(stepBtn.getAttribute('data-wb-step')) || 1;
       const keepFocus = document.activeElement === stepBtn;
       stepFeedSelection(delta, { revealFeed: false });
-      if (keepFocus) els.pager?.querySelector(`[data-wb-step="${delta}"]`)?.focus?.();
+      // preventScroll keeps the freshly opened article at the top: without it,
+      // refocusing the pager button (which sits at the article end) yanks the
+      // reader panel straight back to the bottom.
+      if (keepFocus) els.pager?.querySelector(`[data-wb-step="${delta}"]`)?.focus?.({ preventScroll: true });
       scrollReaderIntoView();
+      scheduleReadProgress();
       return;
     }
 

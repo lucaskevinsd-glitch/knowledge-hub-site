@@ -458,21 +458,24 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   assert.ok(js.includes('function setTocActive'));
   assert.ok(js.includes('function updateTocActive'));
   assert.ok(js.includes('function jumpToHeading'));
-  assert.ok(js.includes('function syncTocCollapsed'));
-  assert.ok(js.includes('data-wb-toc-toggle'));
   assert.ok(js.includes('data-wb-toc-target'));
+  assert.ok(js.includes('wb-toc-pill'));
   assert.ok(js.includes("setAttribute('aria-current', 'location')"));
   assert.ok(js.includes('updateTocActive();'));
   assert.ok(js.includes('tocJumpLock'));
   assert.ok(css.includes('/* ===== v33 READER OUTLINE (TOC) + BACK-TO-TOP + TAB ARIA ===== */'));
-  assert.ok(css.includes('.wb-toc-item.is-active'));
+  assert.ok(css.includes('.wb-toc-pill.is-active'));
+  assert.ok(css.includes('.wb-toc-label'));
   assert.ok(css.includes('@keyframes wbTocFlash'));
   assert.ok(css.includes('.wb-toc[hidden]'));
+  assert.match(css, /\.wb-toc-list\s*\{[^}]*overflow-x:\s*auto/s);
   assert.match(css, /@media \(max-width: 960px\)\s*\{[\s\S]*?\.wb-inspect-body h2\[id\][\s\S]*?scroll-margin-top:\s*78px/);
 
-  // Back-to-top in the reader pager
+  // Back-to-top in the reader pager + pager focus never yanks the reader back to the bottom
   assert.ok(js.includes('data-wb-scroll-top'));
   assert.ok(css.includes('.wb-pager-top'));
+  assert.ok(js.includes(".focus?.({ preventScroll: true })"));
+  assert.match(js, /const stepBtn = e\.target\.closest\('\[data-wb-step\]'\);[\s\S]*?preventScroll: true[\s\S]*?scrollReaderIntoView\(\);\s*scheduleReadProgress\(\);/);
 
   // WAI-ARIA tabs: ids, aria-controls/aria-labelledby, roving tabindex
   for (const tab of ['inspect', 'prompt', 'rag']) {
