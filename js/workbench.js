@@ -263,20 +263,47 @@ export function createWorkbench({
     target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   }
 
-  function flashCopied(btn, doneText = '已复制') {
+  function flashCopied(btn, doneText) {
     if (!btn) return;
+    clearTimeout(btn._wbCopyTimer);
+    // Class-only flash for icon buttons whose glyph must survive.
+    if (doneText === undefined) {
+      btn.classList.add('is-copied');
+      btn._wbCopyTimer = setTimeout(() => {
+        if (btn.isConnected) btn.classList.remove('is-copied');
+      }, 1400);
+      return;
+    }
     const label = btn.querySelector('.wb-reader-btn-label');
     const original = label ? label.textContent : btn.textContent;
     btn.classList.add('is-copied');
     if (label) label.textContent = doneText;
     else btn.textContent = doneText;
-    clearTimeout(btn._wbCopyTimer);
     btn._wbCopyTimer = setTimeout(() => {
       if (!btn.isConnected) return;
       btn.classList.remove('is-copied');
       if (label) label.textContent = original;
       else btn.textContent = original;
     }, 1500);
+  }
+
+  // Reader code blocks get a hover copy button that flashes confirmation.
+  function enhanceReaderCodeBlocks(container) {
+    if (!container || typeof document === 'undefined') return;
+    container.querySelectorAll('pre').forEach((pre) => {
+      if (pre.closest('.wb-code-wrap') || pre.querySelector('.wb-code-copy')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'wb-code-wrap';
+      pre.parentNode.insertBefore(wrap, pre);
+      wrap.appendChild(pre);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wb-code-copy';
+      btn.setAttribute('data-wb-code-copy', 'true');
+      btn.setAttribute('aria-label', '复制代码块');
+      btn.textContent = '复制';
+      wrap.appendChild(btn);
+    });
   }
 
   function updateScopeOverflow() {
@@ -758,6 +785,7 @@ export function createWorkbench({
     if (els.inspectBody) {
       const rendered = mdToHtml(rawMd);
       els.inspectBody.innerHTML = enhanceWorkbenchBody(rendered.html) || `<p class="mono-dim">暂无正文内容。</p>`;
+      enhanceReaderCodeBlocks(els.inspectBody);
     }
 
     if (els.inspectRelated) {
@@ -801,7 +829,16 @@ export function createWorkbench({
   function renderPromptPanel() {
     if (!els.promptSelect || !els.promptVars || !els.promptOutput) return;
     const pool = getWorkbenchPromptPool();
-    if (!pool.length) return;
+    if (!pool.length) {
+      els.promptSelect.innerHTML = '';
+      els.promptVars.innerHTML =
+        `<div class="wb-lab-empty">` +
+          `<div class="wb-empty-title">暂无可拼装的 Prompt 模板</div>` +
+          `<div class="wb-empty-desc">先在左侧选一条带 Prompt 的 Skill，或到「实验室 → 提示词工坊」新建模板后再回来。</div>` +
+        `</div>`;
+      els.promptOutput.textContent = '';
+      return;
+    }
     const active = pool.find(p => p.id === wbState.activePromptId) || pool[0];
     wbState.activePromptId = active.id;
 
@@ -832,7 +869,12 @@ export function createWorkbench({
     }
     if (!els.ragOutput) return;
     if (!wbState.ragResult) {
-      els.ragOutput.innerHTML = `<div class="wb-rag-placeholder">输入问题，基于本地知识库（Skills / 工具 / 笔记 / 资讯）离线即时检索并附可点击溯源引用。</div>`;
+      els.ragOutput.innerHTML =
+        `<div class="wb-rag-placeholder wb-lab-empty">` +
+          `<span class="wb-lab-empty-tag">OFFLINE RAG</span>` +
+          `<div class="wb-empty-title">向本地知识库提个问题</div>` +
+          `<div class="wb-empty-desc">输入问题或点上方示例，基于 Skills / 工具 / 笔记 / 资讯 离线即时检索，并附可点击的溯源引用。</div>` +
+        `</div>`;
       return;
     }
     const { query, answer, citations } = wbState.ragResult;
@@ -1033,6 +1075,7 @@ export function createWorkbench({
     if (!href) return;
     if (typeof onCopy === 'function') onCopy(href, '已复制当前视图链接');
     else navigator.clipboard?.writeText(href).then(() => onToast?.('已复制当前视图链接')).catch(() => {});
+    flashCopied(els.copyLinkBtn);
   };
   els.copyLinkBtn?.addEventListener('click', copyViewLink);
 
@@ -1270,6 +1313,19 @@ export function createWorkbench({
         selectByKey(found._key);
       } else {
         onToast?.(`未找到双链条目「${targetTitle}」`);
+      }
+      return;
+    }
+
+    const codeCopyBtn = e.target.closest('[data-wb-code-copy]');
+    if (codeCopyBtn) {
+      e.stopPropagation();
+      const pre = codeCopyBtn.closest('.wb-code-wrap')?.querySelector('pre');
+      const code = pre?.querySelector('code') || pre;
+      const text = code?.textContent || '';
+      if (text.trim()) {
+        onCopy?.(text, '已复制代码块');
+        flashCopied(codeCopyBtn, '已复制 ✓');
       }
       return;
     }

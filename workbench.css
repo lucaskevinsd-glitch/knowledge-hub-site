@@ -46,6 +46,7 @@ body {
   --wb-shadow-shell: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 20px 48px rgba(0, 0, 0, 0.36);
   --wb-shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.28);
   --wb-pop-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  --wb-card-hover-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
   background: var(--bg);
   color: var(--text);
 }
@@ -92,6 +93,7 @@ html[data-theme="light"] body {
   --wb-shadow-shell: 0 1px 2px rgba(15, 23, 42, 0.04), 0 16px 40px rgba(15, 23, 42, 0.07);
   --wb-shadow-pill: 0 1px 3px rgba(15, 23, 42, 0.08);
   --wb-pop-shadow: 0 16px 40px rgba(15, 23, 42, 0.14);
+  --wb-card-hover-shadow: 0 12px 28px rgba(15, 23, 42, 0.09);
   background: var(--bg);
   color: var(--text);
 }
@@ -2096,6 +2098,207 @@ html[data-theme="light"] #wb-prompt-copy.is-copied {
 
 .wb-rag-citations .wb-related-reason {
   white-space: nowrap;
+}
+
+/* Reader / lab panel enter transition when switching tabs */
+@keyframes wbPanelIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.wb-panel {
+  animation: wbPanelIn 0.24s var(--ease);
+}
+
+/* Keyboard browsing: the focused feed row gets an unmistakable ring */
+.wb-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--card-bg);
+  border-color: var(--border-accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  z-index: 1;
+}
+
+.wb-item.is-selected:focus-visible {
+  background: var(--pill-active);
+  box-shadow: 0 0 0 3px var(--accent-glow), var(--wb-shadow-pill);
+}
+
+/* Code blocks in the reader: hover copy button with instant confirmation */
+.wb-code-wrap {
+  position: relative;
+  margin: 14px 0;
+}
+
+.wb-code-wrap > pre {
+  margin: 0;
+}
+
+.wb-code-copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.wb-code-wrap:hover .wb-code-copy,
+.wb-code-copy:focus-visible,
+.wb-code-copy.is-copied {
+  opacity: 1;
+}
+
+.wb-code-copy:hover {
+  color: var(--text);
+  border-color: var(--border-hover);
+}
+
+.wb-code-copy.is-copied {
+  color: var(--wb-teal);
+  border-color: rgba(45, 212, 191, 0.35);
+  background: var(--wb-teal-soft);
+}
+
+html[data-theme="light"] .wb-code-copy.is-copied {
+  border-color: rgba(13, 148, 136, 0.32);
+}
+
+@media (hover: none) {
+  .wb-code-copy { opacity: 1; }
+}
+
+.wb-copy-link.is-copied {
+  color: var(--wb-teal);
+  border-color: rgba(45, 212, 191, 0.35);
+  background: var(--wb-teal-soft);
+}
+
+html[data-theme="light"] .wb-copy-link.is-copied {
+  border-color: rgba(13, 148, 136, 0.32);
+}
+
+/* Lab empty states: Prompt / RAG tabs never look blank */
+.wb-lab-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 22px 20px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: var(--card-bg);
+}
+
+.wb-lab-empty-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+
+/* Downstream sections (Skills / 工具 / 笔记 / 资讯) adopt the same v30 tokens */
+body .chip {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--subtle-tint);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+body .chip:hover {
+  border-color: var(--border-strong);
+  background: var(--hover-tint);
+  color: var(--text);
+}
+
+body .chip.active {
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
+  color: var(--accent);
+}
+
+body .skill-card,
+body .tool-card,
+body .news-item,
+body .notes-list,
+body .notes-reader-pane {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--specular);
+}
+
+body .skill-card.featured {
+  background: linear-gradient(145deg, var(--accent-soft) 0%, var(--surface) 58%);
+}
+
+body .skill-card:hover,
+body .tool-card:hover,
+body .news-item:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  box-shadow: var(--wb-card-hover-shadow);
+}
+
+body .tool-emblem {
+  background: var(--card-bg);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+body .tool-badge {
+  background: var(--subtle-tint);
+  border-color: var(--border-soft);
+  color: var(--text-secondary);
+}
+
+body .news-pill {
+  background: var(--subtle-tint);
+  color: var(--news-accent, var(--accent));
+}
+
+body .inline-search {
+  background: var(--card-bg);
+  border-color: var(--border);
+  border-radius: 10px;
+}
+
+body .inline-search:focus-within {
+  background: var(--surface);
+  border-color: var(--border-accent);
+}
+
+body .btn-glass {
+  background: var(--subtle-tint);
+  border-color: var(--border-strong);
+}
+
+body .btn-glass:hover {
+  background: var(--hover-tint);
+  border-color: var(--border-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-panel { animation: none; }
 }
 
 /* ===== v30 TOPBAR ACTION GROUPING ===== */

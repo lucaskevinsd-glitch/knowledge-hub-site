@@ -387,6 +387,17 @@ test('v31 reader comfort hooks: progress rail, font scale, mobile reader scroll,
   assert.ok(js.includes('lastRenderedKey !== selectedItem._key'));
   assert.ok(js.includes('flashCopied'));
   assert.ok(js.includes("first._kind === 'news'"));
+  // v31 follow-up: downstream token alignment, lab empty states, code copy, focus ring
+  assert.ok(css.includes('@keyframes wbPanelIn'));
+  assert.ok(css.includes('body .chip.active'));
+  assert.ok(css.includes('body .skill-card'));
+  assert.ok(css.includes('.wb-code-copy'));
+  assert.ok(css.includes('.wb-lab-empty'));
+  assert.ok(css.includes('.wb-item:focus-visible'));
+  assert.ok(js.includes('enhanceReaderCodeBlocks'));
+  assert.ok(js.includes('data-wb-code-copy'));
+  assert.ok(js.includes('wb-lab-empty'));
+  assert.ok(js.includes('wb-code-wrap'));
 });
 
 test('sortWorkbenchHits supports relevance, newest, and locale title order without mutating input', () => {
