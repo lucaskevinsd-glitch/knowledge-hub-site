@@ -901,6 +901,7 @@ export function createWorkbench({
     const res = queryLocalRag(q, getItems());
     wbState.ragResult = { query: q, ...res };
     setTab('rag');
+    scrollReaderIntoView();
   }
 
   function captureFocus() {
@@ -1237,6 +1238,7 @@ export function createWorkbench({
     const tabBtn = e.target.closest('[data-wb-tab]');
     if (tabBtn) {
       setTab(tabBtn.getAttribute('data-wb-tab'));
+      scrollReaderIntoView();
       return;
     }
 
@@ -1277,6 +1279,7 @@ export function createWorkbench({
         const extracted = extractSkillPrompts(item);
         if (extracted.length) wbState.activePromptId = extracted[0].id;
         setTab('prompt');
+        scrollReaderIntoView();
       }
       return;
     }
@@ -1342,6 +1345,25 @@ export function createWorkbench({
   });
 
   root.addEventListener('keydown', (e) => {
+    // WAI-ARIA tabs pattern: Left/Right/Home/End move between reader tabs.
+    const tabEl = e.target.closest('[data-wb-tab]');
+    if (tabEl && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+      const tabs = [...els.inspectorTabs];
+      const idx = tabs.indexOf(tabEl);
+      if (idx >= 0) {
+        e.preventDefault();
+        let next = idx;
+        if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') next = 0;
+        else next = tabs.length - 1;
+        const target = tabs[next];
+        setTab(target.getAttribute('data-wb-tab'));
+        target.focus();
+        scrollReaderIntoView();
+      }
+      return;
+    }
     const itemEl = e.target.closest('[data-wb-select]');
     if (!itemEl) return;
     if (itemEl.classList.contains('wb-item')) {

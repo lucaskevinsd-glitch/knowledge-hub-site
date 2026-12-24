@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261224-v31'));
-  assert.ok(sw.includes('vibekb-studio-v31'));
+  assert.ok(html.includes('v=20261224-v32'));
+  assert.ok(sw.includes('vibekb-studio-v32'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -398,6 +398,26 @@ test('v31 reader comfort hooks: progress rail, font scale, mobile reader scroll,
   assert.ok(js.includes('data-wb-code-copy'));
   assert.ok(js.includes('wb-lab-empty'));
   assert.ok(js.includes('wb-code-wrap'));
+});
+
+test('v32 mobile prompt ergonomics, tab keyboard navigation, and focus rings', () => {
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+
+  // Mobile prompt toolbar wraps and the select never forces horizontal scroll
+  assert.ok(css.includes('/* ===== v32 MOBILE PROMPT / RAG ERGONOMICS + FOCUS RINGS ===== */'));
+  assert.match(css, /@media \(max-width: 680px\)\s*\{[\s\S]*?\.wb-prompt-select\s*\{[^}]*flex:\s*1 1 100%/);
+  assert.match(css, /\.wb-panel\s*\{\s*overflow-x:\s*hidden;/);
+  assert.ok(css.includes('.wb-scope-pill:focus-visible'));
+  assert.ok(css.includes('.wb-tab-btn:focus-visible'));
+  assert.ok(css.includes('.wb-tag-chip:focus-visible'));
+
+  // Tabs follow the WAI-ARIA arrow-key pattern and reveal the reader on phones
+  assert.ok(js.includes("['ArrowLeft', 'ArrowRight', 'Home', 'End']"));
+  assert.ok(js.includes('target.focus();'));
+  assert.ok(js.includes('setTab(target.getAttribute(\'data-wb-tab\'));'));
+  assert.match(js, /function runRagQuery[\s\S]*?setTab\('rag'\);\s*scrollReaderIntoView\(\);/);
+  assert.match(js, /const tabBtn = e\.target\.closest\('\[data-wb-tab\]'\);\s*if \(tabBtn\) \{\s*setTab\(tabBtn\.getAttribute\('data-wb-tab'\)\);\s*scrollReaderIntoView\(\);/);
 });
 
 test('sortWorkbenchHits supports relevance, newest, and locale title order without mutating input', () => {

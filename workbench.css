@@ -2301,6 +2301,61 @@ body .btn-glass:hover {
   .wb-panel { animation: none; }
 }
 
+/* ===== v32 MOBILE PROMPT / RAG ERGONOMICS + FOCUS RINGS ===== */
+.wb-scope-pill:focus-visible,
+.wb-tag-chip:focus-visible,
+.wb-tab-btn:focus-visible,
+.wb-item-mini-btn:focus-visible,
+.wb-doc-tag:focus-visible,
+.wb-trail-pill:focus-visible,
+.wb-related-card:focus-visible,
+.wb-prompt-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wb-panel {
+  overflow-x: hidden;
+}
+
+.wb-prompt-select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wb-rag-bar input {
+  min-width: 0;
+}
+
+@media (max-width: 680px) {
+  .wb-prompt-toolbar {
+    align-items: stretch;
+  }
+  .wb-prompt-select {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .wb-prompt-toolbar .btn-white-sm,
+  .wb-prompt-toolbar .btn-subtle {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .wb-rag-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .wb-rag-bar input {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .wb-rag-bar .btn-white-sm {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 /* ===== v30 TOPBAR ACTION GROUPING ===== */
 .topbar-icon-group {
   display: inline-flex;
