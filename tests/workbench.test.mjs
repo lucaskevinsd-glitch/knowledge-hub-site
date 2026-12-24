@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261222-v30'));
-  assert.ok(sw.includes('vibekb-studio-v30'));
+  assert.ok(html.includes('v=20261224-v31'));
+  assert.ok(sw.includes('vibekb-studio-v31'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -364,6 +364,29 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(!html.includes('id="cmd-trigger"'));
   assert.ok(!html.includes('data-wb-goto="palette"'));
   assert.ok(html.includes('id="hero-sync-status" class="sr-only"') || html.includes('class="sr-only" id="hero-sync-status"'));
+});
+
+test('v31 reader comfort hooks: progress rail, font scale, mobile reader scroll, search follow', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+
+  assert.ok(html.includes('id="wb-read-progress"'));
+  assert.ok(html.includes('id="wb-read-progress-fill"'));
+  assert.ok(css.includes('.wb-read-progress'));
+  assert.ok(css.includes('--wb-reader-scale'));
+  assert.ok(css.includes('calc(24px * var(--wb-reader-scale, 1))'));
+  assert.ok(css.includes('.wb-reader-font-btn'));
+  assert.ok(css.includes('.wb-font-dots'));
+  assert.ok(css.includes('.wb-pipe-seg'));
+  assert.ok(css.includes('.wb-scope-bar.has-overflow'));
+  assert.ok(js.includes('READER_SCALE_KEY'));
+  assert.ok(js.includes('data-wb-font-cycle'));
+  assert.ok(js.includes('preferFirstHit'));
+  assert.ok(js.includes('scrollReaderIntoView'));
+  assert.ok(js.includes('lastRenderedKey !== selectedItem._key'));
+  assert.ok(js.includes('flashCopied'));
+  assert.ok(js.includes("first._kind === 'news'"));
 });
 
 test('sortWorkbenchHits supports relevance, newest, and locale title order without mutating input', () => {

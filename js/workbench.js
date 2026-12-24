@@ -44,6 +44,34 @@ const RAG_STARTERS = [
   '前端 60fps 性能体检要查什么？'
 ];
 
+/* v31 reader comfort: persisted font-size levels for the inspector body */
+const READER_SCALE_KEY = 'vibekb_reader_scale_v1';
+const READER_SCALES = [
+  { id: 'std', label: '标准', scale: 1 },
+  { id: 'lg', label: '大', scale: 1.12 },
+  { id: 'xl', label: '特大', scale: 1.25 }
+];
+
+function loadReaderScaleIndex() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = Number(window.localStorage.getItem(READER_SCALE_KEY));
+    return Number.isInteger(raw) && raw >= 0 && raw < READER_SCALES.length ? raw : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function persistReaderScaleIndex(index) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(READER_SCALE_KEY, String(index));
+    }
+  } catch {
+    // Storage can be unavailable; the chosen size still applies for this session.
+  }
+}
+
 function extractVars(body) {
   const vars = [];
   const re = /\{\{([^{}]+)\}\}/g;
@@ -95,8 +123,11 @@ function enhanceWorkbenchBody(html) {
     const segs = chain.split('→').map(s => s.trim()).filter(Boolean);
     if (segs.length < 3 || chain.length > 180) return match;
     const steps = segs.map((seg, i) =>
-      `<span class="wb-pipe-step"><span class="wb-pipe-num">${String(i + 1).padStart(2, '0')}</span>${seg}</span>`
-    ).join('<span class="wb-pipe-arrow" aria-hidden="true">›</span>');
+      `<span class="wb-pipe-seg">` +
+        `<span class="wb-pipe-step"><span class="wb-pipe-num">${String(i + 1).padStart(2, '0')}</span>${seg}</span>` +
+        (i < segs.length - 1 ? `<span class="wb-pipe-arrow" aria-hidden="true">›</span>` : '') +
+      `</span>`
+    ).join('');
     return `<div class="wb-pipeline" role="group" aria-label="标准流水线">` +
       `<div class="wb-pipeline-label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>标准流水线</span></div>` +
       `<div class="wb-pipeline-steps">${steps}</div>` +
@@ -145,6 +176,7 @@ export function createWorkbench({
     sort: 'relevance',
     feedLimit: WORKBENCH_PAGE_SIZE,
     searchHistory: loadSearchHistory(),
+    readerScaleIndex: loadReaderScaleIndex(),
     selectedKey: null,
     activeTab: 'inspect', // 'inspect' | 'prompt' | 'rag'
     trail: [],
@@ -181,8 +213,12 @@ export function createWorkbench({
     feedList: root.querySelector('#wb-feed-list'),
     sortSelect: root.querySelector('#wb-sort-select'),
     copyLinkBtn: root.querySelector('#wb-copy-link'),
+    inspectorPane: root.querySelector('.wb-inspector-pane'),
+    inspectorTopbar: root.querySelector('.wb-inspector-topbar'),
     inspectorTabs: root.querySelectorAll('[data-wb-tab]'),
     readerActions: root.querySelector('#wb-reader-actions'),
+    readProgress: root.querySelector('#wb-read-progress'),
+    readProgressFill: root.querySelector('#wb-read-progress-fill'),
     panelInspect: root.querySelector('#wb-panel-inspect'),
     panelPrompt: root.querySelector('#wb-panel-prompt'),
     panelRag: root.querySelector('#wb-panel-rag'),
@@ -200,6 +236,93 @@ export function createWorkbench({
     ragStarters: root.querySelector('#wb-rag-starters'),
     ragOutput: root.querySelector('#wb-rag-output')
   };
+
+  let lastRenderedKey = null;
+  let progressRaf = null;
+
+  function applyReaderScale() {
+    if (!els.inspectorPane) return;
+    const cfg = READER_SCALES[wbState.readerScaleIndex] || READER_SCALES[0];
+    els.inspectorPane.dataset.readerSize = cfg.id;
+    els.inspectorPane.style.setProperty('--wb-reader-scale', String(cfg.scale));
+  }
+
+  function isSingleColumn() {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(max-width: 960px)').matches;
+  }
+
+  // On phones/tablets the feed stacks above the reader: after picking an item,
+  // glide down to the article so the tap visibly opens what was chosen.
+  function scrollReaderIntoView() {
+    if (!isSingleColumn()) return;
+    const target = els.inspectorTopbar || els.inspectorPane;
+    if (!target || typeof target.scrollIntoView !== 'function') return;
+    const reduce = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function flashCopied(btn, doneText = '已复制') {
+    if (!btn) return;
+    const label = btn.querySelector('.wb-reader-btn-label');
+    const original = label ? label.textContent : btn.textContent;
+    btn.classList.add('is-copied');
+    if (label) label.textContent = doneText;
+    else btn.textContent = doneText;
+    clearTimeout(btn._wbCopyTimer);
+    btn._wbCopyTimer = setTimeout(() => {
+      if (!btn.isConnected) return;
+      btn.classList.remove('is-copied');
+      if (label) label.textContent = original;
+      else btn.textContent = original;
+    }, 1500);
+  }
+
+  function updateScopeOverflow() {
+    if (!els.scopeBar) return;
+    const max = els.scopeBar.scrollWidth - els.scopeBar.clientWidth;
+    const overflow = max > 2;
+    els.scopeBar.classList.toggle('has-overflow', overflow);
+    els.scopeBar.classList.toggle('is-scrolled-end', overflow && els.scopeBar.scrollLeft >= max - 2);
+  }
+
+  function computeReaderProgress() {
+    if (!els.panelInspect || wbState.activeTab !== 'inspect') return 0;
+    const panel = els.panelInspect;
+    const scrollable = panel.scrollHeight - panel.clientHeight;
+    if (scrollable > 4) {
+      return Math.min(1, Math.max(0, panel.scrollTop / scrollable));
+    }
+    if (!isSingleColumn() || typeof window === 'undefined') return 0;
+    // Single-column layout scrolls the page, not the panel: measure how far
+    // the article has travelled through the viewport instead.
+    const rect = panel.getBoundingClientRect();
+    const vh = window.innerHeight || 800;
+    const total = rect.height + vh * 0.5 - 140;
+    if (total <= 0) return 0;
+    return Math.min(1, Math.max(0, (vh * 0.5 - rect.top) / total));
+  }
+
+  function updateReadProgress() {
+    progressRaf = null;
+    if (!els.readProgressFill) return;
+    const p = computeReaderProgress();
+    els.readProgressFill.style.transform = `scaleX(${p.toFixed(4)})`;
+    if (els.readProgress) {
+      els.readProgress.classList.toggle('is-active', p > 0.004);
+      els.readProgress.dataset.progress = String(Math.round(p * 100));
+    }
+  }
+
+  function scheduleReadProgress() {
+    if (progressRaf != null) return;
+    if (typeof requestAnimationFrame === 'function') {
+      progressRaf = requestAnimationFrame(updateReadProgress);
+    } else {
+      updateReadProgress();
+    }
+  }
 
   function getSelectedItem(allItems, filteredHits) {
     if (wbState.selectedKey) {
@@ -220,6 +343,10 @@ export function createWorkbench({
     }
     const first = filteredHits[0]?.item || allItems.find(x => x._kind === 'skill') || allItems[0] || null;
     if (first) {
+      // News arrives over the network and can beat the local knowledge base;
+      // never let it steal the default landing selection while knowledge loads.
+      const knowledgeReady = typeof isKnowledgeLoaded === 'function' ? isKnowledgeLoaded() : true;
+      if (!knowledgeReady && first._kind === 'news') return first;
       wbState.selectedKey = first._key;
       if (!wbState.trail.length) wbState.trail = pushTrail(wbState.trail, first);
     }
@@ -298,7 +425,9 @@ export function createWorkbench({
     if (record) recordSearch(wbState.query);
     wbState.feedLimit = WORKBENCH_PAGE_SIZE;
     if (els.feedList) els.feedList.scrollTop = 0;
-    render();
+    // A fresh query jumps the reader to the best match instead of leaving an
+    // older article on screen while the feed shows new results.
+    render({ preferFirstHit: Boolean(wbState.query.trim()) });
   }
 
   function applyStateFromUrl() {
@@ -337,6 +466,7 @@ export function createWorkbench({
     syncUrl();
     if (tab === 'prompt') renderPromptPanel();
     if (tab === 'rag') renderRagPanel();
+    scheduleReadProgress();
   }
 
   function syncTabs() {
@@ -575,6 +705,7 @@ export function createWorkbench({
     }
 
     if (!selectedItem) {
+      lastRenderedKey = null;
       if (els.readerActions) els.readerActions.innerHTML = '';
       if (els.inspectHead) els.inspectHead.innerHTML = '';
       if (els.inspectBody) {
@@ -591,10 +722,18 @@ export function createWorkbench({
     const hasPrompt = extractedPrompts.length > 0 || selectedItem._kind === 'skill';
 
     if (els.readerActions) {
+      const scaleCfg = READER_SCALES[wbState.readerScaleIndex] || READER_SCALES[0];
+      const fontDots = READER_SCALES.map((s, i) =>
+        `<i${i === wbState.readerScaleIndex ? ' class="is-on"' : ''}></i>`
+      ).join('');
       els.readerActions.innerHTML =
-        `<button type="button" class="wb-reader-btn${saved ? ' is-starred' : ''}" data-wb-bm-key="${escapeHtml(selectedItem._key)}" title="${saved ? '取消收藏' : '收藏此条目'}" aria-pressed="${saved}">${saved ? WB_ICONS.starFilled : WB_ICONS.star}<span>${saved ? '已收藏' : '收藏'}</span></button>` +
-        `<button type="button" class="wb-reader-btn" data-wb-copy-key="${escapeHtml(selectedItem._key)}" title="复制当前条目 Markdown">${WB_ICONS.copy}<span>复制 Markdown</span></button>` +
-        `<button type="button" class="wb-reader-btn" data-wb-open-drawer="${escapeHtml(selectedItem._key)}" title="全屏专注阅读">${WB_ICONS.expand}<span>专注</span></button>`;
+        `<button type="button" class="wb-reader-btn${saved ? ' is-starred' : ''}" data-wb-bm-key="${escapeHtml(selectedItem._key)}" title="${saved ? '取消收藏' : '收藏此条目'}" aria-pressed="${saved}">${saved ? WB_ICONS.starFilled : WB_ICONS.star}<span class="wb-reader-btn-label">${saved ? '已收藏' : '收藏'}</span></button>` +
+        `<button type="button" class="wb-reader-btn" data-wb-copy-key="${escapeHtml(selectedItem._key)}" title="复制当前条目 Markdown">${WB_ICONS.copy}<span class="wb-reader-btn-label">复制 Markdown</span></button>` +
+        `<button type="button" class="wb-reader-btn" data-wb-open-drawer="${escapeHtml(selectedItem._key)}" title="全屏专注阅读">${WB_ICONS.expand}<span class="wb-reader-btn-label">专注</span></button>` +
+        `<button type="button" class="wb-reader-btn wb-reader-font-btn" data-wb-font-cycle="true" title="切换正文字号（当前：${escapeHtml(scaleCfg.label)}）" aria-label="切换正文字号，当前${escapeHtml(scaleCfg.label)}">` +
+          `<span class="wb-font-aa" aria-hidden="true">Aa</span>` +
+          `<span class="wb-font-dots" aria-hidden="true">${fontDots}</span>` +
+        `</button>`;
     }
 
     if (els.inspectHead) {
@@ -644,6 +783,12 @@ export function createWorkbench({
         `;
       }
     }
+
+    // Opening a different article always starts at its title, never mid-scroll.
+    if (els.panelInspect && lastRenderedKey !== selectedItem._key) {
+      els.panelInspect.scrollTop = 0;
+    }
+    lastRenderedKey = selectedItem._key;
   }
 
   function getWorkbenchPromptPool() {
@@ -743,7 +888,7 @@ export function createWorkbench({
     }
   }
 
-  function render() {
+  function render({ preferFirstHit = false } = {}) {
     const focusDesc = captureFocus();
     const allItems = getItems();
     const rawHits = filterWorkbenchItems(allItems, {
@@ -759,6 +904,14 @@ export function createWorkbench({
     const totalHits = sortedHits.length;
     const hits = sortedHits.slice(0, wbState.feedLimit);
     wbState.lastHits = hits;
+    if (preferFirstHit && hits.length) {
+      const topHit = hits[0].item;
+      pendingSelectedKey = null;
+      if (wbState.selectedKey !== topHit._key) {
+        wbState.selectedKey = topHit._key;
+        wbState.trail = pushTrail(wbState.trail, topHit);
+      }
+    }
     const selectedItem = getSelectedItem(allItems, hits);
 
     if (els.searchClear) els.searchClear.hidden = !wbState.query.trim();
@@ -774,6 +927,8 @@ export function createWorkbench({
     if (wbState.activeTab === 'rag') renderRagPanel();
     syncUrl();
     restoreFocus(focusDesc);
+    updateScopeOverflow();
+    scheduleReadProgress();
   }
 
   function focusSelectedFeedItem() {
@@ -900,6 +1055,7 @@ export function createWorkbench({
   els.promptCopyBtn?.addEventListener('click', () => {
     if (els.promptOutput?.textContent) {
       onCopy?.(els.promptOutput.textContent, '已复制拼装后的 Prompt');
+      flashCopied(els.promptCopyBtn, '已复制 ✓');
     }
   });
 
@@ -1019,6 +1175,22 @@ export function createWorkbench({
       return;
     }
 
+    const fontCycleBtn = e.target.closest('[data-wb-font-cycle]');
+    if (fontCycleBtn) {
+      wbState.readerScaleIndex = (wbState.readerScaleIndex + 1) % READER_SCALES.length;
+      applyReaderScale();
+      persistReaderScaleIndex(wbState.readerScaleIndex);
+      const cfg = READER_SCALES[wbState.readerScaleIndex];
+      fontCycleBtn.title = `切换正文字号（当前：${cfg.label}）`;
+      fontCycleBtn.setAttribute('aria-label', `切换正文字号，当前${cfg.label}`);
+      fontCycleBtn.querySelectorAll('.wb-font-dots i').forEach((dot, i) => {
+        dot.classList.toggle('is-on', i === wbState.readerScaleIndex);
+      });
+      onToast?.(`正文字号：${cfg.label}`);
+      scheduleReadProgress();
+      return;
+    }
+
     const tabBtn = e.target.closest('[data-wb-tab]');
     if (tabBtn) {
       setTab(tabBtn.getAttribute('data-wb-tab'));
@@ -1029,7 +1201,10 @@ export function createWorkbench({
     if (copyBtn) {
       e.stopPropagation();
       const item = getItems().find(x => x._key === copyBtn.getAttribute('data-wb-copy-key'));
-      if (item) onCopy?.(item.content || item.full_content || item.desc || item.title, `已复制「${item.title}」`);
+      if (item) {
+        onCopy?.(item.content || item.full_content || item.desc || item.title, `已复制「${item.title}」`);
+        flashCopied(copyBtn, copyBtn.classList.contains('wb-reader-btn') ? '已复制 Markdown' : '已复制');
+      }
       return;
     }
 
@@ -1103,7 +1278,10 @@ export function createWorkbench({
     if (selectEl) {
       const isFeedItem = selectEl.classList.contains('wb-item');
       selectByKey(selectEl.getAttribute('data-wb-select'));
-      if (isFeedItem) focusSelectedFeedItem();
+      if (isFeedItem) {
+        focusSelectedFeedItem();
+        scrollReaderIntoView();
+      }
     }
   });
 
@@ -1126,6 +1304,7 @@ export function createWorkbench({
         e.preventDefault();
         selectByKey(itemEl.getAttribute('data-wb-select'));
         focusSelectedFeedItem();
+        scrollReaderIntoView();
         return;
       }
     }
@@ -1156,6 +1335,17 @@ export function createWorkbench({
     if (!entering) setConstellationFocus(null);
   });
 
+  els.scopeBar?.addEventListener('scroll', updateScopeOverflow, { passive: true });
+  els.panelInspect?.addEventListener('scroll', scheduleReadProgress, { passive: true });
+  if (typeof window !== 'undefined') {
+    window.addEventListener('scroll', scheduleReadProgress, { passive: true });
+    window.addEventListener('resize', () => {
+      updateScopeOverflow();
+      scheduleReadProgress();
+    }, { passive: true });
+  }
+
+  applyReaderScale();
   if (els.searchInput && wbState.query) els.searchInput.value = wbState.query;
 
   render();
