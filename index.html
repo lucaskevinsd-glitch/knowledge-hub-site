@@ -187,10 +187,20 @@
         <div class="wb-pane wb-inspector-pane" aria-label="交互预览与实验台">
           <div class="wb-inspector-topbar">
             <div class="wb-inspector-tabs" role="tablist" aria-label="工作台面板">
-              <button type="button" class="wb-tab-btn is-active" role="tab" aria-selected="true" data-wb-tab="inspect">详情与关联脉络</button>
-              <button type="button" class="wb-tab-btn" role="tab" aria-selected="false" data-wb-tab="prompt">Prompt 试填台</button>
-              <button type="button" class="wb-tab-btn" role="tab" aria-selected="false" data-wb-tab="rag">本地 RAG 速问</button>
+              <button type="button" class="wb-tab-btn is-active" role="tab" aria-selected="true" data-wb-tab="inspect">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                <span>阅读</span>
+              </button>
+              <button type="button" class="wb-tab-btn" role="tab" aria-selected="false" data-wb-tab="prompt">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                <span>Prompt 拼装</span>
+              </button>
+              <button type="button" class="wb-tab-btn" role="tab" aria-selected="false" data-wb-tab="rag">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+                <span>本地 RAG</span>
+              </button>
             </div>
+            <div class="wb-reader-actions" id="wb-reader-actions"></div>
           </div>
 
           <div class="wb-trail-bar" id="wb-trail-bar" hidden></div>

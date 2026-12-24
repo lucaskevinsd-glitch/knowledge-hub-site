@@ -63,6 +63,48 @@ function compilePromptBody(tpl, values = {}) {
   });
 }
 
+/* v30 reader chrome: line icons for topbar actions */
+const WB_ICONS = {
+  star: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+  starFilled: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+  copy: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+  expand: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>'
+};
+
+function formatReadTimeLabel(rawMd) {
+  const raw = estimateReadTime(rawMd);
+  const n = parseInt(raw, 10);
+  return Number.isFinite(n) ? `约 ${n} 分钟阅读` : raw;
+}
+
+/* Progressive enhancement for the inspector reader:
+   - ordered lists become numbered principle rows
+   - standalone arrow chains (A → B → C) become a visual pipeline strip */
+function enhanceWorkbenchBody(html) {
+  if (!html) return html;
+  let out = html.replace(/<ol>([\s\S]*?)<\/ol>/g, (_, inner) => {
+    let idx = 0;
+    const items = inner.replace(/<li>([\s\S]*?)<\/li>/g, (_m, body) => {
+      idx += 1;
+      const num = String(idx).padStart(2, '0');
+      return `<li class="wb-step-item"><span class="wb-step-idx" aria-hidden="true">${num}</span><div class="wb-step-text">${body}</div></li>`;
+    });
+    return `<ol class="wb-step-list">${items}</ol>`;
+  });
+  out = out.replace(/<p>(?:<strong>)?([^<>]*(?:→[^<>]*){2,})(?:<\/strong>)?<\/p>/g, (match, chain) => {
+    const segs = chain.split('→').map(s => s.trim()).filter(Boolean);
+    if (segs.length < 3 || chain.length > 180) return match;
+    const steps = segs.map((seg, i) =>
+      `<span class="wb-pipe-step"><span class="wb-pipe-num">${String(i + 1).padStart(2, '0')}</span>${seg}</span>`
+    ).join('<span class="wb-pipe-arrow" aria-hidden="true">›</span>');
+    return `<div class="wb-pipeline" role="group" aria-label="标准流水线">` +
+      `<div class="wb-pipeline-label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>标准流水线</span></div>` +
+      `<div class="wb-pipeline-steps">${steps}</div>` +
+    `</div>`;
+  });
+  return out;
+}
+
 export function createWorkbench({
   root,
   getItems,
@@ -140,6 +182,7 @@ export function createWorkbench({
     sortSelect: root.querySelector('#wb-sort-select'),
     copyLinkBtn: root.querySelector('#wb-copy-link'),
     inspectorTabs: root.querySelectorAll('[data-wb-tab]'),
+    readerActions: root.querySelector('#wb-reader-actions'),
     panelInspect: root.querySelector('#wb-panel-inspect'),
     panelPrompt: root.querySelector('#wb-panel-prompt'),
     panelRag: root.querySelector('#wb-panel-rag'),
@@ -426,7 +469,7 @@ export function createWorkbench({
       const tags = getItemTags(item).slice(0, 3);
       return `<article class="wb-item${active ? ' is-selected' : ''}" data-wb-select="${escapeHtml(item._key)}" tabindex="${tabbable ? '0' : '-1'}" role="button" aria-pressed="${active}"${active ? ' aria-current="true"' : ''}>` +
         `<div class="wb-item-top">` +
-          `<span class="wb-kind-badge tone-${kind.tone}">${escapeHtml(item.label || kind.short)}</span>` +
+          `<span class="wb-kind-badge tone-${kind.tone} kind-${item._kind}">${escapeHtml(item.label || kind.short)}</span>` +
           `<div class="wb-item-mini-actions">` +
             (item._kind === 'skill' ? `<button type="button" class="wb-mini-btn" data-wb-copy-key="${escapeHtml(item._key)}" title="一键复制 Skill">复制</button>` : '') +
             `<button type="button" class="wb-mini-btn${saved ? ' is-saved' : ''}" data-wb-bm-key="${escapeHtml(item._key)}" title="${saved ? '取消收藏' : '收藏'}">${saved ? '★' : '☆'}</button>` +
@@ -532,6 +575,7 @@ export function createWorkbench({
     }
 
     if (!selectedItem) {
+      if (els.readerActions) els.readerActions.innerHTML = '';
       if (els.inspectHead) els.inspectHead.innerHTML = '';
       if (els.inspectBody) {
         els.inspectBody.innerHTML = `<div class="wb-empty"><div class="wb-empty-title">从左侧选择任意知识条目</div><div class="wb-empty-desc">点击即可在此处实时阅读、复制 Skill、查看关联脉络或试填 Prompt。</div></div>`;
@@ -546,31 +590,35 @@ export function createWorkbench({
     const extractedPrompts = extractSkillPrompts(selectedItem);
     const hasPrompt = extractedPrompts.length > 0 || selectedItem._kind === 'skill';
 
+    if (els.readerActions) {
+      els.readerActions.innerHTML =
+        `<button type="button" class="wb-reader-btn${saved ? ' is-starred' : ''}" data-wb-bm-key="${escapeHtml(selectedItem._key)}" title="${saved ? '取消收藏' : '收藏此条目'}" aria-pressed="${saved}">${saved ? WB_ICONS.starFilled : WB_ICONS.star}<span>${saved ? '已收藏' : '收藏'}</span></button>` +
+        `<button type="button" class="wb-reader-btn" data-wb-copy-key="${escapeHtml(selectedItem._key)}" title="复制当前条目 Markdown">${WB_ICONS.copy}<span>复制 Markdown</span></button>` +
+        `<button type="button" class="wb-reader-btn" data-wb-open-drawer="${escapeHtml(selectedItem._key)}" title="全屏专注阅读">${WB_ICONS.expand}<span>专注</span></button>`;
+    }
+
     if (els.inspectHead) {
       const metaTags = getItemTags(selectedItem).slice(0, 5);
       els.inspectHead.innerHTML = `
-        <div class="wb-inspect-meta-row">
-          <span class="wb-kind-badge tone-${kind.tone}">${escapeHtml(kind.label)}</span>
-          <span class="mono-dim">${escapeHtml(estimateReadTime(rawMd))}</span>
+        <div class="wb-doc-kicker">
+          <span class="wb-kind-badge tone-${kind.tone} kind-${selectedItem._kind}">${escapeHtml(kind.label)}</span>
+          ${metaTags.map(t => `<button type="button" class="wb-doc-tag" data-wb-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('')}
           ${selectedItem.tier ? `<span class="wb-tier-pill">Tier ${escapeHtml(selectedItem.tier)}</span>` : ''}
+          <span class="wb-doc-meta">${escapeHtml(formatReadTimeLabel(rawMd))}</span>
         </div>
         <h2 class="wb-inspect-title">${escapeHtml(selectedItem.title || '')}</h2>
         ${selectedItem.desc ? `<p class="wb-inspect-desc">${escapeHtml(selectedItem.desc)}</p>` : ''}
         <div class="wb-inspect-actions">
-          <button type="button" class="btn-white-sm" data-wb-open-drawer="${escapeHtml(selectedItem._key)}">展开全屏阅读</button>
-          <button type="button" class="btn-subtle" data-wb-copy-key="${escapeHtml(selectedItem._key)}">复制原文</button>
           ${hasPrompt ? `<button type="button" class="btn-subtle" data-wb-try-prompt="${escapeHtml(selectedItem._key)}">试填 Prompt</button>` : ''}
           <button type="button" class="btn-subtle" data-wb-send-canvas="${escapeHtml(selectedItem._key)}">发到画布</button>
-          <button type="button" class="btn-subtle${saved ? ' is-saved' : ''}" data-wb-bm-key="${escapeHtml(selectedItem._key)}">${saved ? '★ 已收藏' : '☆ 收藏'}</button>
           ${selectedItem.url ? `<a class="btn-subtle" href="${escapeHtml(selectedItem.url)}" target="_blank" rel="noopener">原链接 ↗</a>` : ''}
         </div>
-        ${metaTags.length ? `<div class="wb-inspect-tags">${metaTags.map(t => `<button type="button" class="wb-tag-chip" data-wb-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('')}</div>` : ''}
       `;
     }
 
     if (els.inspectBody) {
       const rendered = mdToHtml(rawMd);
-      els.inspectBody.innerHTML = rendered.html || `<p class="mono-dim">暂无正文内容。</p>`;
+      els.inspectBody.innerHTML = enhanceWorkbenchBody(rendered.html) || `<p class="mono-dim">暂无正文内容。</p>`;
     }
 
     if (els.inspectRelated) {
@@ -588,7 +636,7 @@ export function createWorkbench({
             ${related.map(({ item, reason }) => {
               const rk = KIND_META[item._kind] || KIND_META.note;
               return `<button type="button" class="wb-related-card" data-wb-select="${escapeHtml(item._key)}" data-wb-constellation-key="${escapeHtml(item._key)}">` +
-                `<div class="wb-related-top"><span class="wb-kind-badge tone-${rk.tone}">${escapeHtml(rk.short)}</span><span class="wb-related-reason">${escapeHtml(reason)}</span></div>` +
+                `<div class="wb-related-top"><span class="wb-kind-badge tone-${rk.tone} kind-${item._kind}">${escapeHtml(rk.short)}</span><span class="wb-related-reason">${escapeHtml(reason)}</span></div>` +
                 `<div class="wb-related-title">${escapeHtml(item.title || '')}</div>` +
               `</button>`;
             }).join('')}
@@ -989,9 +1037,11 @@ export function createWorkbench({
     if (bmBtn) {
       e.stopPropagation();
       const bmKey = bmBtn.getAttribute('data-wb-bm-key');
+      const fromReaderBar = Boolean(bmBtn.closest('.wb-reader-actions'));
       onToggleBookmark?.(bmKey);
       render();
-      root.querySelector(`[data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.();
+      if (fromReaderBar) root.querySelector(`.wb-reader-actions [data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.();
+      else root.querySelector(`[data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.();
       return;
     }
 
