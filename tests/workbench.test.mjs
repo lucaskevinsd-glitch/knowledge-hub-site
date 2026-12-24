@@ -20,8 +20,6 @@ import {
   computeWorkbenchHealth,
   WORKBENCH_PAGE_SIZE,
   formatFeedCount,
-  computeScopeCounts,
-  buildActiveFilterChips,
   WORKBENCH_SORT_MODES,
   sortWorkbenchHits,
   serializeWorkbenchState,
@@ -30,6 +28,8 @@ import {
   itemTimestamp,
   resolveFeedNavigation,
   FEED_NAV_PAGE,
+  computeScopeCounts,
+  buildActiveFilterChips,
   SEARCH_HISTORY_MAX,
   SEARCH_DEBOUNCE_MS,
   normalizeSearchHistory,
@@ -344,8 +344,6 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(js.includes('WORKBENCH_PAGE_SIZE'));
   assert.ok(css.includes('.wb-load-more'));
   assert.ok(css.includes('.wb-feed-more'));
-  assert.ok(css.includes('.wb-active-filters'));
-  assert.ok(css.includes('.wb-scope-pill.is-zero'));
   assert.ok(html.includes('v=20261222-v29'));
   assert.ok(sw.includes('vibekb-studio-v29'));
 });
@@ -428,6 +426,7 @@ test('workbench wires sort control, copy-link button, and URL sync hooks', () =>
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.ok(html.includes('id="wb-sort-select"'));
   assert.ok(html.includes('id="wb-copy-link"'));
   for (const value of ['relevance', 'newest', 'title']) {
@@ -445,6 +444,10 @@ test('workbench wires sort control, copy-link button, and URL sync hooks', () =>
   // Hash-route updates must keep workbench view params in the query string
   const appJs = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.ok(appJs.includes('`${window.location.search}${targetHash}`'));
+  assert.ok(css.includes('.wb-active-filters'));
+  assert.ok(css.includes('.wb-scope-pill.is-zero'));
+  assert.ok(html.includes('v=20261222-v29'));
+  assert.ok(sw.includes('vibekb-studio-v29'));
 });
 
 test('resolveFeedNavigation handles arrows, Home/End, and clamped PageUp/PageDown', () => {
