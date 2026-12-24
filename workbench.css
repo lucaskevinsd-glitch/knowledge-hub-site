@@ -2972,3 +2972,20 @@ html[data-theme="light"] .wb-search-box {
     scroll-margin-top: calc(var(--wb-topbar-h, 62px) + var(--wb-toc-h, 0px) + 12px);
   }
 }
+
+/* ===== v35 STICKY TOC POLISH: EDGE FADES + OFFSET SYNC ===== */
+
+/* Soft edge fades on the single-row outline strip, shown only on the side
+   where more pills are hidden (toggled by updateTocScrollHints). */
+.wb-toc-list.is-fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px);
+  mask-image: linear-gradient(to right, transparent 0, #000 22px);
+}
+.wb-toc-list.is-fade-right {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 22px);
+  mask-image: linear-gradient(to left, transparent 0, #000 22px);
+}
+.wb-toc-list.is-fade-left.is-fade-right {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+}

@@ -282,6 +282,16 @@ export function createWorkbench({
     docEl.style.setProperty('--wb-toc-h', `${tocH}px`);
   }
 
+  // Edge fades hint that the single-row outline strip scrolls sideways; they
+  // only show on the side where more pills are hidden.
+  function updateTocScrollHints() {
+    const list = els.toc?.querySelector('.wb-toc-list');
+    if (!list) return;
+    const max = list.scrollWidth - list.clientWidth;
+    list.classList.toggle('is-fade-left', max > 2 && list.scrollLeft > 2);
+    list.classList.toggle('is-fade-right', max > 2 && list.scrollLeft < max - 2);
+  }
+
   function flashCopied(btn, doneText) {
     if (!btn) return;
     clearTimeout(btn._wbCopyTimer);
@@ -355,8 +365,12 @@ export function createWorkbench({
       `<div class="wb-toc-list" id="wb-toc-list">${items}</div>`;
     lastTocActiveId = null;
     const nextList = els.toc.querySelector('.wb-toc-list');
-    if (nextList) nextList.scrollLeft = prevScroll;
+    if (nextList) {
+      nextList.scrollLeft = prevScroll;
+      nextList.addEventListener('scroll', updateTocScrollHints, { passive: true });
+    }
     syncStickyOffsets();
+    updateTocScrollHints();
   }
 
   function setTocActive(id, { reveal = false } = {}) {
@@ -377,12 +391,15 @@ export function createWorkbench({
     });
     if (!reveal || !activeBtn) return;
     const list = els.toc.querySelector('.wb-toc-list');
-    if (!list || list.scrollWidth <= list.clientWidth + 2) return;
-    const lr = list.getBoundingClientRect();
-    const br = activeBtn.getBoundingClientRect();
-    const pad = 10;
-    if (br.left < lr.left + pad) list.scrollLeft -= (lr.left + pad - br.left);
-    else if (br.right > lr.right - pad) list.scrollLeft += (br.right - lr.right + pad);
+    if (!list) return;
+    if (list.scrollWidth > list.clientWidth + 2) {
+      const lr = list.getBoundingClientRect();
+      const br = activeBtn.getBoundingClientRect();
+      const pad = 10;
+      if (br.left < lr.left + pad) list.scrollLeft -= (lr.left + pad - br.left);
+      else if (br.right > lr.right - pad) list.scrollLeft += (br.right - lr.right + pad);
+    }
+    updateTocScrollHints();
   }
 
   function updateTocActive() {
@@ -650,6 +667,9 @@ export function createWorkbench({
     wbState.activeTab = tab;
     syncTabs();
     syncUrl();
+    // Switching back to the reader unhides the outline strip; re-measure now
+    // so mobile heading scroll offsets never keep a stale 0px height.
+    syncStickyOffsets();
     if (tab === 'prompt') renderPromptPanel();
     if (tab === 'rag') renderRagPanel();
     scheduleReadProgress();
@@ -1670,9 +1690,70 @@ export function createWorkbench({
     window.addEventListener('resize', () => {
       updateScopeOverflow();
       syncStickyOffsets();
+      updateTocScrollHints();
       scheduleReadProgress();
     }, { passive: true });
   }
+
+  // Desktop mice have no visible scrollbar on the pill strip: turn vertical
+  // wheel over the outline bar into sideways scrolling; once the strip hits
+  // either end, hand the wheel on to the reader so the article keeps scrolling.
+  els.toc?.addEventListener('wheel', (e) => {
+    const list = els.toc.querySelector('.wb-toc-list');
+    if (!list) return;
+    const max = list.scrollWidth - list.clientWidth;
+    if (max <= 2) return;
+    const raw = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    if (!raw) return;
+    const unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? list.clientWidth : 1);
+    const delta = raw * unit;
+    const next = Math.max(0, Math.min(max, list.scrollLeft + delta));
+    if (Math.abs(next - list.scrollLeft) >= 0.5) {
+      list.scrollLeft = next;
+      e.preventDefault();
+      return;
+    }
+    // Horizontal swipes at the edge are left to the browser.
+    if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    if (isSingleColumn()) {
+      if (typeof window === 'undefined') return;
+      const beforeY = window.scrollY;
+      window.scrollBy(0, delta);
+      if (window.scrollY !== beforeY) e.preventDefault();
+      return;
+    }
+    const panel = els.panelInspect;
+    if (!panel || panel.scrollHeight <= panel.clientHeight + 2) return;
+    const beforeTop = panel.scrollTop;
+    panel.scrollTop = beforeTop + delta;
+    if (panel.scrollTop !== beforeTop) e.preventDefault();
+  }, { passive: false });
+
+  // Arrow keys walk the outline pills and keep the focused pill in view
+  // without scrolling the page; Enter/Space still jumps natively.
+  els.toc?.addEventListener('keydown', (e) => {
+    const btn = e.target.closest?.('[data-wb-toc-target]');
+    if (!btn) return;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const pills = [...els.toc.querySelectorAll('[data-wb-toc-target]')];
+    const idx = pills.indexOf(btn);
+    if (idx < 0) return;
+    let next = idx;
+    if (e.key === 'ArrowRight') next = Math.min(pills.length - 1, idx + 1);
+    else if (e.key === 'ArrowLeft') next = Math.max(0, idx - 1);
+    else if (e.key === 'Home') next = 0;
+    else next = pills.length - 1;
+    e.preventDefault();
+    if (next === idx) return;
+    pills[next].focus({ preventScroll: true });
+    const list = els.toc.querySelector('.wb-toc-list');
+    if (!list) return;
+    const lr = list.getBoundingClientRect();
+    const pr = pills[next].getBoundingClientRect();
+    if (pr.left < lr.left + 8) list.scrollLeft -= (lr.left + 8 - pr.left);
+    else if (pr.right > lr.right - 8) list.scrollLeft += (pr.right - lr.right + 8);
+    updateTocScrollHints();
+  });
 
   applyReaderScale();
   if (els.searchInput && wbState.query) els.searchInput.value = wbState.query;
@@ -1680,8 +1761,10 @@ export function createWorkbench({
   render();
   syncStickyOffsets();
   if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(() => syncStickyOffsets());
     const topbarEl = document.querySelector('.topbar') || document.getElementById('topbar');
-    if (topbarEl) new ResizeObserver(() => syncStickyOffsets()).observe(topbarEl);
+    if (topbarEl) ro.observe(topbarEl);
+    if (els.toc) ro.observe(els.toc);
   }
 
   return {

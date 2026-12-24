@@ -1,4 +1,4 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261224-v34'));
-  assert.ok(sw.includes('vibekb-studio-v34'));
+  assert.ok(html.includes('v=20261224-v35'));
+  assert.ok(sw.includes('vibekb-studio-v35'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v34'));
-  assert.ok(sw.includes('vibekb-studio-v34'));
+  assert.ok(html.includes('v=20261224-v35'));
+  assert.ok(sw.includes('vibekb-studio-v35'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v34'));
-  assert.ok(sw.includes('vibekb-studio-v34'));
+  assert.ok(html.includes('v=20261224-v35'));
+  assert.ok(sw.includes('vibekb-studio-v35'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -511,7 +511,7 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   // Switching articles resets the outline strip; same-article re-renders keep it
   assert.ok(js.includes('function renderToc({ resetScroll = false } = {})'));
   assert.ok(js.includes('const prevScroll = prevList && !resetScroll ? prevList.scrollLeft : 0;'));
-  assert.ok(js.includes('if (nextList) nextList.scrollLeft = prevScroll;'));
+  assert.ok(js.includes('nextList.scrollLeft = prevScroll;'));
   assert.ok(js.includes('renderToc({ resetScroll: lastRenderedKey !== selectedItem._key });'));
 
   // Desktop jumps scroll only the reader panel; mobile keeps scrollIntoView
@@ -736,4 +736,36 @@ test('workbench wires debounced search, recent-search history, and its controls'
   assert.ok(js.includes('if (searchTimer) commitSearch();'));
   assert.ok(js.includes('clearTimeout(searchTimer)'));
   assert.ok(js.includes('renderSearchHistory();'));
+});
+
+test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation, and edge fades', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+  assert.ok(html.includes('v=20261224-v35'));
+  assert.ok(sw.includes('vibekb-studio-v35'));
+
+  // Switching tabs re-measures the outline strip; observer tracks the TOC too
+  assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
+  assert.ok(js.includes('if (els.toc) ro.observe(els.toc);'));
+  assert.ok(js.includes('function updateTocScrollHints()'));
+  assert.ok(js.includes("list.classList.toggle('is-fade-left', max > 2 && list.scrollLeft > 2);"));
+  assert.ok(js.includes("list.classList.toggle('is-fade-right', max > 2 && list.scrollLeft < max - 2);"));
+  assert.ok(js.includes("nextList.addEventListener('scroll', updateTocScrollHints, { passive: true });"));
+  assert.match(js, /window\.addEventListener\('resize', \(\) => \{[\s\S]*?updateTocScrollHints\(\);/);
+
+  // Desktop wheel over the strip scrolls it sideways; edge fades mark hidden pills
+  assert.ok(js.includes("els.toc?.addEventListener('wheel', (e) => {"));
+  assert.ok(js.includes("}, { passive: false });"));
+  assert.ok(css.includes('/* ===== v35 STICKY TOC POLISH: EDGE FADES + OFFSET SYNC ===== */'));
+  assert.match(css, /\.wb-toc-list\.is-fade-left\s*\{[^}]*mask-image:\s*linear-gradient\(to right,\s*transparent 0,\s*#000 22px\);/);
+  assert.match(css, /\.wb-toc-list\.is-fade-right\s*\{[^}]*mask-image:\s*linear-gradient\(to left,\s*transparent 0,\s*#000 22px\);/);
+  assert.match(css, /\.wb-toc-list\.is-fade-left\.is-fade-right\s*\{[^}]*mask-image:\s*linear-gradient\(to right,\s*transparent 0,\s*#000 22px,\s*#000 calc\(100% - 22px\),\s*transparent 100%\);/);
+
+  // Keyboard: arrows/Home/End move focus between pills without scrolling the page
+  assert.ok(js.includes("els.toc?.addEventListener('keydown', (e) => {"));
+  assert.ok(js.includes("if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;"));
+  assert.ok(js.includes('pills[next].focus({ preventScroll: true });'));
 });
