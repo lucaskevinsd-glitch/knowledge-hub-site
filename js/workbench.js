@@ -177,6 +177,7 @@ export function createWorkbench({
     feedLimit: WORKBENCH_PAGE_SIZE,
     searchHistory: loadSearchHistory(),
     readerScaleIndex: loadReaderScaleIndex(),
+    tocCollapsed: null,
     selectedKey: null,
     activeTab: 'inspect', // 'inspect' | 'prompt' | 'rag'
     trail: [],
@@ -224,6 +225,7 @@ export function createWorkbench({
     panelRag: root.querySelector('#wb-panel-rag'),
     trailBar: root.querySelector('#wb-trail-bar'),
     inspectHead: root.querySelector('#wb-inspect-head'),
+    toc: root.querySelector('#wb-inspect-toc'),
     inspectBody: root.querySelector('#wb-inspect-body'),
     inspectRelated: root.querySelector('#wb-inspect-related'),
     pager: root.querySelector('#wb-reader-pager'),
@@ -239,6 +241,9 @@ export function createWorkbench({
   };
 
   let lastRenderedKey = null;
+  let lastTocActiveId = null;
+  let tocJumpLock = null;
+  let tocJumpTimer = null;
   let progressRaf = null;
 
   function applyReaderScale() {
@@ -307,6 +312,143 @@ export function createWorkbench({
     });
   }
 
+  // Lightweight "on this page" outline built from the rendered article headings.
+  // Collapsed by default on single-column layouts so the article starts sooner.
+  function syncTocCollapsed() {
+    if (!els.toc) return;
+    const collapsed = Boolean(wbState.tocCollapsed);
+    els.toc.classList.toggle('is-collapsed', collapsed);
+    const list = els.toc.querySelector('.wb-toc-list');
+    if (list) list.hidden = collapsed;
+    const toggle = els.toc.querySelector('[data-wb-toc-toggle]');
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      toggle.textContent = collapsed ? '展开' : '收起';
+    }
+  }
+
+  function renderToc() {
+    if (!els.toc || !els.inspectBody) return;
+    const prevList = els.toc.querySelector('.wb-toc-list');
+    const prevScroll = prevList ? prevList.scrollTop : 0;
+    tocJumpLock = null;
+    clearTimeout(tocJumpTimer);
+    tocJumpTimer = null;
+    const headings = [...els.inspectBody.querySelectorAll('h2[id], h3[id], h4[id]')];
+    if (headings.length < 3) {
+      els.toc.hidden = true;
+      els.toc.innerHTML = '';
+      lastTocActiveId = null;
+      return;
+    }
+    if (wbState.tocCollapsed == null) wbState.tocCollapsed = isSingleColumn();
+    const items = headings.map((h) => {
+      const level = h.tagName.toLowerCase();
+      const text = (h.textContent || '').trim();
+      return `<button type="button" class="wb-toc-item lvl-${level}" data-wb-toc-target="${escapeHtml(h.id)}" title="${escapeHtml(text)}">${escapeHtml(text)}</button>`;
+    }).join('');
+    els.toc.hidden = false;
+    els.toc.innerHTML =
+      `<div class="wb-toc-head">` +
+        `<span class="wb-toc-title"><span class="panel-kicker">ON THIS PAGE</span><span class="wb-toc-count">${headings.length} 节</span></span>` +
+        `<button type="button" class="wb-toc-toggle" data-wb-toc-toggle="true" aria-expanded="true" aria-controls="wb-toc-list">收起</button>` +
+      `</div>` +
+      `<div class="wb-toc-list" id="wb-toc-list">${items}</div>`;
+    lastTocActiveId = null;
+    syncTocCollapsed();
+    const nextList = els.toc.querySelector('.wb-toc-list');
+    if (nextList && prevScroll) nextList.scrollTop = prevScroll;
+  }
+
+  function setTocActive(id, { reveal = false } = {}) {
+    if (!els.toc) return;
+    const nextId = id || null;
+    if (nextId === lastTocActiveId) return;
+    lastTocActiveId = nextId;
+    let activeBtn = null;
+    els.toc.querySelectorAll('[data-wb-toc-target]').forEach((btn) => {
+      const match = Boolean(nextId) && btn.getAttribute('data-wb-toc-target') === nextId;
+      btn.classList.toggle('is-active', match);
+      if (match) {
+        btn.setAttribute('aria-current', 'location');
+        activeBtn = btn;
+      } else {
+        btn.removeAttribute('aria-current');
+      }
+    });
+    if (!reveal || !activeBtn) return;
+    const list = els.toc.querySelector('.wb-toc-list');
+    if (!list || list.hidden || list.scrollHeight <= list.clientHeight + 2) return;
+    const lr = list.getBoundingClientRect();
+    const br = activeBtn.getBoundingClientRect();
+    if (br.top < lr.top + 4) list.scrollTop -= (lr.top + 4 - br.top);
+    else if (br.bottom > lr.bottom - 4) list.scrollTop += (br.bottom - lr.bottom + 4);
+  }
+
+  function updateTocActive() {
+    if (!els.toc || els.toc.hidden || !els.inspectBody || wbState.activeTab !== 'inspect') return;
+    // While a TOC jump is animating, keep the clicked entry lit instead of
+    // flickering through every heading the smooth scroll passes on the way.
+    if (tocJumpLock) {
+      setTocActive(tocJumpLock, { reveal: true });
+      return;
+    }
+    const headings = [...els.inspectBody.querySelectorAll('h2[id], h3[id], h4[id]')];
+    if (!headings.length) return;
+    let activeId = null;
+    if (isSingleColumn()) {
+      const vh = window.innerHeight || 800;
+      const doc = document.documentElement;
+      const atBottom = (window.scrollY || 0) + vh >= (doc.scrollHeight || 0) - 4;
+      if (atBottom) {
+        activeId = headings[headings.length - 1].id;
+      } else {
+        for (const h of headings) {
+          if (h.getBoundingClientRect().top <= 128) activeId = h.id;
+          else break;
+        }
+      }
+    } else if (els.panelInspect) {
+      const panel = els.panelInspect;
+      const panelTop = panel.getBoundingClientRect().top;
+      const atBottom = panel.scrollHeight > panel.clientHeight + 4
+        && panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 4;
+      if (atBottom) {
+        activeId = headings[headings.length - 1].id;
+      } else {
+        for (const h of headings) {
+          if (h.getBoundingClientRect().top - panelTop <= 86) activeId = h.id;
+          else break;
+        }
+      }
+    }
+    setTocActive(activeId, { reveal: true });
+  }
+
+  function jumpToHeading(id) {
+    if (!els.inspectBody || !id) return;
+    const heading = els.inspectBody.querySelector(`#${cssEscape(id)}`);
+    if (!heading) return;
+    const reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    heading.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    heading.classList.remove('is-toc-flash');
+    void heading.offsetWidth;
+    heading.classList.add('is-toc-flash');
+    clearTimeout(heading._wbTocTimer);
+    heading._wbTocTimer = setTimeout(() => {
+      if (heading.isConnected) heading.classList.remove('is-toc-flash');
+    }, 1600);
+    tocJumpLock = id;
+    clearTimeout(tocJumpTimer);
+    tocJumpTimer = setTimeout(() => {
+      tocJumpLock = null;
+      updateTocActive();
+    }, 700);
+    lastTocActiveId = null;
+    setTocActive(id, { reveal: true });
+  }
+
   function updateScopeOverflow() {
     if (!els.scopeBar) return;
     const max = els.scopeBar.scrollWidth - els.scopeBar.clientWidth;
@@ -341,6 +483,7 @@ export function createWorkbench({
       els.readProgress.classList.toggle('is-active', p > 0.004);
       els.readProgress.dataset.progress = String(Math.round(p * 100));
     }
+    updateTocActive();
   }
 
   function scheduleReadProgress() {
@@ -502,6 +645,7 @@ export function createWorkbench({
       const match = btn.getAttribute('data-wb-tab') === wbState.activeTab;
       btn.classList.toggle('is-active', match);
       btn.setAttribute('aria-selected', match ? 'true' : 'false');
+      btn.tabIndex = match ? 0 : -1;
     });
     if (els.panelInspect) els.panelInspect.hidden = wbState.activeTab !== 'inspect';
     if (els.panelPrompt) els.panelPrompt.hidden = wbState.activeTab !== 'prompt';
@@ -736,6 +880,7 @@ export function createWorkbench({
       `</button>` +
       `<div class="wb-pager-mid">` +
         `<span class="wb-pager-pos" aria-label="第 ${idx + 1} 篇，共 ${hits.length} 篇">${idx + 1} / ${hits.length}</span>` +
+        `<button type="button" class="wb-pager-top" data-wb-scroll-top="true" title="回到本文顶部">↑ 顶部</button>` +
         `<button type="button" class="wb-pager-list" data-wb-back-to-list="true">↑ 回到列表</button>` +
       `</div>` +
       `<button type="button" class="wb-pager-btn wb-pager-next" data-wb-step="1" title="下一篇：${escapeHtml(next.title || '')}">` +
@@ -776,6 +921,8 @@ export function createWorkbench({
         els.inspectBody.innerHTML = `<div class="wb-empty"><div class="wb-empty-title">从左侧选择任意知识条目</div><div class="wb-empty-desc">点击即可在此处实时阅读、复制 Skill、查看关联脉络或试填 Prompt。</div></div>`;
       }
       if (els.inspectRelated) els.inspectRelated.innerHTML = '';
+      if (els.toc) { els.toc.hidden = true; els.toc.innerHTML = ''; }
+      lastTocActiveId = null;
       if (els.pager) { els.pager.hidden = true; els.pager.innerHTML = ''; }
       return;
     }
@@ -821,10 +968,13 @@ export function createWorkbench({
     }
 
     if (els.inspectBody) {
-      const rendered = mdToHtml(rawMd);
+      // Dedicated id prefix keeps reader headings distinct from the other
+      // markdown surfaces on the page (notes preview, drawer, skill builder).
+      const rendered = mdToHtml(rawMd, { idPrefix: 'wb-h-' });
       els.inspectBody.innerHTML = enhanceWorkbenchBody(rendered.html) || `<p class="mono-dim">暂无正文内容。</p>`;
       enhanceReaderCodeBlocks(els.inspectBody);
     }
+    renderToc();
 
     if (els.inspectRelated) {
       const related = findRelatedItems(selectedItem, allItems, 5);
@@ -855,6 +1005,7 @@ export function createWorkbench({
     // Opening a different article always starts at its title, never mid-scroll.
     if (els.panelInspect && lastRenderedKey !== selectedItem._key) {
       els.panelInspect.scrollTop = 0;
+      lastTocActiveId = null;
     }
     lastRenderedKey = selectedItem._key;
   }
@@ -1282,6 +1433,31 @@ export function createWorkbench({
       return;
     }
 
+    const tocToggle = e.target.closest('[data-wb-toc-toggle]');
+    if (tocToggle) {
+      wbState.tocCollapsed = !wbState.tocCollapsed;
+      syncTocCollapsed();
+      return;
+    }
+
+    const tocTarget = e.target.closest('[data-wb-toc-target]');
+    if (tocTarget) {
+      jumpToHeading(tocTarget.getAttribute('data-wb-toc-target') || '');
+      return;
+    }
+
+    const scrollTopBtn = e.target.closest('[data-wb-scroll-top]');
+    if (scrollTopBtn) {
+      if (isSingleColumn()) {
+        scrollReaderIntoView();
+      } else {
+        const reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        els.panelInspect?.scrollTo?.({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      }
+      return;
+    }
+
     const stepBtn = e.target.closest('[data-wb-step]');
     if (stepBtn) {
       const delta = Number(stepBtn.getAttribute('data-wb-step')) || 1;
@@ -1370,6 +1546,7 @@ export function createWorkbench({
       const found = getItems().find(x => (x.title || '').toLowerCase() === targetTitle.toLowerCase());
       if (found) {
         selectByKey(found._key);
+        if (isSingleColumn()) scrollReaderIntoView();
       } else {
         onToast?.(`未找到双链条目「${targetTitle}」`);
       }
@@ -1395,6 +1572,10 @@ export function createWorkbench({
       selectByKey(selectEl.getAttribute('data-wb-select'));
       if (isFeedItem) {
         focusSelectedFeedItem();
+        scrollReaderIntoView();
+      } else if (isSingleColumn()) {
+        // Related cards, constellation nodes and RAG citations can sit far below
+        // the article top: bring the freshly opened entry back into view on phones.
         scrollReaderIntoView();
       }
     }
@@ -1445,6 +1626,7 @@ export function createWorkbench({
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       selectByKey(itemEl.getAttribute('data-wb-select'));
+      if (isSingleColumn()) scrollReaderIntoView();
     }
   });
 

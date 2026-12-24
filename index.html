@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261224-v32">
-  <link rel="stylesheet" href="interaction.css?v=20261224-v32">
-  <link rel="stylesheet" href="workbench.css?v=20261224-v32">
+  <link rel="stylesheet" href="style.css?v=20261224-v33">
+  <link rel="stylesheet" href="interaction.css?v=20261224-v33">
+  <link rel="stylesheet" href="workbench.css?v=20261224-v33">
 </head>
 <body>
   <!-- Subtle Linear/Vercel Top Horizon Light -->
@@ -187,15 +187,15 @@
         <div class="wb-pane wb-inspector-pane" aria-label="交互预览与实验台">
           <div class="wb-inspector-topbar">
             <div class="wb-inspector-tabs" role="tablist" aria-label="工作台面板">
-              <button type="button" class="wb-tab-btn is-active" role="tab" aria-selected="true" data-wb-tab="inspect">
+              <button type="button" class="wb-tab-btn is-active" role="tab" id="wb-tab-inspect" aria-selected="true" aria-controls="wb-panel-inspect" tabindex="0" data-wb-tab="inspect">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
                 <span>阅读</span>
               </button>
-              <button type="button" class="wb-tab-btn" role="tab" aria-selected="false" data-wb-tab="prompt">
+              <button type="button" class="wb-tab-btn" role="tab" id="wb-tab-prompt" aria-selected="false" aria-controls="wb-panel-prompt" tabindex="-1" data-wb-tab="prompt">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
                 <span>Prompt 拼装</span>
               </button>
-              <button type="button" class="wb-tab-btn" role="tab" aria-selected="false" data-wb-tab="rag">
+              <button type="button" class="wb-tab-btn" role="tab" id="wb-tab-rag" aria-selected="false" aria-controls="wb-panel-rag" tabindex="-1" data-wb-tab="rag">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
                 <span>本地 RAG</span>
               </button>
@@ -208,15 +208,16 @@
           <div class="wb-trail-bar" id="wb-trail-bar" hidden></div>
 
           <!-- Tab 1: Live Inspector + Related Connections -->
-          <div class="wb-panel" id="wb-panel-inspect" role="tabpanel">
+          <div class="wb-panel" id="wb-panel-inspect" role="tabpanel" aria-labelledby="wb-tab-inspect">
             <div class="wb-inspect-head" id="wb-inspect-head"></div>
+            <nav class="wb-toc" id="wb-inspect-toc" aria-label="本页目录" hidden></nav>
             <div class="wb-inspect-body prose" id="wb-inspect-body"></div>
             <div class="wb-inspect-related" id="wb-inspect-related"></div>
             <nav class="wb-reader-pager" id="wb-reader-pager" aria-label="上下篇导航" hidden></nav>
           </div>
 
           <!-- Tab 2: Inline Prompt / Skill Playground -->
-          <div class="wb-panel" id="wb-panel-prompt" role="tabpanel" hidden>
+          <div class="wb-panel" id="wb-panel-prompt" role="tabpanel" aria-labelledby="wb-tab-prompt" hidden>
             <div class="wb-prompt-toolbar">
               <select class="wb-prompt-select" id="wb-prompt-select" aria-label="选择 Prompt 模板"></select>
               <button type="button" class="btn-white-sm" id="wb-prompt-copy">一键复制</button>
@@ -227,7 +228,7 @@
           </div>
 
           <!-- Tab 3: Inline Local RAG Q&A -->
-          <div class="wb-panel" id="wb-panel-rag" role="tabpanel" hidden>
+          <div class="wb-panel" id="wb-panel-rag" role="tabpanel" aria-labelledby="wb-tab-rag" hidden>
             <div class="wb-rag-bar">
               <input type="text" id="wb-rag-input" placeholder="用自然语言向本地知识库提问，例如：Linear 深色 UI 怎么设计？" autocomplete="off">
               <button type="button" class="btn-white-sm" id="wb-rag-run">离线检索回答</button>
@@ -865,7 +866,7 @@
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=20261224-v32"></script>
-  <script type="module" src="js/ui-polish.js?v=20261224-v32"></script>
+  <script type="module" src="js/app.js?v=20261224-v33"></script>
+  <script type="module" src="js/ui-polish.js?v=20261224-v33"></script>
 </body>
 </html>

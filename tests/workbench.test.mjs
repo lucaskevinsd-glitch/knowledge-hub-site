@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261224-v32'));
-  assert.ok(sw.includes('vibekb-studio-v32'));
+  assert.ok(html.includes('v=20261224-v33'));
+  assert.ok(sw.includes('vibekb-studio-v33'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -435,6 +435,55 @@ test('v32 mobile prompt ergonomics, tab keyboard navigation, and focus rings', (
   assert.ok(css.includes('html[data-theme="light"] .dd-foot-link:hover'));
   assert.match(css, /\.field input,\s*\.field textarea\s*\{\s*color:\s*var\(--text\);/);
   assert.ok(css.includes('.dd-item:focus-visible'));
+});
+
+test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete tab ARIA', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+  assert.ok(html.includes('v=20261224-v33'));
+  assert.ok(sw.includes('vibekb-studio-v33'));
+
+  // TOC container lives between the article header and the rendered body
+  assert.ok(html.includes('id="wb-inspect-toc"'));
+  assert.match(
+    html,
+    /id="wb-inspect-head"><\/div>\s*<nav class="wb-toc" id="wb-inspect-toc" aria-label="本页目录" hidden><\/nav>\s*<div class="wb-inspect-body prose" id="wb-inspect-body"><\/div>/
+  );
+  // Reader headings use a dedicated id prefix so they never collide with other markdown surfaces
+  assert.ok(js.includes("mdToHtml(rawMd, { idPrefix: 'wb-h-' })"));
+  assert.ok(js.includes('function renderToc'));
+  assert.ok(js.includes('function setTocActive'));
+  assert.ok(js.includes('function updateTocActive'));
+  assert.ok(js.includes('function jumpToHeading'));
+  assert.ok(js.includes('function syncTocCollapsed'));
+  assert.ok(js.includes('data-wb-toc-toggle'));
+  assert.ok(js.includes('data-wb-toc-target'));
+  assert.ok(js.includes("setAttribute('aria-current', 'location')"));
+  assert.ok(js.includes('updateTocActive();'));
+  assert.ok(js.includes('tocJumpLock'));
+  assert.ok(css.includes('/* ===== v33 READER OUTLINE (TOC) + BACK-TO-TOP + TAB ARIA ===== */'));
+  assert.ok(css.includes('.wb-toc-item.is-active'));
+  assert.ok(css.includes('@keyframes wbTocFlash'));
+  assert.ok(css.includes('.wb-toc[hidden]'));
+  assert.match(css, /@media \(max-width: 960px\)\s*\{[\s\S]*?\.wb-inspect-body h2\[id\][\s\S]*?scroll-margin-top:\s*78px/);
+
+  // Back-to-top in the reader pager
+  assert.ok(js.includes('data-wb-scroll-top'));
+  assert.ok(css.includes('.wb-pager-top'));
+
+  // WAI-ARIA tabs: ids, aria-controls/aria-labelledby, roving tabindex
+  for (const tab of ['inspect', 'prompt', 'rag']) {
+    assert.ok(html.includes(`id="wb-tab-${tab}"`));
+    assert.ok(html.includes(`aria-controls="wb-panel-${tab}"`));
+    assert.ok(html.includes(`aria-labelledby="wb-tab-${tab}"`));
+  }
+  assert.ok(js.includes('btn.tabIndex = match ? 0 : -1;'));
+
+  // Mobile deep-link selection (related cards, RAG citations, wiki links) returns to the reader top
+  assert.match(js, /if \(isFeedItem\) \{[\s\S]*?\} else if \(isSingleColumn\(\)\) \{[\s\S]*?scrollReaderIntoView\(\);/);
 });
 
 test('sortWorkbenchHits supports relevance, newest, and locale title order without mutating input', () => {
