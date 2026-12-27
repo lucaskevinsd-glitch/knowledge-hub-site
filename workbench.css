@@ -2451,6 +2451,93 @@ body .btn-glass:hover {
   background: var(--accent-glow);
 }
 
+/* v43: search evidence stays visible in the reader and the focus drawer, and a
+   reader notice explains when the open article sits outside the active filter. */
+.wb-inspect-title .search-hit {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  padding: 0 5px;
+  margin: 0 1px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.wb-inspect-desc .search-hit,
+.wb-inspect-body .search-hit {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  padding: 0 3px;
+  margin: 0 1px;
+  font-weight: 600;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+html[data-theme="light"] .wb-inspect-title .search-hit,
+html[data-theme="light"] .wb-inspect-desc .search-hit,
+html[data-theme="light"] .wb-inspect-body .search-hit {
+  background: var(--accent-glow);
+}
+/* Sticky reader status band: sits below the sticky outline strip and stays
+   visible while the reader is scrolled, so a zero-hit search or an article
+   filtered out of the current results is always called out. */
+.wb-reader-notice {
+  position: sticky;
+  top: calc(-1 * var(--wb-panel-pt, 26px) + var(--wb-toc-h, 0px));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 calc(-1 * var(--wb-panel-px, 34px));
+  padding: 9px var(--wb-panel-px, 34px);
+  border-top: 1px solid var(--border-accent);
+  border-bottom: 1px solid var(--border-accent);
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+/* The reader notice band is inserted between the outline strip and the body;
+   disabling scroll anchoring on the reader panel keeps scrollTop untouched when
+   the band appears mid-read, so the v37 doc-tag filter contract still holds. */
+#wb-panel-inspect {
+  overflow-anchor: none;
+}
+.wb-reader-notice[hidden] {
+  display: none;
+}
+@media (max-width: 960px) {
+  .wb-reader-notice {
+    top: calc(var(--wb-topbar-h, 62px) + var(--wb-toc-h, 0px));
+  }
+}
+.wb-reader-notice-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.wb-reader-notice-btn {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wb-reader-notice-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--hover-tint);
+}
+.wb-reader-notice-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
 /* Overlay surfaces: light-theme hover + form text tokens for dropdown, note editor, scratchpad, shortcuts */
 html[data-theme="light"] .dd-item:hover {
   background: var(--hover-tint);

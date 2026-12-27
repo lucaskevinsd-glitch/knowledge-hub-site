@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261224-v38'));
-  assert.ok(sw.includes('vibekb-studio-v38'));
+  assert.ok(html.includes('v=20261224-v43'));
+  assert.ok(sw.includes('vibekb-studio-v43'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,14 +443,14 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v38'));
-  assert.ok(sw.includes('vibekb-studio-v38'));
+  assert.ok(html.includes('v=20261224-v43'));
+  assert.ok(sw.includes('vibekb-studio-v43'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
   assert.match(
     html,
-    /id="wb-inspect-head"><\/div>\s*<nav class="wb-toc" id="wb-inspect-toc" aria-label="本页目录" hidden><\/nav>\s*<div class="wb-inspect-body prose" id="wb-inspect-body"><\/div>/
+    /id="wb-inspect-head"><\/div>\s*<nav class="wb-toc" id="wb-inspect-toc" aria-label="本页目录" hidden><\/nav>\s*<div class="wb-reader-notice" id="wb-reader-notice" role="status" hidden><\/div>\s*<div class="wb-inspect-body prose" id="wb-inspect-body"><\/div>/
   );
   // Reader headings use a dedicated id prefix so they never collide with other markdown surfaces
   assert.ok(js.includes("mdToHtml(rawMd, { idPrefix: 'wb-h-' })"));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v38'));
-  assert.ok(sw.includes('vibekb-studio-v38'));
+  assert.ok(html.includes('v=20261224-v43'));
+  assert.ok(sw.includes('vibekb-studio-v43'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -744,8 +744,8 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v38'));
-  assert.ok(sw.includes('vibekb-studio-v38'));
+  assert.ok(html.includes('v=20261224-v43'));
+  assert.ok(sw.includes('vibekb-studio-v43'));
 
   // Switching tabs re-measures the outline strip; observer tracks the TOC too
   assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
@@ -784,8 +784,8 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v38'));
-  assert.ok(sw.includes('vibekb-studio-v38'));
+  assert.ok(html.includes('v=20261224-v43'));
+  assert.ok(sw.includes('vibekb-studio-v43'));
 
   // Reader-side selection (pager, related cards, constellation, wiki links)
   // reveals the matching feed row inside the list without scrolling the page.
@@ -812,8 +812,8 @@ test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v38'));
-  assert.ok(sw.includes('vibekb-studio-v38'));
+  assert.ok(html.includes('v=20261224-v43'));
+  assert.ok(sw.includes('vibekb-studio-v43'));
 
   // Search waits for compositionend: raw pinyin/kana input is never committed,
   // recorded in history, or treated as Enter/Escape/Arrow navigation.
@@ -854,8 +854,8 @@ test('v38 search Enter opens the highlighted hit, reset/RAG/prompt focus handoff
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v38'));
-  assert.ok(sw.includes('vibekb-studio-v38'));
+  assert.ok(html.includes('v=20261224-v43'));
+  assert.ok(sw.includes('vibekb-studio-v43'));
 
   // Enter in the search box opens the arrow-highlighted hit (still inside the
   // current hits) instead of snapping back to the first result; pending debounce
@@ -886,4 +886,83 @@ test('v38 search Enter opens the highlighted hit, reset/RAG/prompt focus handoff
   assert.ok(js.includes("|| root.querySelector('#wb-feed-list [data-wb-reset]')"));
   assert.ok(js.includes("|| root.querySelector('#wb-scope-bar [data-wb-saved-only]');"));
   assert.ok(js.includes('fallback?.focus?.({ preventScroll: true });'));
+});
+
+test('v43 reader search highlights, out-of-filter notice, tag spelling canonicalization, and compact/hyphen model queries', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+  assert.ok(html.includes('v=20261224-v43'));
+  assert.ok(sw.includes('vibekb-studio-v43'));
+
+  // Reader highlights the same hit terms as the feed; the focus drawer receives
+  // the active search as its second (searchContext) argument.
+  assert.ok(js.includes("import { searchItems, highlightText, highlightElement } from './search.js';"));
+  assert.ok(js.includes("const hitEntry = (wbState.lastHits || []).find((entry) => entry && entry.item && entry.item._key === selectedItem._key);"));
+  assert.ok(js.includes("const terms = hitEntry?.terms || [];"));
+  assert.ok(js.includes("<h2 class=\"wb-inspect-title\">${terms.length ? highlightText(selectedItem.title || '', terms) : escapeHtml(selectedItem.title || '')}</h2>"));
+  assert.ok(js.includes("${selectedItem.desc ? `<p class=\"wb-inspect-desc\">${terms.length ? highlightText(selectedItem.desc, terms) : escapeHtml(selectedItem.desc)}</p>` : ''}"));
+  assert.ok(js.includes('if (terms.length) highlightElement(els.inspectBody, terms);'));
+  assert.ok(js.includes('onOpenDrawer?.(item, highlightQuery ? { query: highlightQuery } : null);'));
+  assert.ok(css.includes('.wb-inspect-title .search-hit {'));
+  assert.ok(css.includes('.wb-inspect-body .search-hit {'));
+
+  // Zero hits or a filtered-out selection is called out above the article with
+  // a one-click reset instead of silently leaving a stale article on screen.
+  assert.ok(js.includes('function renderInspector(selectedItem, allItems, { inHits = true, totalHits = 0 } = {}) {'));
+  assert.ok(js.includes('const selectedInHits = Boolean(selectedItem && sortedHits.some(({ item }) => item && item._key === selectedItem._key));'));
+  assert.ok(js.includes("const showNotInResults = !inHits && (totalHits === 0 || hasFilter);"));
+  assert.ok(html.includes('<div class="wb-reader-notice" id="wb-reader-notice" role="status" hidden></div>'));
+  assert.ok(js.includes('function renderReaderNotice(kind) {'));
+  assert.ok(js.includes('renderReaderNotice(showNotInResults ? (totalHits === 0 ? \'zero\' : \'out\') : \'\');'));
+  assert.ok(js.includes('当前筛选下没有匹配条目，下方保留上次打开的条目。'));
+  assert.ok(js.includes('当前条目不在本次筛选结果中，下方保留上次打开的条目。'));
+  assert.ok(js.includes('class="wb-reader-notice-btn" data-wb-reset="true">清空筛选</button>'));
+  assert.ok(css.includes('.wb-reader-notice {'));
+  assert.ok(css.includes('.wb-reader-notice[hidden] {'));
+  assert.ok(css.includes('top: calc(-1 * var(--wb-panel-pt, 26px) + var(--wb-toc-h, 0px));'));
+  assert.ok(css.includes('overflow-anchor: none;'));
+  assert.ok(css.includes('top: calc(var(--wb-topbar-h, 62px) + var(--wb-toc-h, 0px));'));
+  assert.ok(css.includes('.wb-reader-notice-btn:focus-visible {'));
+
+  // Tag spelling variants collapse to one canonical label for the tag bar,
+  // filters, URL and related items; compact/hyphen queries are expanded before
+  // they reach the shared search engine (which stays untouched).
+  assert.ok(js.includes('function compactWorkbenchTag(value) {'));
+  assert.ok(js.includes('function buildTagCanonicalizer(items) {'));
+  assert.ok(js.includes('function canonicalWorkbenchTag(tag, canonical) {'));
+  assert.ok(js.includes('function withCanonicalWorkbenchTags(items, canonical) {'));
+  assert.ok(js.includes('function expandWorkbenchQuery(query, canonical) {'));
+  assert.ok(js.includes('activeTagCanon = buildTagCanonicalizer(rawItems);'));
+  assert.ok(js.includes('if (wbState.tag) wbState.tag = canonicalWorkbenchTag(wbState.tag, activeTagCanon);'));
+  assert.ok(js.includes('const allItems = withCanonicalWorkbenchTags(rawItems, activeTagCanon);'));
+  assert.ok(js.includes('return searchItems(items, expandWorkbenchQuery(query, activeTagCanon), options);'));
+  assert.ok(js.includes('searchFn: searchWithAliases,'));
+  assert.ok(js.includes('if (match[2] === \'-\') add(`${match[1]} ${match[3]}`);'));
+  assert.ok(js.includes('else add(`${match[1]}-${match[3]}`);'));
+  assert.ok(js.includes("if (compact) add(`${compact[1]}-${compact[2]}`);"));
+
+  // #308-1 news duplicate ids: app.js re-keys only duplicates (:2/:3…) while
+  // the first item keeps `news:<id>`, so old bookmarks/deep links stay valid.
+  const appJs = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.ok(appJs.includes('function withUniqueNewsKeys(list) {'));
+  assert.ok(appJs.includes('state.news = withUniqueNewsKeys(data.articles);'));
+  assert.ok(appJs.includes('state.news = withUniqueNewsKeys(list);'));
+  assert.ok(!appJs.includes('_key: `news:${x.id || i}`'));
+  const helperMatch = appJs.match(/function withUniqueNewsKeys\(list\) \{[\s\S]*?\r?\n\}/);
+  assert.ok(helperMatch, 'withUniqueNewsKeys helper body found');
+  const withUniqueNewsKeys = new Function('list', `return (${helperMatch[0]})(list);`);
+  const deduped = withUniqueNewsKeys([
+    { id: 'dup', title: 'First dup' },
+    { id: 'other', title: 'Other' },
+    { id: 'dup', title: 'Second dup' },
+    { id: 'dup', title: 'Third dup' }
+  ]);
+  assert.deepEqual(deduped.map(x => x._key), ['news:dup', 'news:other', 'news:dup:2', 'news:dup:3']);
+  assert.deepEqual(deduped.map(x => x._kind), ['news', 'news', 'news', 'news']);
+  assert.equal(deduped[2].title, 'Second dup');
+  assert.equal(withUniqueNewsKeys([{ title: 'no id' }])[0]._key, 'news:0');
+  assert.deepEqual(withUniqueNewsKeys(null), []);
 });

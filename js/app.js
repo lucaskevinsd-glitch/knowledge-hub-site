@@ -402,6 +402,21 @@ async function retryKnowledgeLoad() {
   showToast(ok ? '知识库数据已重新加载' : '仍未加载到知识库数据，请稍后再试');
 }
 
+// Some feeds reuse one story id for several articles (e.g. multiple MarketWatch
+// items sharing a guid). Keep the first item's key unchanged so existing
+// bookmarks/deep links still resolve, and suffix later duplicates with :2/:3…
+function withUniqueNewsKeys(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).map((x, i) => {
+    const base = `news:${x.id || i}`;
+    let key = base;
+    let n = 1;
+    while (seen.has(key)) key = `${base}:${++n}`;
+    seen.add(key);
+    return { ...x, _kind: 'news', _key: key };
+  });
+}
+
 /* ===== PROTECTED RSS NEWS PIPELINE ===== */
 function filterNewsByCategory(news, category) {
   if (!category || category === '全部') return news.slice();
@@ -425,7 +440,7 @@ function loadNews(force = false) {
       return data;
     })
     .then(data => {
-      state.news = (data.articles || []).map((x, i) => ({ ...x, _kind: 'news', _key: `news:${x.id || i}` }));
+      state.news = withUniqueNewsKeys(data.articles);
       state.newsMeta = data.metadata || {};
       state.newsLoaded = true;
       state.newsPromise = null;
@@ -438,7 +453,7 @@ function loadNews(force = false) {
       return fetch('data/fallback-news.json')
         .then(r => r.json())
         .then(list => {
-          state.news = (Array.isArray(list) ? list : []).map((x, i) => ({ ...x, _kind: 'news', _key: `news:${x.id || i}` }));
+          state.news = withUniqueNewsKeys(list);
           state.newsMeta = { fallback: true };
           state.newsLoaded = true;
           updateSyncStatus(true);

@@ -5,7 +5,7 @@
    ========================================================================== */
 
 import { escapeHtml, estimateReadTime, mdToHtml } from './markdown.js';
-import { searchItems, highlightText } from './search.js';
+import { searchItems, highlightText, highlightElement } from './search.js';
 import { queryLocalRag } from './terminal.js';
 import {
   WORKBENCH_SCOPES,
@@ -89,6 +89,107 @@ function compilePromptBody(tpl, values = {}) {
     const val = values[k] != null ? values[k] : (tpl.defaults && tpl.defaults[k]) || '';
     return val || `[${k}]`;
   });
+}
+
+/* v43 workbench query/tag normalization: the same topic is sometimes written
+   "VibeCoding" and sometimes "Vibe Coding"; model names appear as "GPT-5",
+   "GPT 5" or "gpt5". Merge tag spelling variants across the corpus and expand
+   compact / hyphenated queries before handing them to the shared search engine. */
+function compactWorkbenchTag(value) {
+  return String(value == null ? '' : value).toLowerCase().replace(/[\s_\-·]+/g, '');
+}
+
+function buildTagCanonicalizer(items) {
+  const variants = new Map();
+  for (const item of items || []) {
+    if (!item) continue;
+    for (const list of [item.tags, item.stack]) {
+      if (!Array.isArray(list)) continue;
+      for (const raw of list) {
+        const display = String(raw == null ? '' : raw).trim();
+        const key = compactWorkbenchTag(display);
+        if (!display || !key) continue;
+        if (!variants.has(key)) variants.set(key, new Map());
+        const bucket = variants.get(key);
+        bucket.set(display, (bucket.get(display) || 0) + 1);
+      }
+    }
+  }
+  const canonical = new Map();
+  for (const [key, bucket] of variants) {
+    // Most frequent spelling wins; on a tie prefer the readable spaced form.
+    const best = [...bucket.entries()].sort((a, b) =>
+      b[1] - a[1]
+      || (/\s/.test(b[0]) ? 1 : 0) - (/\s/.test(a[0]) ? 1 : 0)
+      || b[0].length - a[0].length
+      || a[0].localeCompare(b[0])
+    )[0][0];
+    canonical.set(key, best);
+  }
+  return canonical;
+}
+
+function canonicalWorkbenchTag(tag, canonical) {
+  const raw = String(tag == null ? '' : tag).trim();
+  if (!raw) return '';
+  return canonical?.get(compactWorkbenchTag(raw)) || raw;
+}
+
+function withCanonicalWorkbenchTags(items, canonical) {
+  if (!Array.isArray(items) || !canonical?.size) return items;
+  let changedAny = false;
+  const next = items.map((item) => {
+    if (!item) return item;
+    let changed = false;
+    const remap = (list) => {
+      if (!Array.isArray(list)) return list;
+      const mapped = [];
+      for (const raw of list) {
+        const original = String(raw == null ? '' : raw).trim();
+        const display = canonicalWorkbenchTag(original, canonical);
+        if (display !== original) changed = true;
+        if (display && !mapped.some(x => x.toLowerCase() === display.toLowerCase())) mapped.push(display);
+      }
+      if (mapped.length !== list.length) changed = true;
+      return changed ? mapped : list;
+    };
+    const tags = remap(item.tags);
+    const stack = remap(item.stack);
+    if (!changed) return item;
+    changedAny = true;
+    return { ...item, tags, stack };
+  });
+  return changedAny ? next : items;
+}
+
+function expandWorkbenchQuery(query, canonical) {
+  const raw = String(query || '').trim();
+  if (!raw) return raw;
+  const extras = [];
+  const add = (value) => {
+    const candidate = String(value || '').trim();
+    if (!candidate) return;
+    if (raw.toLowerCase().includes(candidate.toLowerCase())) return;
+    if (extras.some(x => x.toLowerCase() === candidate.toLowerCase())) return;
+    extras.push(candidate);
+  };
+  // Compact tag aliases: "VibeCoding" -> "Vibe Coding", "gpt5" -> "GPT-5".
+  for (const token of raw.match(/[A-Za-z0-9][A-Za-z0-9_+#.-]*/g) || []) {
+    const key = compactWorkbenchTag(token);
+    if (key.length < 4) continue;
+    const display = canonical?.get(key);
+    if (display && compactWorkbenchTag(display) === key && display.toLowerCase() !== token.toLowerCase()) add(display);
+  }
+  // Model-style names: "GPT 5" <-> "GPT-5"; compact "gpt5" -> "gpt-5".
+  for (const match of raw.matchAll(/(?:^|[^A-Za-z0-9])([A-Za-z]{2,})([ -])(\d[\w.]*)(?=$|[^A-Za-z0-9])/g)) {
+    if (match[2] === '-') add(`${match[1]} ${match[3]}`);
+    else add(`${match[1]}-${match[3]}`);
+  }
+  for (const token of raw.match(/[A-Za-z][A-Za-z0-9.]*/g) || []) {
+    const compact = token.match(/^([A-Za-z]{2,})(\d[\w.]*)$/);
+    if (compact) add(`${compact[1]}-${compact[2]}`);
+  }
+  return extras.length ? `${raw} ${extras.join(' ')}` : raw;
 }
 
 /* v30 reader chrome: line icons for topbar actions */
@@ -217,6 +318,7 @@ export function createWorkbench({
     inspectorTopbar: root.querySelector('.wb-inspector-topbar'),
     inspectorTabs: root.querySelectorAll('[data-wb-tab]'),
     readerActions: root.querySelector('#wb-reader-actions'),
+    readerNotice: root.querySelector('#wb-reader-notice'),
     readProgress: root.querySelector('#wb-read-progress'),
     readProgressFill: root.querySelector('#wb-read-progress-fill'),
     panelInspect: root.querySelector('#wb-panel-inspect'),
@@ -240,10 +342,17 @@ export function createWorkbench({
   };
 
   let lastRenderedKey = null;
+  let lastReaderNoticeKey = '';
   let lastTocActiveId = null;
   let tocJumpLock = null;
   let tocJumpTimer = null;
   let progressRaf = null;
+  let activeTagCanon = new Map();
+  let lastCanonicalItems = null;
+
+  function searchWithAliases(items, query, options) {
+    return searchItems(items, expandWorkbenchQuery(query, activeTagCanon), options);
+  }
 
   function applyReaderScale() {
     if (!els.inspectorPane) return;
@@ -743,7 +852,7 @@ export function createWorkbench({
       query: wbState.query,
       savedOnly: wbState.savedOnly,
       isSavedFn: isSaved,
-      searchFn: searchItems
+      searchFn: searchWithAliases
     });
     const scopeHtml = WORKBENCH_SCOPES.map((s) => {
       const active = wbState.scope === s.id;
@@ -983,7 +1092,28 @@ export function createWorkbench({
     target?.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   }
 
-  function renderInspector(selectedItem, allItems) {
+  function renderReaderNotice(kind) {
+    if (!els.readerNotice) return;
+    const nextKey = kind || '';
+    // Keep the live DOM stable when the state has not changed, so focus on the
+    // reset button survives unrelated re-renders.
+    if (nextKey === lastReaderNoticeKey) return;
+    lastReaderNoticeKey = nextKey;
+    if (!nextKey) {
+      els.readerNotice.hidden = true;
+      els.readerNotice.innerHTML = '';
+      return;
+    }
+    const text = nextKey === 'zero'
+      ? '当前筛选下没有匹配条目，下方保留上次打开的条目。'
+      : '当前条目不在本次筛选结果中，下方保留上次打开的条目。';
+    els.readerNotice.innerHTML =
+      `<span class="wb-reader-notice-text">${text}</span>` +
+      `<button type="button" class="wb-reader-notice-btn" data-wb-reset="true">清空筛选</button>`;
+    els.readerNotice.hidden = false;
+  }
+
+  function renderInspector(selectedItem, allItems, { inHits = true, totalHits = 0 } = {}) {
     if (els.trailBar) {
       if (wbState.trail.length > 1) {
         els.trailBar.hidden = false;
@@ -1000,6 +1130,7 @@ export function createWorkbench({
 
     if (!selectedItem) {
       lastRenderedKey = null;
+      renderReaderNotice('');
       if (els.readerActions) els.readerActions.innerHTML = '';
       if (els.inspectHead) els.inspectHead.innerHTML = '';
       if (els.inspectBody) {
@@ -1017,6 +1148,14 @@ export function createWorkbench({
     const rawMd = selectedItem.content || selectedItem.full_content || selectedItem.summary || selectedItem.desc || '';
     const extractedPrompts = extractSkillPrompts(selectedItem);
     const hasPrompt = extractedPrompts.length > 0 || selectedItem._kind === 'skill';
+    // Search hits highlight the article the same way they highlight the feed.
+    const hitEntry = (wbState.lastHits || []).find((entry) => entry && entry.item && entry.item._key === selectedItem._key);
+    const terms = hitEntry?.terms || [];
+    const hasFilter = Boolean(wbState.query.trim() || wbState.tag || wbState.savedOnly || wbState.scope !== 'all');
+    const showNotInResults = !inHits && (totalHits === 0 || hasFilter);
+    // The notice is its own sticky band below the outline strip, so it stays
+    // visible even when the reader was scrolled deep into the old article.
+    renderReaderNotice(showNotInResults ? (totalHits === 0 ? 'zero' : 'out') : '');
 
     if (els.readerActions) {
       const scaleCfg = READER_SCALES[wbState.readerScaleIndex] || READER_SCALES[0];
@@ -1042,8 +1181,8 @@ export function createWorkbench({
           ${selectedItem.tier ? `<span class="wb-tier-pill">Tier ${escapeHtml(selectedItem.tier)}</span>` : ''}
           <span class="wb-doc-meta">${escapeHtml(formatReadTimeLabel(rawMd))}</span>
         </div>
-        <h2 class="wb-inspect-title">${escapeHtml(selectedItem.title || '')}</h2>
-        ${selectedItem.desc ? `<p class="wb-inspect-desc">${escapeHtml(selectedItem.desc)}</p>` : ''}
+        <h2 class="wb-inspect-title">${terms.length ? highlightText(selectedItem.title || '', terms) : escapeHtml(selectedItem.title || '')}</h2>
+        ${selectedItem.desc ? `<p class="wb-inspect-desc">${terms.length ? highlightText(selectedItem.desc, terms) : escapeHtml(selectedItem.desc)}</p>` : ''}
         <div class="wb-inspect-actions">
           ${hasPrompt ? `<button type="button" class="btn-subtle" data-wb-try-prompt="${escapeHtml(selectedItem._key)}">试填 Prompt</button>` : ''}
           <button type="button" class="btn-subtle" data-wb-send-canvas="${escapeHtml(selectedItem._key)}">发到画布</button>
@@ -1057,6 +1196,7 @@ export function createWorkbench({
       // markdown surfaces on the page (notes preview, drawer, skill builder).
       const rendered = mdToHtml(rawMd, { idPrefix: 'wb-h-' });
       els.inspectBody.innerHTML = enhanceWorkbenchBody(rendered.html) || `<p class="mono-dim">暂无正文内容。</p>`;
+      if (terms.length) highlightElement(els.inspectBody, terms);
       enhanceReaderCodeBlocks(els.inspectBody);
     }
     renderToc({ resetScroll: lastRenderedKey !== selectedItem._key });
@@ -1220,14 +1360,20 @@ export function createWorkbench({
 
   function render({ preferFirstHit = false } = {}) {
     const focusDesc = captureFocus();
-    const allItems = getItems();
+    const rawItems = getItems();
+    // Tag spelling variants ("VibeCoding" / "Vibe Coding") collapse to one
+    // canonical label for the tag bar, filters, related items and search.
+    activeTagCanon = buildTagCanonicalizer(rawItems);
+    if (wbState.tag) wbState.tag = canonicalWorkbenchTag(wbState.tag, activeTagCanon);
+    const allItems = withCanonicalWorkbenchTags(rawItems, activeTagCanon);
+    lastCanonicalItems = allItems;
     const rawHits = filterWorkbenchItems(allItems, {
       scope: wbState.scope,
       tag: wbState.tag,
       query: wbState.query,
       savedOnly: wbState.savedOnly,
       isSavedFn: isSaved,
-      searchFn: searchItems,
+      searchFn: searchWithAliases,
       limit: Number.MAX_SAFE_INTEGER
     });
     const sortedHits = sortWorkbenchHits(rawHits, wbState.sort);
@@ -1243,6 +1389,7 @@ export function createWorkbench({
       }
     }
     const selectedItem = getSelectedItem(allItems, hits);
+    const selectedInHits = Boolean(selectedItem && sortedHits.some(({ item }) => item && item._key === selectedItem._key));
 
     if (els.searchClear) els.searchClear.hidden = !wbState.query.trim();
     if (els.sortSelect) els.sortSelect.value = wbState.sort;
@@ -1252,7 +1399,7 @@ export function createWorkbench({
     renderFeed(hits, selectedItem, totalHits);
     renderSearchHistory();
     syncTabs();
-    renderInspector(selectedItem, allItems);
+    renderInspector(selectedItem, allItems, { inHits: selectedInHits, totalHits });
     if (wbState.activeTab === 'prompt') renderPromptPanel();
     if (wbState.activeTab === 'rag') renderRagPanel();
     syncUrl();
@@ -1643,8 +1790,15 @@ export function createWorkbench({
 
     const openDrawerBtn = e.target.closest('[data-wb-open-drawer]');
     if (openDrawerBtn) {
-      const item = getItems().find(x => x._key === openDrawerBtn.getAttribute('data-wb-open-drawer'));
-      if (item) onOpenDrawer?.(item);
+      const items = lastCanonicalItems || getItems();
+      const item = items.find(x => x._key === openDrawerBtn.getAttribute('data-wb-open-drawer'));
+      if (item) {
+        // Carry the active search into the focus drawer so it can highlight the
+        // same evidence terms the workbench feed/reader just highlighted.
+        const query = wbState.query.trim();
+        const highlightQuery = query ? expandWorkbenchQuery(query, activeTagCanon) : '';
+        onOpenDrawer?.(item, highlightQuery ? { query: highlightQuery } : null);
+      }
       return;
     }
 
