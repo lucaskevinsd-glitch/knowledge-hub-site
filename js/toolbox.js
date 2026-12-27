@@ -57,11 +57,17 @@ export function testRegexSafe(pattern, flags, sample) {
   }
 }
 
-export function hexToRgb(hex) {
+export function normalizeHex(hex) {
   let h = String(hex || '').trim().replace(/^#/, '');
   if (h.length === 3) h = h.split('').map(c => c + c).join('');
   if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
-  const num = parseInt(h, 16);
+  return `#${h.toLowerCase()}`;
+}
+
+export function hexToRgb(hex) {
+  const norm = normalizeHex(hex);
+  if (!norm) return null;
+  const num = parseInt(norm.slice(1), 16);
   return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
 }
 
@@ -83,18 +89,73 @@ export function contrastRatio(hexA, hexB) {
   return Math.round(ratio * 100) / 100;
 }
 
+export function pickReadableTextColor(bgHex) {
+  const dark = contrastRatio(bgHex, '#0b0c0e') ?? 0;
+  const light = contrastRatio(bgHex, '#ffffff') ?? 0;
+  return dark >= light ? '#0b0c0e' : '#ffffff';
+}
+
+export function encodeBase64Utf8(text) {
+  const bytes = new TextEncoder().encode(String(text ?? ''));
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+export function decodeBase64Utf8(raw) {
+  let clean = String(raw ?? '').trim().replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (!clean) return '';
+  const pad = clean.length % 4;
+  if (pad === 1) throw new Error('Invalid Base64 length');
+  if (pad > 1) clean += '='.repeat(4 - pad);
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
 export function createToolbox({ container, onCopy, onToast }) {
   if (!container) return null;
+  const TAB_ORDER = ['json', 'token', 'regex', 'color', 'codec'];
   let activeTool = 'json';
+  const toolState = {
+    json: {
+      input: '{"studio":"VIBE.KB","stack":["Cloudflare","ES Modules","Canvas"],"ready":true}',
+      indent: 2
+    },
+    token: {
+      input: '请帮我把这份前端架构设计重构为零依赖 ES Modules，并补充单元测试与明暗主题切换。'
+    },
+    regex: {
+      pattern: '\\{\\{([^{}]+)\\}\\}',
+      flags: 'g',
+      sample: '项目：{{项目名}}，技术栈：{{技术栈}}，目标：{{核心目标}}。'
+    },
+    color: {
+      hex: '#f59e0b'
+    },
+    codec: {
+      input: '',
+      output: ''
+    }
+  };
+
+  function copySafe(text, okMsg) {
+    if (!text) {
+      onToast?.('当前没有可复制的内容');
+      return;
+    }
+    onCopy?.(text, okMsg);
+  }
 
   function render() {
     container.innerHTML = `
-      <div class="tb-tabs">
-        <button type="button" class="chip${activeTool === 'json' ? ' active' : ''}" data-tb-tab="json">JSON 格式化</button>
-        <button type="button" class="chip${activeTool === 'token' ? ' active' : ''}" data-tb-tab="token">Token & 成本估算</button>
-        <button type="button" class="chip${activeTool === 'regex' ? ' active' : ''}" data-tb-tab="regex">正则实验室</button>
-        <button type="button" class="chip${activeTool === 'color' ? ' active' : ''}" data-tb-tab="color">配色对比度</button>
-        <button type="button" class="chip${activeTool === 'codec' ? ' active' : ''}" data-tb-tab="codec">Base64 / URL / UUID</button>
+      <div class="tb-tabs" role="tablist" aria-label="开发者工具箱">
+        <button type="button" class="chip${activeTool === 'json' ? ' active' : ''}" role="tab" aria-selected="${activeTool === 'json'}" data-tb-tab="json">JSON 格式化</button>
+        <button type="button" class="chip${activeTool === 'token' ? ' active' : ''}" role="tab" aria-selected="${activeTool === 'token'}" data-tb-tab="token">Token & 成本估算</button>
+        <button type="button" class="chip${activeTool === 'regex' ? ' active' : ''}" role="tab" aria-selected="${activeTool === 'regex'}" data-tb-tab="regex">正则实验室</button>
+        <button type="button" class="chip${activeTool === 'color' ? ' active' : ''}" role="tab" aria-selected="${activeTool === 'color'}" data-tb-tab="color">配色对比度</button>
+        <button type="button" class="chip${activeTool === 'codec' ? ' active' : ''}" role="tab" aria-selected="${activeTool === 'codec'}" data-tb-tab="codec">Base64 / URL / UUID</button>
       </div>
       <div class="tb-stage" id="tb-stage"></div>
     `;
@@ -110,7 +171,7 @@ export function createToolbox({ container, onCopy, onToast }) {
         <div class="tb-split">
           <div class="tb-pane">
             <div class="tb-bar"><span>INPUT JSON</span><div class="tb-bar-btns"><button type="button" class="text-toggle" id="tb-json-fmt">格式化</button><button type="button" class="text-toggle" id="tb-json-min">压缩</button></div></div>
-            <textarea id="tb-json-in" class="tb-textarea" spellcheck="false">{"studio":"VIBE.KB","stack":["Cloudflare","ES Modules","Canvas"],"ready":true}</textarea>
+            <textarea id="tb-json-in" class="tb-textarea" spellcheck="false">${escapeHtml(toolState.json.input)}</textarea>
           </div>
           <div class="tb-pane">
             <div class="tb-bar"><span id="tb-json-status">VALID JSON</span><button type="button" class="text-toggle" id="tb-json-copy">复制结果</button></div>
@@ -120,8 +181,12 @@ export function createToolbox({ container, onCopy, onToast }) {
       const input = stage.querySelector('#tb-json-in');
       const out = stage.querySelector('#tb-json-out');
       const st = stage.querySelector('#tb-json-status');
-      const run = (indent = 2) => {
+      let lastOk = false;
+      const run = (indent = toolState.json.indent) => {
+        toolState.json.input = input.value;
+        toolState.json.indent = indent;
         const res = formatJsonSafe(input.value, indent);
+        lastOk = res.ok;
         if (res.ok) {
           out.textContent = res.output;
           st.textContent = `VALID JSON · ${res.output.length} 字符`;
@@ -132,11 +197,17 @@ export function createToolbox({ container, onCopy, onToast }) {
           st.classList.add('tb-err');
         }
       };
-      input.addEventListener('input', () => run(2));
+      input.addEventListener('input', () => run(toolState.json.indent));
       stage.querySelector('#tb-json-fmt').addEventListener('click', () => run(2));
       stage.querySelector('#tb-json-min').addEventListener('click', () => run(0));
-      stage.querySelector('#tb-json-copy').addEventListener('click', () => onCopy(out.textContent, '已复制 JSON'));
-      run(2);
+      stage.querySelector('#tb-json-copy').addEventListener('click', () => {
+        if (!lastOk) {
+          onToast?.('JSON 存在语法错误，请修正后再复制');
+          return;
+        }
+        copySafe(out.textContent, '已复制 JSON');
+      });
+      run(toolState.json.indent);
       return;
     }
 
@@ -145,7 +216,7 @@ export function createToolbox({ container, onCopy, onToast }) {
         <div class="tb-split">
           <div class="tb-pane">
             <div class="tb-bar"><span>PROMPT / CODE INPUT</span><button type="button" class="text-toggle" id="tb-tok-clear">清空</button></div>
-            <textarea id="tb-tok-in" class="tb-textarea" placeholder="粘贴任意 Prompt、文章或代码，实时估算 Token 与主流模型调用成本...">请帮我把这份前端架构设计重构为零依赖 ES Modules，并补充单元测试与明暗主题切换。</textarea>
+            <textarea id="tb-tok-in" class="tb-textarea" placeholder="粘贴任意 Prompt、文章或代码，实时估算 Token 与主流模型调用成本...">${escapeHtml(toolState.token.input)}</textarea>
           </div>
           <div class="tb-pane tb-pad">
             <div class="tb-metrics" id="tb-tok-metrics"></div>
@@ -154,6 +225,7 @@ export function createToolbox({ container, onCopy, onToast }) {
         </div>`;
       const input = stage.querySelector('#tb-tok-in');
       const update = () => {
+        toolState.token.input = input.value;
         const r = estimateTokens(input.value);
         stage.querySelector('#tb-tok-metrics').innerHTML = `
           <div class="tb-stat"><span>估算 Tokens</span><strong>${r.tokens.toLocaleString()}</strong></div>
@@ -164,7 +236,7 @@ export function createToolbox({ container, onCopy, onToast }) {
         ).join('');
       };
       input.addEventListener('input', update);
-      stage.querySelector('#tb-tok-clear').addEventListener('click', () => { input.value = ''; update(); });
+      stage.querySelector('#tb-tok-clear').addEventListener('click', () => { input.value = ''; update(); input.focus(); });
       update();
       return;
     }
@@ -172,14 +244,14 @@ export function createToolbox({ container, onCopy, onToast }) {
     if (activeTool === 'regex') {
       stage.innerHTML = `
         <div class="tb-rx-bar">
-          <input type="text" id="tb-rx-pat" value="\\{\\{([^{}]+)\\}\\}" placeholder="输入正则表达式...">
-          <input type="text" id="tb-rx-flags" value="g" class="tb-rx-flags" placeholder="flags">
-          <span class="mono-dim" id="tb-rx-count">0 匹配</span>
+          <input type="text" id="tb-rx-pat" value="${escapeHtml(toolState.regex.pattern)}" placeholder="输入正则表达式...">
+          <input type="text" id="tb-rx-flags" value="${escapeHtml(toolState.regex.flags)}" class="tb-rx-flags" placeholder="flags" aria-label="正则标志">
+          <span class="mono-dim" id="tb-rx-count" aria-live="polite">0 匹配</span>
         </div>
         <div class="tb-split">
           <div class="tb-pane">
             <div class="tb-bar"><span>TEST STRING</span></div>
-            <textarea id="tb-rx-sample" class="tb-textarea" spellcheck="false">项目：{{项目名}}，技术栈：{{技术栈}}，目标：{{核心目标}}。</textarea>
+            <textarea id="tb-rx-sample" class="tb-textarea" spellcheck="false">${escapeHtml(toolState.regex.sample)}</textarea>
           </div>
           <div class="tb-pane">
             <div class="tb-bar"><span>MATCH HIGHLIGHT</span></div>
@@ -192,13 +264,18 @@ export function createToolbox({ container, onCopy, onToast }) {
       const out = stage.querySelector('#tb-rx-out');
       const cnt = stage.querySelector('#tb-rx-count');
       const run = () => {
+        toolState.regex.pattern = pat.value;
+        toolState.regex.flags = flg.value;
+        toolState.regex.sample = smp.value;
         const res = testRegexSafe(pat.value, flg.value, smp.value);
         if (res.ok) {
           out.innerHTML = res.highlighted;
           cnt.textContent = `${res.matches.length} 处匹配`;
+          cnt.classList.remove('tb-err');
         } else {
           out.textContent = `Regex Error: ${res.error}`;
           cnt.textContent = '语法错误';
+          cnt.classList.add('tb-err');
         }
       };
       [pat, flg, smp].forEach(el => el.addEventListener('input', run));
@@ -207,11 +284,12 @@ export function createToolbox({ container, onCopy, onToast }) {
     }
 
     if (activeTool === 'color') {
+      const initHex = normalizeHex(toolState.color.hex) || '#f59e0b';
       stage.innerHTML = `
         <div class="tb-color-grid">
           <div class="tb-color-ctrl">
-            <input type="color" id="tb-color-picker" value="#f59e0b">
-            <input type="text" id="tb-color-hex" value="#f59e0b" maxlength="7">
+            <input type="color" id="tb-color-picker" value="${escapeHtml(initHex)}" aria-label="选择颜色">
+            <input type="text" id="tb-color-hex" value="${escapeHtml(initHex)}" maxlength="7" aria-label="HEX 色值">
             <button type="button" class="btn-subtle" id="tb-color-copy">复制 HEX</button>
           </div>
           <div class="tb-color-cards" id="tb-color-cards"></div>
@@ -219,30 +297,49 @@ export function createToolbox({ container, onCopy, onToast }) {
       const picker = stage.querySelector('#tb-color-picker');
       const hexIn = stage.querySelector('#tb-color-hex');
       const cards = stage.querySelector('#tb-color-cards');
-      const update = (hex) => {
-        const rgb = hexToRgb(hex);
-        if (!rgb) return;
-        const onDark = contrastRatio(hex, '#0b0c0e');
-        const onLight = contrastRatio(hex, '#ffffff');
+      const update = (rawHex) => {
+        const norm = normalizeHex(rawHex);
+        if (!norm) return;
+        toolState.color.hex = norm;
+        const rgb = hexToRgb(norm);
+        const onDark = contrastRatio(norm, '#0b0c0e');
+        const onLight = contrastRatio(norm, '#ffffff');
+        const swatchFg = pickReadableTextColor(norm);
         const badge = (r) => r >= 7 ? 'AAA ✓' : (r >= 4.5 ? 'AA ✓' : '低对比度');
         cards.innerHTML = `
-          <div class="tb-swatch" style="background:#0b0c0e;color:${escapeHtml(hex)}">
+          <div class="tb-swatch" style="background:#0b0c0e;color:${escapeHtml(norm)}">
             <strong>深色背景 #0B0C0E</strong>
             <span>对比度 ${onDark}:1 · ${badge(onDark)}</span>
           </div>
-          <div class="tb-swatch" style="background:#ffffff;color:${escapeHtml(hex)}">
+          <div class="tb-swatch" style="background:#ffffff;color:${escapeHtml(norm)}">
             <strong>浅色背景 #FFFFFF</strong>
             <span>对比度 ${onLight}:1 · ${badge(onLight)}</span>
           </div>
-          <div class="tb-swatch" style="background:${escapeHtml(hex)};color:#0b0c0e">
+          <div class="tb-swatch" style="background:${escapeHtml(norm)};color:${swatchFg}">
             <strong>RGB(${rgb.r}, ${rgb.g}, ${rgb.b})</strong>
-            <span>HEX ${escapeHtml(hex.toUpperCase())}</span>
+            <span>HEX ${escapeHtml(norm.toUpperCase())}</span>
           </div>`;
       };
-      picker.addEventListener('input', () => { hexIn.value = picker.value; update(picker.value); });
-      hexIn.addEventListener('input', () => { if (hexToRgb(hexIn.value)) { picker.value = hexIn.value; update(hexIn.value); } });
-      stage.querySelector('#tb-color-copy').addEventListener('click', () => onCopy(hexIn.value.toUpperCase(), '已复制色值'));
-      update('#f59e0b');
+      picker.addEventListener('input', () => {
+        hexIn.value = picker.value;
+        update(picker.value);
+      });
+      hexIn.addEventListener('input', () => {
+        const norm = normalizeHex(hexIn.value);
+        if (norm) {
+          picker.value = norm;
+          update(norm);
+        }
+      });
+      hexIn.addEventListener('blur', () => {
+        const norm = normalizeHex(hexIn.value);
+        hexIn.value = norm || toolState.color.hex;
+      });
+      stage.querySelector('#tb-color-copy').addEventListener('click', () => {
+        const norm = normalizeHex(hexIn.value) || toolState.color.hex;
+        copySafe(norm.toUpperCase(), '已复制色值');
+      });
+      update(initHex);
       return;
     }
 
@@ -257,34 +354,45 @@ export function createToolbox({ container, onCopy, onToast }) {
       </div>
       <div class="tb-split">
         <div class="tb-pane">
-          <div class="tb-bar"><span>INPUT</span></div>
-          <textarea id="tb-codec-in" class="tb-textarea" placeholder="输入文本..."></textarea>
+          <div class="tb-bar"><span>INPUT</span><button type="button" class="text-toggle" id="tb-codec-swap">输出→输入</button></div>
+          <textarea id="tb-codec-in" class="tb-textarea" placeholder="输入文本...">${escapeHtml(toolState.codec.input)}</textarea>
         </div>
         <div class="tb-pane">
           <div class="tb-bar"><span>OUTPUT</span><button type="button" class="text-toggle" id="tb-codec-copy">复制结果</button></div>
-          <pre id="tb-codec-out" class="tb-pre"></pre>
+          <pre id="tb-codec-out" class="tb-pre">${escapeHtml(toolState.codec.output)}</pre>
         </div>
       </div>`;
     const cin = stage.querySelector('#tb-codec-in');
     const cout = stage.querySelector('#tb-codec-out');
+    const setOut = (val) => {
+      toolState.codec.output = val;
+      cout.textContent = val;
+    };
+    cin.addEventListener('input', () => { toolState.codec.input = cin.value; });
     stage.querySelector('#tb-b64-enc').addEventListener('click', () => {
-      try { cout.textContent = btoa(unescape(encodeURIComponent(cin.value))); } catch (e) { cout.textContent = e.message; }
+      try { setOut(encodeBase64Utf8(cin.value)); } catch (e) { setOut(e.message); }
     });
     stage.querySelector('#tb-b64-dec').addEventListener('click', () => {
-      try { cout.textContent = decodeURIComponent(escape(atob(cin.value.trim()))); } catch (e) { cout.textContent = 'Base64 解码失败'; }
+      try { setOut(decodeBase64Utf8(cin.value)); } catch { setOut('Base64 解码失败'); }
     });
-    stage.querySelector('#tb-url-enc').addEventListener('click', () => { cout.textContent = encodeURIComponent(cin.value); });
+    stage.querySelector('#tb-url-enc').addEventListener('click', () => { setOut(encodeURIComponent(cin.value)); });
     stage.querySelector('#tb-url-dec').addEventListener('click', () => {
-      try { cout.textContent = decodeURIComponent(cin.value); } catch { cout.textContent = 'URL 解码失败'; }
+      try { setOut(decodeURIComponent(cin.value)); } catch { setOut('URL 解码失败'); }
     });
     stage.querySelector('#tb-uuid-gen').addEventListener('click', () => {
       const id = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
         const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
       }));
-      cout.textContent = id;
-      onToast && onToast('已生成新的 UUID v4');
+      setOut(id);
+      onToast?.('已生成新的 UUID v4');
     });
-    stage.querySelector('#tb-codec-copy').addEventListener('click', () => onCopy(cout.textContent, '已复制输出结果'));
+    stage.querySelector('#tb-codec-swap').addEventListener('click', () => {
+      if (!cout.textContent) return;
+      cin.value = cout.textContent;
+      toolState.codec.input = cin.value;
+      cin.focus();
+    });
+    stage.querySelector('#tb-codec-copy').addEventListener('click', () => copySafe(cout.textContent, '已复制输出结果'));
   }
 
   container.addEventListener('click', (e) => {
@@ -292,6 +400,24 @@ export function createToolbox({ container, onCopy, onToast }) {
     if (tab) {
       activeTool = tab.getAttribute('data-tb-tab');
       render();
+    }
+  });
+
+  container.addEventListener('keydown', (e) => {
+    const tab = e.target.closest('[data-tb-tab]');
+    if (!tab) return;
+    const idx = TAB_ORDER.indexOf(tab.getAttribute('data-tb-tab'));
+    if (idx < 0) return;
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % TAB_ORDER.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = TAB_ORDER.length - 1;
+    if (nextIdx >= 0) {
+      e.preventDefault();
+      activeTool = TAB_ORDER[nextIdx];
+      render();
+      container.querySelector(`[data-tb-tab="${activeTool}"]`)?.focus();
     }
   });
 

@@ -4,6 +4,31 @@
 
 import { escapeHtml } from './markdown.js';
 
+export function clampTooltipPosition({
+  sx,
+  sy,
+  canvasWidth,
+  canvasHeight,
+  tooltipWidth = 260,
+  tooltipHeight = 72,
+  pad = 12
+}) {
+  const maxLeft = Math.max(pad, canvasWidth - tooltipWidth - pad);
+  const maxTop = Math.max(pad, canvasHeight - tooltipHeight - pad);
+  const preferLeft = sx + 16 <= maxLeft ? sx + 16 : sx - tooltipWidth - 16;
+  return {
+    left: Math.min(maxLeft, Math.max(pad, preferLeft)),
+    top: Math.min(maxTop, Math.max(pad, sy - 20))
+  };
+}
+
+export function exceededDragThreshold(startX, startY, curX, curY, pointerType = 'mouse') {
+  const threshold = pointerType === 'touch' || pointerType === 'pen' ? 8 : 5;
+  const dx = curX - startX;
+  const dy = curY - startY;
+  return dx * dx + dy * dy >= threshold * threshold;
+}
+
 export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
   const ctx = canvas.getContext('2d');
   let nodes = [];
@@ -11,14 +36,22 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
   let filterKind = 'all';
   let searchQuery = '';
   let hoverNode = null;
+  let focusedNode = null;
   let dragNode = null;
   let isPanning = false;
   let panStart = { x: 0, y: 0 };
+  let pointerDownPos = { x: 0, y: 0, type: 'mouse' };
   let dragMoved = false;
   let rafId = 0;
 
   // Camera transform
   let cam = { x: 0, y: 0, zoom: 1 };
+
+  if (!canvas.hasAttribute('tabindex')) canvas.setAttribute('tabindex', '0');
+  if (!canvas.hasAttribute('role')) canvas.setAttribute('role', 'application');
+  if (!canvas.hasAttribute('aria-label')) {
+    canvas.setAttribute('aria-label', '知识图谱交互画布：方向键切换节点，回车打开，加减号缩放，0 重置');
+  }
 
   const getAccent = () =>
     getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f59e0b';
@@ -29,6 +62,38 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
       x: (sx - rect.width / 2 - cam.x) / cam.zoom + rect.width / 2,
       y: (sy - rect.height / 2 - cam.y) / cam.zoom + rect.height / 2
     };
+  }
+
+  function worldToScreen(wx, wy) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      sx: (wx - rect.width / 2) * cam.zoom + rect.width / 2 + cam.x,
+      sy: (wy - rect.height / 2) * cam.zoom + rect.height / 2 + cam.y
+    };
+  }
+
+  function ensureRunning() {
+    if (!rafId) step();
+  }
+
+  function showTooltipFor(node, sx, sy) {
+    if (!tooltip) return;
+    if (node && node.item) {
+      tooltip.hidden = false;
+      tooltip.innerHTML = `<strong>${escapeHtml(node.title)}</strong><span>${escapeHtml(node.desc || '点击节点打开阅读')}</span>`;
+      const pos = clampTooltipPosition({
+        sx,
+        sy,
+        canvasWidth: canvas.clientWidth || 320,
+        canvasHeight: canvas.clientHeight || 320,
+        tooltipWidth: tooltip.offsetWidth || 260,
+        tooltipHeight: tooltip.offsetHeight || 72
+      });
+      tooltip.style.left = `${pos.left}px`;
+      tooltip.style.top = `${pos.top}px`;
+    } else {
+      tooltip.hidden = true;
+    }
   }
 
   function build(items) {
@@ -99,19 +164,24 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
 
   function resetCamera() {
     cam = { x: 0, y: 0, zoom: 1 };
+    ensureRunning();
   }
 
   function zoomBy(factor) {
     cam.zoom = Math.max(0.55, Math.min(2.2, cam.zoom * factor));
+    ensureRunning();
   }
 
   function setFilter(kind, items) {
     filterKind = kind;
+    focusedNode = null;
     build(items);
+    ensureRunning();
   }
 
   function setSearch(q) {
     searchQuery = (q || '').trim().toLowerCase();
+    ensureRunning();
   }
 
   function isMatch(node) {
@@ -120,147 +190,179 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
   }
 
   function step() {
+    if (typeof document !== 'undefined' && document.hidden) {
+      rafId = 0;
+      return;
+    }
     const rect = canvas.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const tw = Math.floor(rect.width * dpr);
-      const th = Math.floor(rect.height * dpr);
-      if (canvas.width !== tw || canvas.height !== th) {
-        canvas.width = tw;
-        canvas.height = th;
-      }
+    if (rect.width <= 0 || rect.height <= 0) {
+      rafId = 0;
+      return;
+    }
 
-      const w = rect.width;
-      const h = rect.height;
-      if (nodes.length) {
-        nodes[0].x = w / 2;
-        nodes[0].y = h / 2;
-      }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const tw = Math.floor(rect.width * dpr);
+    const th = Math.floor(rect.height * dpr);
+    if (canvas.width !== tw || canvas.height !== th) {
+      canvas.width = tw;
+      canvas.height = th;
+    }
 
-      // Physics
-      for (let i = 1; i < nodes.length; i++) {
-        const n = nodes[i];
-        if (dragNode === n) continue;
-        n.vx += (w / 2 - n.x) * 0.00085;
-        n.vy += (h / 2 - n.y) * 0.00085;
-        for (let j = 0; j < nodes.length; j++) {
-          if (i === j) continue;
-          const o = nodes[j];
-          const dx = n.x - o.x;
-          const dy = n.y - o.y;
-          const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-          const minD = j === 0 ? 124 : 94;
-          if (dist < minD) {
-            const f = (minD - dist) * 0.024;
-            n.vx += (dx / dist) * f;
-            n.vy += (dy / dist) * f;
-          }
+    const w = rect.width;
+    const h = rect.height;
+    if (nodes.length) {
+      nodes[0].x = w / 2;
+      nodes[0].y = h / 2;
+    }
+
+    // Physics
+    for (let i = 1; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (dragNode === n) continue;
+      n.vx += (w / 2 - n.x) * 0.00085;
+      n.vy += (h / 2 - n.y) * 0.00085;
+      for (let j = 0; j < nodes.length; j++) {
+        if (i === j) continue;
+        const o = nodes[j];
+        const dx = n.x - o.x;
+        const dy = n.y - o.y;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        const minD = j === 0 ? 124 : 94;
+        if (dist < minD) {
+          const f = (minD - dist) * 0.024;
+          n.vx += (dx / dist) * f;
+          n.vy += (dy / dist) * f;
         }
       }
+    }
 
-      for (let e = 0; e < edges.length; e++) {
-        const a = nodes[edges[e].a];
-        const b = nodes[edges[e].b];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-        const targetLen = edges[e].a === 0 ? Math.min(w, h) * 0.36 : 138;
-        const sf = (dist - targetLen) * 0.002 * edges[e].strength;
-        if (!a.fixed && dragNode !== a) { a.vx += (dx / dist) * sf; a.vy += (dy / dist) * sf; }
-        if (!b.fixed && dragNode !== b) { b.vx -= (dx / dist) * sf; b.vy -= (dy / dist) * sf; }
-      }
+    for (let e = 0; e < edges.length; e++) {
+      const a = nodes[edges[e].a];
+      const b = nodes[edges[e].b];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const targetLen = edges[e].a === 0 ? Math.min(w, h) * 0.36 : 138;
+      const sf = (dist - targetLen) * 0.002 * edges[e].strength;
+      if (!a.fixed && dragNode !== a) { a.vx += (dx / dist) * sf; a.vy += (dy / dist) * sf; }
+      if (!b.fixed && dragNode !== b) { b.vx -= (dx / dist) * sf; b.vy -= (dy / dist) * sf; }
+    }
 
-      for (let k = 1; k < nodes.length; k++) {
-        const nd = nodes[k];
-        if (dragNode === nd) continue;
-        nd.vx *= 0.86;
-        nd.vy *= 0.86;
-        nd.x += nd.vx;
-        nd.y += nd.vy;
-      }
+    for (let k = 1; k < nodes.length; k++) {
+      const nd = nodes[k];
+      if (dragNode === nd) continue;
+      nd.vx *= 0.86;
+      nd.vy *= 0.86;
+      nd.x += nd.vx;
+      nd.y += nd.vy;
+    }
 
-      // Render
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
+    // Render
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
 
-      ctx.save();
-      ctx.translate(w / 2 + cam.x, h / 2 + cam.y);
-      ctx.scale(cam.zoom, cam.zoom);
-      ctx.translate(-w / 2, -h / 2);
+    ctx.save();
+    ctx.translate(w / 2 + cam.x, h / 2 + cam.y);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-w / 2, -h / 2);
 
-      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-      const accent = getAccent();
-      const colorMap = {
-        hub: accent,
-        skill: accent,
-        tool: '#38bdf8',
-        note: '#10b981',
-        project: '#a78bfa'
-      };
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const accent = getAccent();
+    const colorMap = {
+      hub: accent,
+      skill: accent,
+      tool: '#38bdf8',
+      note: '#10b981',
+      project: '#a78bfa'
+    };
 
-      // Subtle concentric orbit guide rings
-      ctx.strokeStyle = isLight ? 'rgba(20, 22, 26, 0.045)' : 'rgba(255, 255, 255, 0.035)';
-      ctx.lineWidth = 1;
-      [0.24, 0.39].forEach(r => {
-        ctx.beginPath();
-        ctx.arc(w / 2, h / 2, Math.min(w, h) * r, 0, Math.PI * 2);
-        ctx.stroke();
-      });
-
-      // Edges
+    const activeNode = hoverNode || focusedNode;
+    const neighborSet = activeNode ? new Set([activeNode]) : null;
+    if (neighborSet) {
       for (let ei = 0; ei < edges.length; ei++) {
         const ea = nodes[edges[ei].a];
         const eb = nodes[edges[ei].b];
-        const hi = hoverNode && (ea === hoverNode || eb === hoverNode);
-        const dim = searchQuery && (!isMatch(ea) || !isMatch(eb));
+        if (ea === activeNode) neighborSet.add(eb);
+        else if (eb === activeNode) neighborSet.add(ea);
+      }
+    }
+
+    // Subtle concentric orbit guide rings
+    ctx.strokeStyle = isLight ? 'rgba(20, 22, 26, 0.045)' : 'rgba(255, 255, 255, 0.035)';
+    ctx.lineWidth = 1;
+    [0.24, 0.39].forEach(r => {
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, Math.min(w, h) * r, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // Edges
+    for (let ei = 0; ei < edges.length; ei++) {
+      const ea = nodes[edges[ei].a];
+      const eb = nodes[edges[ei].b];
+      const hi = activeNode && (ea === activeNode || eb === activeNode);
+      const dim = (searchQuery && (!isMatch(ea) || !isMatch(eb))) || (activeNode && !hi);
+      ctx.beginPath();
+      ctx.moveTo(ea.x, ea.y);
+      ctx.lineTo(eb.x, eb.y);
+      ctx.strokeStyle = hi
+        ? accent
+        : (isLight ? `rgba(20, 22, 26, ${dim ? 0.035 : 0.1})` : `rgba(255, 255, 255, ${dim ? 0.03 : 0.09})`);
+      ctx.lineWidth = hi ? 1.7 : 1;
+      ctx.stroke();
+    }
+
+    // Nodes
+    for (let ni = 0; ni < nodes.length; ni++) {
+      const node = nodes[ni];
+      const col = colorMap[node.kind] || accent;
+      const active = activeNode === node;
+      const matched = isMatch(node);
+      const inNeighborhood = !neighborSet || neighborSet.has(node);
+      const baseAlpha = !matched ? 0.18 : (inNeighborhood ? 1 : 0.42);
+
+      if (active || node.kind === 'hub' || (searchQuery && matched)) {
+        ctx.save();
+        ctx.globalAlpha = active ? 0.24 : 0.14;
         ctx.beginPath();
-        ctx.moveTo(ea.x, ea.y);
-        ctx.lineTo(eb.x, eb.y);
-        ctx.strokeStyle = hi
-          ? accent
-          : (isLight ? `rgba(20, 22, 26, ${dim ? 0.03 : 0.1})` : `rgba(255, 255, 255, ${dim ? 0.025 : 0.09})`);
-        ctx.lineWidth = hi ? 1.7 : 1;
+        ctx.arc(node.x, node.y, node.r + (active ? 9 : 8), 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.globalAlpha = baseAlpha;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, active ? node.r + 2.2 : node.r, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+
+      if (active) {
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.r + 4.5, 0, Math.PI * 2);
+        ctx.strokeStyle = isLight ? '#14161a' : '#ffffff';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
       }
 
-      // Nodes
-      for (let ni = 0; ni < nodes.length; ni++) {
-        const node = nodes[ni];
-        const col = colorMap[node.kind] || accent;
-        const active = hoverNode === node;
-        const matched = isMatch(node);
-        ctx.globalAlpha = matched ? 1 : 0.2;
-
-        if (active || node.kind === 'hub' || (searchQuery && matched)) {
-          ctx.beginPath();
-          ctx.arc(node.x, node.y, node.r + 8, 0, Math.PI * 2);
-          ctx.fillStyle = node.kind === 'hub' ? 'rgba(245, 158, 11, 0.14)' : 'rgba(245, 158, 11, 0.22)';
-          ctx.fill();
-        }
-
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, active ? node.r + 2.2 : node.r, 0, Math.PI * 2);
-        ctx.fillStyle = col;
-        ctx.fill();
-
-        ctx.font = node.kind === 'hub'
-          ? '700 11px "JetBrains Mono", monospace'
-          : '500 11.5px "Noto Sans SC", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = isLight ? '#14161a' : '#e5e7eb';
-        const shortTitle = node.title.length > 14 ? node.title.slice(0, 13) + '…' : node.title;
-        ctx.fillText(shortTitle, node.x, node.y + node.r + 16);
-      }
-
-      ctx.globalAlpha = 1;
-      ctx.restore();
+      ctx.font = node.kind === 'hub'
+        ? '700 11px "JetBrains Mono", monospace'
+        : '500 11.5px "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isLight ? '#14161a' : '#e5e7eb';
+      const shortTitle = node.title.length > 14 ? node.title.slice(0, 13) + '…' : node.title;
+      ctx.fillText(shortTitle, node.x, node.y + node.r + 16);
     }
+
+    ctx.globalAlpha = 1;
+    ctx.restore();
 
     rafId = requestAnimationFrame(step);
   }
 
   function start() {
     if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
     step();
   }
 
@@ -273,7 +375,7 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
       const n = nodes[i];
       const dx = pt.x - n.x;
       const dy = pt.y - n.y;
-      if (dx * dx + dy * dy <= (n.r + 9) * (n.r + 9)) {
+      if (dx * dx + dy * dy <= (n.r + 10) * (n.r + 10)) {
         return { node: n, sx, sy, world: pt };
       }
     }
@@ -283,13 +385,15 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
   function stopPointerInteraction() {
     dragNode = null;
     isPanning = false;
-    if (tooltip) tooltip.hidden = true;
+    if (tooltip && !focusedNode) tooltip.hidden = true;
   }
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    ensureRunning();
     const hit = hitNode(e.clientX, e.clientY);
     dragMoved = false;
+    pointerDownPos = { x: e.clientX, y: e.clientY, type: e.pointerType || 'mouse' };
     if (hit.node && !hit.node.fixed) {
       dragNode = hit.node;
       canvas.setPointerCapture(e.pointerId);
@@ -302,30 +406,25 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
 
   canvas.addEventListener('pointermove', (e) => {
     const hit = hitNode(e.clientX, e.clientY);
-    if (dragNode) {
-      dragNode.x = hit.world.x;
-      dragNode.y = hit.world.y;
-      dragNode.vx = 0;
-      dragNode.vy = 0;
-      dragMoved = true;
-    } else if (isPanning) {
-      cam.x = e.clientX - panStart.x;
-      cam.y = e.clientY - panStart.y;
-      dragMoved = true;
-    }
-    hoverNode = hit.node;
-    canvas.style.cursor = hit.node ? 'pointer' : (isPanning ? 'grabbing' : 'grab');
-
-    if (tooltip) {
-      if (hit.node && hit.node.item) {
-        tooltip.hidden = false;
-        tooltip.innerHTML = `<strong>${escapeHtml(hit.node.title)}</strong><span>${escapeHtml(hit.node.desc || '点击节点打开阅读')}</span>`;
-        tooltip.style.left = `${Math.min(canvas.clientWidth - 270, Math.max(12, hit.sx + 16))}px`;
-        tooltip.style.top = `${Math.max(12, hit.sy - 20)}px`;
-      } else {
-        tooltip.hidden = true;
+    if (dragNode || isPanning) {
+      if (!dragMoved && exceededDragThreshold(pointerDownPos.x, pointerDownPos.y, e.clientX, e.clientY, pointerDownPos.type)) {
+        dragMoved = true;
+      }
+      if (dragMoved) {
+        if (dragNode) {
+          dragNode.x = hit.world.x;
+          dragNode.y = hit.world.y;
+          dragNode.vx = 0;
+          dragNode.vy = 0;
+        } else if (isPanning) {
+          cam.x = e.clientX - panStart.x;
+          cam.y = e.clientY - panStart.y;
+        }
       }
     }
+    hoverNode = hit.node;
+    canvas.style.cursor = hit.node ? 'pointer' : (isPanning && dragMoved ? 'grabbing' : 'grab');
+    showTooltipFor(hit.node, hit.sx, hit.sy);
   });
 
   canvas.addEventListener('pointerup', (e) => {
@@ -352,6 +451,66 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
     e.preventDefault();
     zoomBy(e.deltaY < 0 ? 1.1 : 0.91);
   }, { passive: false });
+
+  canvas.addEventListener('keydown', (e) => {
+    const selectable = nodes.filter(n => n.item && isMatch(n));
+    if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      zoomBy(1.15);
+      return;
+    }
+    if (e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      zoomBy(0.86);
+      return;
+    }
+    if (e.key === '0') {
+      e.preventDefault();
+      resetCamera();
+      return;
+    }
+    if (!selectable.length) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const idx = selectable.indexOf(focusedNode);
+      focusedNode = selectable[(idx + 1) % selectable.length];
+      const pos = worldToScreen(focusedNode.x, focusedNode.y);
+      showTooltipFor(focusedNode, pos.sx, pos.sy);
+      ensureRunning();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const idx = selectable.indexOf(focusedNode);
+      focusedNode = selectable[(idx - 1 + selectable.length) % selectable.length];
+      const pos = worldToScreen(focusedNode.x, focusedNode.y);
+      showTooltipFor(focusedNode, pos.sx, pos.sy);
+      ensureRunning();
+    } else if ((e.key === 'Enter' || e.key === ' ') && focusedNode?.item) {
+      e.preventDefault();
+      if (typeof onSelectItem === 'function') onSelectItem(focusedNode.item);
+    } else if (e.key === 'Escape' && focusedNode) {
+      focusedNode = null;
+      if (tooltip) tooltip.hidden = true;
+    }
+  });
+
+  canvas.addEventListener('blur', () => {
+    focusedNode = null;
+    if (!hoverNode && tooltip) tooltip.hidden = true;
+  });
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver((entries) => {
+      const cr = entries[0]?.contentRect;
+      if (cr && cr.width > 0 && cr.height > 0) ensureRunning();
+    });
+    ro.observe(canvas);
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) ensureRunning();
+    });
+  }
 
   return { build, start, resetCamera, zoomBy, setFilter, setSearch };
 }

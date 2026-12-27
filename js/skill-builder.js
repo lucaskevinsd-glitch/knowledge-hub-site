@@ -65,8 +65,33 @@ const RULES_PRESETS = {
   }
 };
 
+export function sanitizeSkillSlug(raw) {
+  const cleaned = String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleaned || 'custom-skill';
+}
+
+export function sanitizeTargetFilename(raw, fallback = 'AGENTS.md') {
+  const cleaned = String(raw || '')
+    .trim()
+    .replace(/[\\/:*?"<>|\s]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleaned || fallback;
+}
+
+export function getStudioFilename(studioMode, spec, rules) {
+  if (studioMode === 'rules') {
+    return sanitizeTargetFilename(rules?.targetFile, 'AGENTS.md');
+  }
+  return `${sanitizeSkillSlug(spec?.slug)}.md`;
+}
+
 export function compileSkillMarkdown(spec) {
-  const slug = String(spec.slug || 'custom-skill').trim().toLowerCase().replace(/[^a-z0-9-_]+/g, '-');
+  const rawSlug = String(spec.slug || 'custom-skill').trim().toLowerCase().replace(/[^a-z0-9-_]+/g, '-');
+  const slug = rawSlug.replace(/-+/g, '') ? rawSlug : 'custom-skill';
   const title = String(spec.title || 'Untitled Skill').trim();
   const desc = String(spec.description || '').trim();
   const triggers = String(spec.triggers || '').trim();
@@ -133,8 +158,9 @@ export function compileProjectRules(rules) {
 export function createSkillForger({ container, onCopy, onDownload, onPublishSkill, onToast }) {
   if (!container) return null;
   let studioMode = 'skill'; // 'skill' | 'rules'
-  let spec = { ...DEFAULT_SPEC };
-  let rules = { ...RULES_PRESETS.workers };
+  let activePreset = 'workers';
+  let spec = { ...DEFAULT_SPEC, steps: [...DEFAULT_SPEC.steps], antiPatterns: [...DEFAULT_SPEC.antiPatterns] };
+  let rules = { ...RULES_PRESETS.workers, conventions: [...RULES_PRESETS.workers.conventions], protectedFiles: [...RULES_PRESETS.workers.protectedFiles] };
   let previewMode = 'raw';
 
   try {
@@ -151,10 +177,15 @@ export function createSkillForger({ container, onCopy, onDownload, onPublishSkil
     return studioMode === 'skill' ? compileSkillMarkdown(spec) : compileProjectRules(rules);
   }
 
+  function getFilename() {
+    return getStudioFilename(studioMode, spec, rules);
+  }
+
   function renderOutput() {
     const outEl = container.querySelector('#sf-output');
     if (!outEl) return;
     const md = getCompiled();
+    const filename = getFilename();
     if (previewMode === 'rendered') {
       outEl.className = 'sf-rendered prose';
       outEl.innerHTML = mdToHtml(md).html;
@@ -164,24 +195,28 @@ export function createSkillForger({ container, onCopy, onDownload, onPublishSkil
     }
     const stat = container.querySelector('#sf-stat');
     if (stat) stat.textContent = `${md.length} 字符 · ${md.split('\n').length} 行`;
+    const fileLabel = container.querySelector('#sf-filename');
+    if (fileLabel) fileLabel.textContent = filename.toUpperCase();
+    const dlBtn = container.querySelector('#sf-download-btn');
+    if (dlBtn) dlBtn.textContent = `下载 ${filename}`;
   }
 
   function render() {
     const isSkill = studioMode === 'skill';
-    const outFilename = isSkill ? `${spec.slug || 'SKILL'}.md` : (rules.targetFile || 'AGENTS.md');
+    const outFilename = getFilename();
 
     container.innerHTML = `
       <div class="sf-mode-tabs">
-        <div class="chip-group">
-          <button type="button" class="chip${isSkill ? ' active' : ''}" data-sf-studio="skill">Agent Skill (SKILL.md)</button>
-          <button type="button" class="chip${!isSkill ? ' active' : ''}" data-sf-studio="rules">项目规则 (AGENTS.md / .cursorrules)</button>
+        <div class="chip-group" role="tablist" aria-label="工坊模式">
+          <button type="button" class="chip${isSkill ? ' active' : ''}" role="tab" aria-selected="${isSkill}" data-sf-studio="skill">Agent Skill (SKILL.md)</button>
+          <button type="button" class="chip${!isSkill ? ' active' : ''}" role="tab" aria-selected="${!isSkill}" data-sf-studio="rules">项目规则 (AGENTS.md / .cursorrules)</button>
         </div>
         ${!isSkill ? `
           <div class="sf-preset-pills">
             <span class="topic-label">快速预设</span>
-            <button type="button" class="topic-pill" data-rules-preset="nextjs">Next.js SaaS</button>
-            <button type="button" class="topic-pill" data-rules-preset="workers">Cloudflare Workers</button>
-            <button type="button" class="topic-pill" data-rules-preset="fastapi">Python FastAPI</button>
+            <button type="button" class="topic-pill${activePreset === 'nextjs' ? ' active' : ''}" aria-pressed="${activePreset === 'nextjs'}" data-rules-preset="nextjs">Next.js SaaS</button>
+            <button type="button" class="topic-pill${activePreset === 'workers' ? ' active' : ''}" aria-pressed="${activePreset === 'workers'}" data-rules-preset="workers">Cloudflare Workers</button>
+            <button type="button" class="topic-pill${activePreset === 'fastapi' ? ' active' : ''}" aria-pressed="${activePreset === 'fastapi'}" data-rules-preset="fastapi">Python FastAPI</button>
           </div>
         ` : ''}
       </div>
@@ -251,15 +286,16 @@ export function createSkillForger({ container, onCopy, onDownload, onPublishSkil
 
         <div class="sf-preview-card">
           <div class="sandbox-bar">
-            <span>${escapeHtml(outFilename.toUpperCase())}</span>
+            <span id="sf-filename">${escapeHtml(outFilename.toUpperCase())}</span>
             <div class="sandbox-bar-right">
-              <span class="mono-dim" id="sf-stat"></span>
-              <button type="button" class="vp-btn${previewMode === 'raw' ? ' active' : ''}" data-sf-mode="raw">源码</button>
-              <button type="button" class="vp-btn${previewMode === 'rendered' ? ' active' : ''}" data-sf-mode="rendered">渲染</button>
+              <span class="mono-dim" id="sf-stat" aria-live="polite"></span>
+              <button type="button" class="vp-btn${previewMode === 'raw' ? ' active' : ''}" aria-pressed="${previewMode === 'raw'}" data-sf-mode="raw">源码</button>
+              <button type="button" class="vp-btn${previewMode === 'rendered' ? ' active' : ''}" aria-pressed="${previewMode === 'rendered'}" data-sf-mode="rendered">渲染</button>
             </div>
           </div>
           <div id="sf-output"></div>
           <div class="sf-actions-bar">
+            <button type="button" class="btn-subtle" id="sf-reset-btn">重置默认</button>
             <button type="button" class="btn-subtle" id="sf-copy-btn">复制全文</button>
             <button type="button" class="btn-subtle" id="sf-download-btn">下载 ${escapeHtml(outFilename)}</button>
             ${isSkill ? '<button type="button" class="btn-white-sm" id="sf-publish-btn">发布到我的 Skills 库</button>' : ''}
@@ -279,10 +315,15 @@ export function createSkillForger({ container, onCopy, onDownload, onPublishSkil
       btn.addEventListener('click', () => {
         const key = btn.getAttribute('data-rules-preset');
         if (RULES_PRESETS[key]) {
-          rules = { ...RULES_PRESETS[key] };
+          activePreset = key;
+          rules = {
+            ...RULES_PRESETS[key],
+            conventions: [...RULES_PRESETS[key].conventions],
+            protectedFiles: [...RULES_PRESETS[key].protectedFiles]
+          };
           saveDraft();
           render();
-          onToast && onToast(`已载入 ${rules.projectName} 规则预设`);
+          onToast?.(`已载入 ${rules.projectName} 规则预设`);
         }
       });
     });
@@ -321,28 +362,54 @@ export function createSkillForger({ container, onCopy, onDownload, onPublishSkil
     container.querySelectorAll('[data-sf-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
         previewMode = btn.getAttribute('data-sf-mode');
-        container.querySelectorAll('[data-sf-mode]').forEach(b => b.classList.toggle('active', b === btn));
+        container.querySelectorAll('[data-sf-mode]').forEach(b => {
+          const active = b === btn;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
         renderOutput();
       });
     });
 
+    container.querySelector('#sf-reset-btn').addEventListener('click', () => {
+      if (studioMode === 'skill') {
+        spec = { ...DEFAULT_SPEC, steps: [...DEFAULT_SPEC.steps], antiPatterns: [...DEFAULT_SPEC.antiPatterns] };
+        saveDraft();
+        render();
+        onToast?.('已恢复默认 Skill 模板');
+      } else {
+        const preset = RULES_PRESETS[activePreset] || RULES_PRESETS.workers;
+        rules = { ...preset, conventions: [...preset.conventions], protectedFiles: [...preset.protectedFiles] };
+        saveDraft();
+        render();
+        onToast?.(`已恢复 ${rules.projectName} 默认规则`);
+      }
+    });
+
     container.querySelector('#sf-copy-btn').addEventListener('click', () => {
-      onCopy && onCopy(getCompiled(), `已复制 ${outFilename} 全文`);
+      const filename = getFilename();
+      onCopy?.(getCompiled(), `已复制 ${filename} 全文`);
     });
 
     container.querySelector('#sf-download-btn').addEventListener('click', () => {
-      onDownload && onDownload(outFilename, getCompiled());
-      onToast && onToast(`已下载 ${outFilename}`);
+      const filename = getFilename();
+      onDownload?.(filename, getCompiled());
+      onToast?.(`已下载 ${filename}`);
     });
 
     container.querySelector('#sf-publish-btn')?.addEventListener('click', () => {
-      if (!spec.title.trim()) return;
-      onPublishSkill && onPublishSkill({
+      const title = spec.title.trim();
+      if (!title) {
+        onToast?.('请先填写 Skill 标题再发布');
+        container.querySelector('#sf-title')?.focus();
+        return;
+      }
+      onPublishSkill?.({
         id: `local-skill-${Date.now()}`,
         label: 'Custom Skill',
-        title: spec.title.trim(),
+        title,
         desc: spec.description.trim() || '自定义锻造的 Agent Skill',
-        tags: [spec.slug || 'skill', 'SKILL.md'],
+        tags: [sanitizeSkillSlug(spec.slug), 'SKILL.md'],
         content: compileSkillMarkdown(spec)
       });
     });
