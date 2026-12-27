@@ -37,6 +37,57 @@ Verify -> Reply [结构化交付]`
   }
 ];
 
+function measureDisplayUnits(str) {
+  let units = 0;
+  for (const ch of String(str || '')) {
+    units += /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 1.75 : 1;
+  }
+  return units;
+}
+
+function truncateDisplay(str, maxUnits) {
+  const s = String(str || '');
+  if (measureDisplayUnits(s) <= maxUnits) return s;
+  let out = '';
+  let units = 0;
+  for (const ch of s) {
+    const w = /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 1.75 : 1;
+    if (units + w > maxUnits - 1.5) break;
+    out += ch;
+    units += w;
+  }
+  return `${out}…`;
+}
+
+export function estimateDiagramBoxWidth(nodes) {
+  if (!Array.isArray(nodes) || !nodes.length) return 166;
+  let maxUnits = 15;
+  for (const n of nodes) {
+    maxUnits = Math.max(
+      maxUnits,
+      measureDisplayUnits(n.label),
+      measureDisplayUnits(n.sub) * 0.84
+    );
+  }
+  return Math.max(166, Math.min(264, Math.ceil(maxUnits * 8.4 + 34)));
+}
+
+export function resolveDiagramSvgForExport(svg, tokens = {}) {
+  const palette = {
+    accent: tokens.accent || '#f59e0b',
+    bgElevated: tokens.bgElevated || '#14171e',
+    textPrimary: tokens.textPrimary || '#eef0f4',
+    textMuted: tokens.textMuted || '#9aa2b1',
+    borderSubtle: tokens.borderSubtle || 'rgba(255,255,255,0.16)'
+  };
+  return String(svg || '')
+    .replace(/var\(--accent,\s*[^)]+\)/g, palette.accent)
+    .replace(/var\(--bg-elevated,\s*[^)]+\)/g, palette.bgElevated)
+    .replace(/var\(--text-primary,\s*[^)]+\)/g, palette.textPrimary)
+    .replace(/var\(--text-muted,\s*[^)]+\)/g, palette.textMuted)
+    .replace(/var\(--border-subtle,\s*[^)]+\)/g, palette.borderSubtle);
+}
+
 export function parseDiagramDsl(dsl) {
   const nodeMap = new Map();
   const edges = [];
@@ -76,7 +127,7 @@ export function parseDiagramDsl(dsl) {
 export function renderDiagramSvg(dsl, dir = 'LR') {
   const { nodes, edges } = parseDiagramDsl(dsl);
   if (!nodes.length) {
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 220"><text x="300" y="110" text-anchor="middle" fill="#64748b" font-family="monospace" font-size="13">输入节点关系，如：A [前端] -> B [后端]</text></svg>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 220"><text x="300" y="110" text-anchor="middle" fill="var(--text-muted, #64748b)" font-family="monospace" font-size="13">输入节点关系，如：A [前端] -> B [后端]</text></svg>';
   }
 
   // Assign topological layers via BFS
@@ -101,8 +152,9 @@ export function renderDiagramSvg(dsl, dir = 'LR') {
     const cur = queue.shift();
     const curL = layer.get(cur) || 0;
     for (const nxt of (adj.get(cur) || [])) {
+      if (nxt === cur) continue;
       if (!layer.has(nxt) || layer.get(nxt) < curL + 1) {
-        layer.set(nxt, Math.min(curL + 1, nodes.length));
+        layer.set(nxt, Math.min(curL + 1, nodes.length - 1));
         queue.push(nxt);
       }
     }
@@ -116,29 +168,41 @@ export function renderDiagramSvg(dsl, dir = 'LR') {
     groups.get(l).push(n);
   });
 
-  const boxW = 166;
+  const boxW = estimateDiagramBoxWidth(nodes);
   const boxH = 58;
   const gapX = dir === 'LR' ? 68 : 34;
   const gapY = dir === 'LR' ? 30 : 58;
-  const pad = 36;
+  const hasBackEdge = edges.some(e => (layer.get(e.from) ?? 0) >= (layer.get(e.to) ?? 0));
+  const padX = hasBackEdge && dir === 'TD' ? 56 : 36;
+  const padY = hasBackEdge && dir === 'LR' ? 56 : 36;
+
+  const layerKeys = Array.from(groups.keys()).sort((a, b) => a - b);
+  const maxGroupSize = Math.max(1, ...layerKeys.map(k => groups.get(k).length));
+  const maxCrossSpan = dir === 'LR'
+    ? maxGroupSize * boxH + (maxGroupSize - 1) * gapY
+    : maxGroupSize * boxW + (maxGroupSize - 1) * gapX;
 
   const pos = new Map();
-  const layerKeys = Array.from(groups.keys()).sort((a, b) => a - b);
   let maxX = 0;
   let maxY = 0;
 
   layerKeys.forEach((l, li) => {
     const grp = groups.get(l);
+    const span = dir === 'LR'
+      ? grp.length * boxH + (grp.length - 1) * gapY
+      : grp.length * boxW + (grp.length - 1) * gapX;
+    const crossOffset = Math.round((maxCrossSpan - span) / 2);
+
     grp.forEach((n, gi) => {
       const x = dir === 'LR'
-        ? pad + li * (boxW + gapX)
-        : pad + gi * (boxW + gapX);
+        ? padX + li * (boxW + gapX)
+        : padX + crossOffset + gi * (boxW + gapX);
       const y = dir === 'LR'
-        ? pad + gi * (boxH + gapY)
-        : pad + li * (boxH + gapY);
-      pos.set(n.id, { x, y, cx: x + boxW / 2, cy: y + boxH / 2 });
-      maxX = Math.max(maxX, x + boxW + pad);
-      maxY = Math.max(maxY, y + boxH + pad);
+        ? padY + crossOffset + gi * (boxH + gapY)
+        : padY + li * (boxH + gapY);
+      pos.set(n.id, { x, y, cx: x + boxW / 2, cy: y + boxH / 2, layer: l });
+      maxX = Math.max(maxX, x + boxW + padX);
+      maxY = Math.max(maxY, y + boxH + padY);
     });
   });
 
@@ -149,35 +213,58 @@ export function renderDiagramSvg(dsl, dir = 'LR') {
     const a = pos.get(e.from);
     const b = pos.get(e.to);
     if (!a || !b) return '';
-    let x1, y1, x2, y2, d;
+    const isBack = a.layer >= b.layer;
+    let d;
+    if (isBack) {
+      if (dir === 'LR') {
+        const archY = Math.max(14, Math.min(a.y, b.y) - 34);
+        d = `M ${a.cx} ${a.y} C ${a.cx} ${archY}, ${b.cx} ${archY}, ${b.cx} ${b.y}`;
+      } else {
+        const archX = Math.max(14, Math.min(a.x, b.x) - 36);
+        d = `M ${a.x} ${a.cy} C ${archX} ${a.cy}, ${archX} ${b.cy}, ${b.x} ${b.cy}`;
+      }
+      return `<path d="${d}" fill="none" stroke="var(--accent, #f59e0b)" stroke-opacity="0.72" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#dg-arrow)" data-edge-kind="back"/>`;
+    }
+
     if (dir === 'LR') {
-      x1 = a.x + boxW; y1 = a.cy;
-      x2 = b.x;        y2 = b.cy;
+      const x1 = a.x + boxW;
+      const y1 = a.cy;
+      const x2 = b.x;
+      const y2 = b.cy;
       const mx = (x1 + x2) / 2;
       d = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
     } else {
-      x1 = a.cx; y1 = a.y + boxH;
-      x2 = b.cx; y2 = b.y;
+      const x1 = a.cx;
+      const y1 = a.y + boxH;
+      const x2 = b.cx;
+      const y2 = b.y;
       const my = (y1 + y2) / 2;
       d = `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
     }
-    return `<path d="${d}" fill="none" stroke="var(--accent, #f59e0b)" stroke-opacity="0.65" stroke-width="1.8" marker-end="url(#dg-arrow)"/>`;
+    return `<path d="${d}" fill="none" stroke="var(--accent, #f59e0b)" stroke-opacity="0.68" stroke-width="1.8" marker-end="url(#dg-arrow)"/>`;
   }).join('');
+
+  const maxLabelUnits = Math.max(14, Math.floor((boxW - 24) / 8.2));
+  const maxSubUnits = Math.max(16, Math.floor((boxW - 24) / 6.8));
 
   const nodeEls = nodes.map((n, idx) => {
     const p = pos.get(n.id);
     const accentNode = idx === 0;
-    const stroke = accentNode ? 'var(--accent, #f59e0b)' : 'rgba(255,255,255,0.16)';
+    const stroke = accentNode ? 'var(--accent, #f59e0b)' : 'var(--border-subtle, rgba(255,255,255,0.16))';
     const labelY = n.sub ? p.y + 25 : p.y + 34;
+    const shownLabel = truncateDisplay(n.label, maxLabelUnits);
+    const shownSub = n.sub ? truncateDisplay(n.sub, maxSubUnits) : '';
+    const titleText = n.sub ? `${n.label} — ${n.sub}` : n.label;
     return `
       <g>
-        <rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="11" fill="#14171e" stroke="${stroke}" stroke-width="${accentNode ? 1.6 : 1.1}"/>
-        <text x="${p.cx}" y="${labelY}" text-anchor="middle" fill="#eef0f4" font-family="'Space Grotesk','Noto Sans SC',sans-serif" font-size="13" font-weight="600">${escapeHtml(n.label)}</text>
-        ${n.sub ? `<text x="${p.cx}" y="${p.y + 44}" text-anchor="middle" fill="#9aa2b1" font-family="'JetBrains Mono','Noto Sans SC',monospace" font-size="10.5">${escapeHtml(n.sub)}</text>` : ''}
+        <title>${escapeHtml(titleText)}</title>
+        <rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="11" fill="var(--bg-elevated, #14171e)" stroke="${stroke}" stroke-width="${accentNode ? 1.6 : 1.1}"/>
+        <text x="${p.cx}" y="${labelY}" text-anchor="middle" fill="var(--text-primary, #eef0f4)" font-family="'Space Grotesk','Noto Sans SC',sans-serif" font-size="13" font-weight="600">${escapeHtml(shownLabel)}</text>
+        ${shownSub ? `<text x="${p.cx}" y="${p.y + 44}" text-anchor="middle" fill="var(--text-muted, #9aa2b1)" font-family="'JetBrains Mono','Noto Sans SC',monospace" font-size="10.5">${escapeHtml(shownSub)}</text>` : ''}
       </g>`;
   }).join('');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="diagram-svg">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="diagram-svg" role="img" aria-label="系统架构图 (${nodes.length} 个节点)">
     <defs>
       <marker id="dg-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
         <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--accent, #f59e0b)"/>
@@ -196,11 +283,29 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
 
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved?.dsl) { dsl = saved.dsl; dir = saved.dir || 'LR'; }
+    if (saved && typeof saved.dsl === 'string') {
+      dsl = saved.dsl;
+      dir = saved.dir === 'TD' ? 'TD' : 'LR';
+    }
   } catch {}
 
   function persist() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ dsl, dir })); } catch {}
+  }
+
+  function readThemeTokens() {
+    try {
+      const cs = getComputedStyle(document.documentElement);
+      return {
+        accent: cs.getPropertyValue('--accent').trim() || '#f59e0b',
+        bgElevated: cs.getPropertyValue('--bg-elevated').trim() || '#14171e',
+        textPrimary: cs.getPropertyValue('--text-primary').trim() || '#eef0f4',
+        textMuted: cs.getPropertyValue('--text-muted').trim() || '#9aa2b1',
+        borderSubtle: cs.getPropertyValue('--border-subtle').trim() || 'rgba(255,255,255,0.16)'
+      };
+    } catch {
+      return {};
+    }
   }
 
   function render() {
@@ -209,12 +314,12 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
         <div class="diagram-pane">
           <div class="sandbox-bar">
             <span>DIAGRAM DSL (A [副标题] -> B)</span>
-            <div class="sandbox-bar-right">
-              <button type="button" class="vp-btn${dir === 'LR' ? ' active' : ''}" data-dg-dir="LR">横向 LR</button>
-              <button type="button" class="vp-btn${dir === 'TD' ? ' active' : ''}" data-dg-dir="TD">纵向 TD</button>
+            <div class="sandbox-bar-right" role="group" aria-label="布局方向">
+              <button type="button" class="vp-btn${dir === 'LR' ? ' active' : ''}" data-dg-dir="LR" aria-pressed="${dir === 'LR' ? 'true' : 'false'}">横向 LR</button>
+              <button type="button" class="vp-btn${dir === 'TD' ? ' active' : ''}" data-dg-dir="TD" aria-pressed="${dir === 'TD' ? 'true' : 'false'}">纵向 TD</button>
             </div>
           </div>
-          <textarea id="dg-input" class="sandbox-textarea" spellcheck="false">${escapeHtml(dsl)}</textarea>
+          <textarea id="dg-input" class="sandbox-textarea" spellcheck="false" aria-label="架构图 DSL 编辑器">${escapeHtml(dsl)}</textarea>
         </div>
         <div class="diagram-pane">
           <div class="sandbox-bar">
@@ -232,6 +337,16 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
 
     const input = container.querySelector('#dg-input');
     const preview = container.querySelector('#dg-preview');
+    const dirBtns = Array.from(container.querySelectorAll('[data-dg-dir]'));
+
+    const syncDirButtons = () => {
+      dirBtns.forEach(btn => {
+        const active = btn.getAttribute('data-dg-dir') === dir;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    };
+
     const update = () => {
       dsl = input.value;
       preview.innerHTML = renderDiagramSvg(dsl, dir);
@@ -239,10 +354,13 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
     };
     input.addEventListener('input', update);
 
-    container.querySelectorAll('[data-dg-dir]').forEach(btn => {
+    dirBtns.forEach(btn => {
       btn.addEventListener('click', () => {
-        dir = btn.getAttribute('data-dg-dir');
-        render();
+        const nextDir = btn.getAttribute('data-dg-dir');
+        if (nextDir === dir) return;
+        dir = nextDir;
+        syncDirButtons();
+        update();
       });
     });
 
@@ -250,23 +368,30 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
       presetIdx = (presetIdx + 1) % PRESETS.length;
       dsl = PRESETS[presetIdx].dsl;
       dir = PRESETS[presetIdx].dir;
-      render();
+      input.value = dsl;
+      syncDirButtons();
+      update();
       onToast && onToast(`已切换架构图：${PRESETS[presetIdx].name}`);
     });
 
     container.querySelector('#dg-export-svg').addEventListener('click', () => {
-      const svg = renderDiagramSvg(dsl, dir).replace(/var\(--accent,\s*#f59e0b\)/g, '#f59e0b');
+      const svg = resolveDiagramSvgForExport(renderDiagramSvg(dsl, dir), readThemeTokens());
       const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = 'vibekb-architecture.svg';
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       onToast && onToast('已导出矢量架构图 .svg');
     });
 
     container.querySelector('#dg-save-note').addEventListener('click', () => {
+      if (!dsl.trim()) {
+        onToast && onToast('请先输入架构图 DSL 内容');
+        input.focus();
+        return;
+      }
       onSaveAsNote && onSaveAsNote({
         title: `架构图草稿 · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
         label: 'Architecture',

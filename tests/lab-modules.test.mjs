@@ -21,6 +21,19 @@ import {
   clampTooltipPosition,
   exceededDragThreshold
 } from '../js/graph.js';
+import {
+  filterFlashcards
+} from '../js/flashcards.js';
+import {
+  estimateDiagramBoxWidth,
+  renderDiagramSvg,
+  resolveDiagramSvgForExport
+} from '../js/diagram.js';
+import {
+  computeZoomCamera,
+  computeCanvasBounds,
+  findDropTargetNodeId
+} from '../js/canvas.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -109,4 +122,100 @@ test('lab modules wire state persistence, accessible tabs, and hidden-canvas pau
   assert.match(grSrc, /exceededDragThreshold/);
   assert.match(grSrc, /clampTooltipPosition/);
   assert.match(grSrc, /role.*application/);
+});
+
+test('flashcards filterFlashcards separates unmastered cards cleanly', () => {
+  const cards = [
+    { id: 'c1', front: 'Q1', back: 'A1' },
+    { id: 'c2', front: 'Q2', back: 'A2' },
+    { id: 'c3', front: 'Q3', back: 'A3' }
+  ];
+  const ratings = { c1: 3, c2: 2, c3: 1 };
+
+  assert.equal(filterFlashcards(cards, ratings, 'all').length, 3);
+  assert.deepEqual(
+    filterFlashcards(cards, ratings, 'unmastered').map(c => c.id),
+    ['c2', 'c3']
+  );
+  assert.deepEqual(filterFlashcards(cards, { c1: 3, c2: 3, c3: 3 }, 'unmastered'), []);
+});
+
+test('diagram sizes boxes dynamically, routes cyclic back-edges, and resolves CSS variables on export', () => {
+  const narrow = estimateDiagramBoxWidth([{ label: 'API', sub: 'REST' }]);
+  const wide = estimateDiagramBoxWidth([{ label: 'Cloudflare Workers Edge Gateway', sub: '全球边缘节点路由' }]);
+  assert.equal(narrow, 166);
+  assert.ok(wide > narrow && wide <= 264);
+
+  const cyclicSvg = renderDiagramSvg('A [起点] -> B [处理]\nB -> A', 'LR');
+  assert.match(cyclicSvg, /data-edge-kind="back"/);
+  assert.match(cyclicSvg, /stroke-dasharray="5 4"/);
+  assert.match(cyclicSvg, /var\(--bg-elevated/);
+
+  const exported = resolveDiagramSvgForExport(cyclicSvg, {
+    accent: '#d97706',
+    bgElevated: '#ffffff',
+    textPrimary: '#111827',
+    textMuted: '#4b5563',
+    borderSubtle: '#e5e7eb'
+  });
+  assert.doesNotMatch(exported, /var\(--/);
+  assert.match(exported, /#ffffff/);
+  assert.match(exported, /#d97706/);
+});
+
+test('spatial canvas zooms around anchor, normalizes negative export bounds, and resolves touch drop targets', () => {
+  const zoomed = computeZoomCamera({
+    cam: { x: 20, y: 20, scale: 1 },
+    nextScale: 1.5,
+    anchorX: 320,
+    anchorY: 200
+  });
+  // World coordinate under anchor stays invariant after zoom
+  const worldBeforeX = (320 - 20) / 1;
+  const worldAfterX = (320 - zoomed.x) / zoomed.scale;
+  assert.ok(Math.abs(worldBeforeX - worldAfterX) < 1e-6);
+  assert.equal(zoomed.scale, 1.5);
+
+  const bounds = computeCanvasBounds(
+    [
+      { id: 'a', x: -120, y: -80, w: 240 },
+      { id: 'b', x: 300, y: 200, w: 240 }
+    ],
+    () => 120,
+    50
+  );
+  assert.equal(bounds.minX, -170);
+  assert.equal(bounds.minY, -130);
+  assert.ok(bounds.width >= 760);
+  assert.ok(bounds.height >= 500);
+
+  const fakeNode = {
+    getAttribute: (attr) => (attr === 'data-sc-node' ? 'n-target' : null)
+  };
+  const fakeDoc = {
+    elementFromPoint: () => ({
+      closest: (sel) => (sel === '[data-sc-node]' ? fakeNode : null)
+    })
+  };
+  assert.equal(findDropTargetNodeId(100, 120, null, fakeDoc), 'n-target');
+});
+
+test('flashcards, diagram, and canvas wire keyboard a11y, in-place dir toggle, and overflow-visible wires', () => {
+  const fcSrc = fs.readFileSync(path.join(ROOT, 'js', 'flashcards.js'), 'utf8');
+  const dgSrc = fs.readFileSync(path.join(ROOT, 'js', 'diagram.js'), 'utf8');
+  const cvSrc = fs.readFileSync(path.join(ROOT, 'js', 'canvas.js'), 'utf8');
+
+  assert.match(fcSrc, /#fc-filter-toggle/);
+  assert.match(fcSrc, /#fc-delete-custom/);
+  assert.match(fcSrc, /syncFaceA11y/);
+  assert.match(fcSrc, /ArrowLeft/);
+
+  assert.match(dgSrc, /syncDirButtons/);
+  assert.match(dgSrc, /aria-pressed/);
+  assert.match(dgSrc, /resolveDiagramSvgForExport/);
+
+  assert.match(cvSrc, /overflow:visible/);
+  assert.match(cvSrc, /findDropTargetNodeId/);
+  assert.match(cvSrc, /zoomAroundCenter/);
+  assert.match(cvSrc, /#sc-reset-default/);
 });
