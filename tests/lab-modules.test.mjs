@@ -47,6 +47,12 @@ import {
 import {
   autocompleteTerminalInput
 } from '../js/terminal.js';
+import {
+  normalizeSoundscapeMode,
+  clampSoundscapeVolume,
+  generateSeamlessNoiseSamples,
+  createSoundscape
+} from '../js/soundscape.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -302,4 +308,130 @@ test('tasks, sandbox, and terminal wire dragleave guard, message origin check, a
   assert.match(tmSrc, /draftInput/);
   assert.match(tmSrc, /data-vt-query="\$\{escapeHtml\(arg\)\}"/);
   assert.match(tmSrc, /prefers-reduced-motion/);
+});
+
+test('soundscape normalizes modes, clamps volumes, and builds clipped seamless noise loops', () => {
+  assert.equal(normalizeSoundscapeMode('RAIN'), 'rain');
+  assert.equal(normalizeSoundscapeMode(' brown '), 'brown');
+  assert.equal(normalizeSoundscapeMode('drone'), 'drone');
+  assert.equal(normalizeSoundscapeMode('unknown'), 'off');
+  assert.equal(normalizeSoundscapeMode(null), 'off');
+
+  assert.equal(clampSoundscapeVolume(0.5, 0.25), 0.5);
+  assert.equal(clampSoundscapeVolume('0', 0.25), 0);
+  assert.equal(clampSoundscapeVolume(-0.2, 0.25), 0);
+  assert.equal(clampSoundscapeVolume(1.8, 0.25), 1);
+  assert.equal(clampSoundscapeVolume(Number.NaN, 0.25), 0.25);
+  assert.equal(clampSoundscapeVolume('', 0.25), 0.25);
+
+  const pink = generateSeamlessNoiseSamples('pink', 4096, () => 0.9);
+  const brown = generateSeamlessNoiseSamples('brown', 4096, () => 0.1);
+  assert.equal(pink.length, 4096);
+  assert.equal(brown.length, 4096);
+  for (const s of pink) assert.ok(s >= -0.95 && s <= 0.95);
+  for (const s of brown) assert.ok(s >= -0.95 && s <= 0.95);
+  // End sample smoothly converges toward the start sample for click-free looping
+  assert.ok(Math.abs(brown[brown.length - 1] - brown[0]) < 0.05);
+});
+
+test('soundscape handles missing AudioContext, caches noise buffers, avoids redundant restarts, and suspends on off', () => {
+  // Missing / throwing AudioContext must keep mode as 'off'
+  const unavailable = createSoundscape({
+    AudioContextClass: class BrokenCtx {
+      constructor() {
+        throw new Error('NotAllowedError');
+      }
+    }
+  });
+  assert.equal(unavailable.setMode('rain'), 'off');
+  assert.equal(unavailable.getMode(), 'off');
+  assert.equal(unavailable.isPlaying(), false);
+
+  let createBufferCalls = 0;
+  let createBufferSourceCalls = 0;
+  let suspendCalls = 0;
+  let resumeCalls = 0;
+  let closeCalls = 0;
+
+  class MockAudioContext {
+    constructor() {
+      this.state = 'suspended';
+      this.sampleRate = 1000;
+      this.currentTime = 1;
+      this.destination = {};
+    }
+    resume() {
+      resumeCalls += 1;
+      this.state = 'running';
+      return Promise.resolve();
+    }
+    suspend() {
+      suspendCalls += 1;
+      this.state = 'suspended';
+      return Promise.resolve();
+    }
+    close() {
+      closeCalls += 1;
+      this.state = 'closed';
+      return Promise.resolve();
+    }
+    createGain() {
+      return {
+        gain: {
+          value: 1,
+          cancelScheduledValues() {},
+          setValueAtTime(v) { this.value = v; },
+          linearRampToValueAtTime(v) { this.value = v; },
+          setTargetAtTime(v) { this.value = v; }
+        },
+        connect() {},
+        disconnect() {}
+      };
+    }
+    createBuffer(channels, len) {
+      createBufferCalls += 1;
+      const arr = new Float32Array(len);
+      return { getChannelData: () => arr };
+    }
+    createBufferSource() {
+      createBufferSourceCalls += 1;
+      return { buffer: null, loop: false, connect() {}, disconnect() {}, start() {}, stop() {} };
+    }
+    createBiquadFilter() {
+      return { type: '', frequency: { value: 0 }, connect() {}, disconnect() {} };
+    }
+    createOscillator() {
+      return { type: '', frequency: { value: 0 }, detune: { value: 0 }, connect() {}, disconnect() {}, start() {}, stop() {} };
+    }
+  }
+
+  const sc = createSoundscape({ AudioContextClass: MockAudioContext, fadeOutMs: 0, fadeInMs: 0 });
+  assert.equal(sc.setMode('rain'), 'rain');
+  assert.equal(sc.isPlaying(), true);
+  assert.equal(createBufferCalls, 1);
+  assert.equal(createBufferSourceCalls, 1);
+  assert.equal(resumeCalls, 1);
+
+  // Re-selecting the active mode does not tear down and restart audio
+  assert.equal(sc.setMode('rain'), 'rain');
+  assert.equal(createBufferSourceCalls, 1);
+
+  // Switching to drone and back to rain reuses cached pink noise buffer
+  assert.equal(sc.setMode('drone'), 'drone');
+  assert.equal(sc.setMode('rain'), 'rain');
+  assert.equal(createBufferCalls, 1);
+  assert.equal(createBufferSourceCalls, 2);
+
+  // Volume updates clamp and reject NaN without zeroing out
+  assert.equal(sc.setVolume(0.6), 0.6);
+  assert.equal(sc.setVolume('invalid'), 0.6);
+  assert.equal(sc.getVolume(), 0.6);
+
+  // Turning off suspends idle context
+  assert.equal(sc.setMode('off'), 'off');
+  assert.equal(sc.isPlaying(), false);
+  assert.equal(suspendCalls, 1);
+
+  sc.dispose();
+  assert.equal(closeCalls, 1);
 });
