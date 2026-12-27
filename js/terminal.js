@@ -54,7 +54,41 @@ export function queryLocalRag(question, items) {
     terms: [...new Set(hits.flatMap(hit => hit.terms))]
   };
 }
+
 const COMMANDS = ['help', 'ask', 'ls', 'search', 'open', 'new', 'stats', 'goto', 'clear'];
+const LS_KINDS = ['skills', 'tools', 'notes', 'projects', 'news'];
+const GOTO_VIEWS = [
+  'overview', 'skills', 'tools', 'notes', 'news', 'projects',
+  'graph', 'sandbox', 'toolbox', 'kanban', 'diagram', 'forge', 'flashcards', 'canvas'
+];
+const MAX_OUTPUT_ROWS = 120;
+
+export function autocompleteTerminalInput(raw) {
+  const value = String(raw || '');
+  const trimmed = value.trimStart();
+  if (!trimmed) return null;
+
+  const hasSpace = /\s/.test(trimmed);
+  if (!hasSpace) {
+    const lower = trimmed.toLowerCase();
+    const match = COMMANDS.find(c => c.startsWith(lower));
+    return match ? `${match} ` : null;
+  }
+
+  const [cmd, ...rest] = trimmed.split(/\s+/);
+  const lc = cmd.toLowerCase();
+  const argPrefix = rest.join(' ').toLowerCase();
+
+  if (lc === 'ls') {
+    const match = LS_KINDS.find(k => k.startsWith(argPrefix));
+    return match ? `ls ${match}` : null;
+  }
+  if (lc === 'goto' || lc === 'cd') {
+    const match = GOTO_VIEWS.find(v => v.startsWith(argPrefix));
+    return match ? `${lc} ${match}` : null;
+  }
+  return null;
+}
 
 export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, onCreateNote, onToast }) {
   if (!overlay) return null;
@@ -64,12 +98,24 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
   const closeBtn = overlay.querySelector('#vt-close-btn');
   const history = [];
   let histIdx = -1;
+  let draftInput = '';
+  let previousFocus = null;
+  const activeRafs = new Set();
+
+  function cancelStreams() {
+    activeRafs.forEach(id => cancelAnimationFrame(id));
+    activeRafs.clear();
+  }
 
   function scrollBottom() {
     if (output) output.scrollTop = output.scrollHeight;
   }
 
   function printHtml(html, cls = '') {
+    if (!output) return null;
+    while (output.childElementCount >= MAX_OUTPUT_ROWS) {
+      output.removeChild(output.firstElementChild);
+    }
     const row = document.createElement('div');
     row.className = `vt-line ${cls}`.trim();
     row.innerHTML = html;
@@ -79,6 +125,8 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
   }
 
   function printWelcome() {
+    cancelStreams();
+    if (!output) return;
     output.innerHTML = '';
     printHtml(
       `<span class="vt-accent">VIBE.KB SHELL v17</span> <span class="vt-dim">— 个人知识引擎交互终端 · 本地证据检索已就绪</span>`
@@ -88,35 +136,61 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
     );
   }
 
+  function appendCitations(row, citations, query) {
+    if (!citations.length || !row.isConnected) return;
+    const cites = document.createElement('div');
+    cites.className = 'vt-cites';
+    cites.innerHTML = citations.map(c =>
+      `<button type="button" class="vt-cite-btn" data-vt-open="${escapeHtml(c.key)}" data-vt-query="${escapeHtml(query)}" title="打开原文并定位匹配证据">[${c.index}] ${escapeHtml(c.title)} ↗</button>`
+    ).join('');
+    row.appendChild(cites);
+    scrollBottom();
+  }
+
   function streamText(row, text, citations = [], query = '') {
-    let i = 0;
+    if (!row) return;
     const pre = document.createElement('div');
     pre.className = 'vt-rag-text';
     row.appendChild(pre);
+
+    const reducedMotion = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reducedMotion || typeof requestAnimationFrame !== 'function') {
+      pre.textContent = text;
+      appendCitations(row, citations, query);
+      scrollBottom();
+      return;
+    }
+
+    let i = 0;
+    let rafId = 0;
     const step = () => {
+      activeRafs.delete(rafId);
+      if (!pre.isConnected) return;
       i += 6;
       pre.textContent = text.slice(0, i);
       scrollBottom();
       if (i < text.length) {
-        requestAnimationFrame(step);
-      } else if (citations.length) {
-        const cites = document.createElement('div');
-        cites.className = 'vt-cites';
-        cites.innerHTML = citations.map(c =>
-          `<button type="button" class="vt-cite-btn" data-vt-open="${escapeHtml(c.key)}" data-vt-query="${escapeHtml(query)}" title="打开原文并定位匹配证据">[${c.index}] ${escapeHtml(c.title)} ↗</button>`
-        ).join('');
-        row.appendChild(cites);
-        scrollBottom();
+        rafId = requestAnimationFrame(step);
+        activeRafs.add(rafId);
+      } else {
+        appendCitations(row, citations, query);
       }
     };
-    requestAnimationFrame(step);
+    rafId = requestAnimationFrame(step);
+    activeRafs.add(rafId);
   }
 
   function runCommand(raw) {
-    const cmdLine = raw.trim();
+    const cmdLine = String(raw || '').trim();
     if (!cmdLine) return;
-    history.unshift(cmdLine);
+    if (history[0] !== cmdLine) {
+      history.unshift(cmdLine);
+    }
     histIdx = -1;
+    draftInput = '';
 
     printHtml(`<span class="vt-prompt">vibe@kb:~$</span> <span>${escapeHtml(cmdLine)}</span>`, 'vt-echo');
 
@@ -149,7 +223,7 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
     if (lc === 'stats') {
       const counts = { skill: 0, tool: 0, note: 0, project: 0, news: 0 };
       all.forEach(it => { if (counts[it._kind] !== undefined) counts[it._kind]++; });
-      const bar = (n, max) => '█'.repeat(Math.max(1, Math.min(18, Math.round((n / Math.max(1, max)) * 18))));
+      const bar = (n, max) => (n <= 0 ? '·' : '█'.repeat(Math.max(1, Math.min(18, Math.round((n / Math.max(1, max)) * 18)))));
       printHtml(`
         <div class="vt-stats">
           <div><span class="vt-accent">SKILLS  </span> ${String(counts.skill).padStart(3)}  <span class="vt-bar">${bar(counts.skill, 15)}</span></div>
@@ -163,8 +237,13 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
     }
 
     if (lc === 'ls') {
-      const map = { skills: 'skill', skill: 'skill', tools: 'tool', tool: 'tool', notes: 'note', note: 'note', projects: 'project', news: 'news' };
-      const kind = map[arg.toLowerCase()];
+      const map = { skills: 'skill', skill: 'skill', tools: 'tool', tool: 'tool', notes: 'note', note: 'note', projects: 'project', project: 'project', news: 'news' };
+      const argLower = arg.toLowerCase();
+      if (argLower && !map[argLower]) {
+        printHtml(`<span class="vt-err">未知分类「${escapeHtml(arg)}」。可选：skills / tools / notes / projects / news</span>`);
+        return;
+      }
+      const kind = map[argLower];
       const list = (kind ? all.filter(x => x._kind === kind) : all.filter(x => x._kind !== 'news')).slice(0, 14);
       if (!list.length) {
         printHtml(`<span class="vt-dim">没有找到匹配的条目。试试 ls skills / ls tools / ls notes</span>`);
@@ -181,7 +260,7 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
       const hits = searchItems(all, arg, { limit: 10 });
       if (!hits.length) { printHtml(`<span class="vt-dim">未找到包含「${escapeHtml(arg)}」的条目</span>`); return; }
       printHtml(`<span class="vt-dim">找到 ${hits.length} 条结果（按相关度排序，点击打开）：</span>` + hits.map(({ item: it, snippet }) =>
-        `<button type="button" class="vt-row-link" data-vt-open="${escapeHtml(it._key)}" title="${escapeHtml(snippet)}"><span class="vt-badge">${escapeHtml(it._kind.toUpperCase())}</span><span class="vt-row-title">${escapeHtml(it.title)}</span><span class="vt-row-snippet">${escapeHtml(snippet)}</span></button>`
+        `<button type="button" class="vt-row-link" data-vt-open="${escapeHtml(it._key)}" data-vt-query="${escapeHtml(arg)}" title="${escapeHtml(snippet)}"><span class="vt-badge">${escapeHtml(it._kind.toUpperCase())}</span><span class="vt-row-title">${escapeHtml(it.title)}</span><span class="vt-row-snippet">${escapeHtml(snippet)}</span></button>`
       ).join(''));
       return;
     }
@@ -224,6 +303,7 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
   }
 
   function open() {
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     overlay.hidden = false;
     overlay.classList.add('open');
     setTimeout(() => input?.focus(), 30);
@@ -232,6 +312,10 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
   function close() {
     overlay.classList.remove('open');
     overlay.hidden = true;
+    if (previousFocus && previousFocus.isConnected) {
+      previousFocus.focus();
+    }
+    previousFocus = null;
   }
 
   function toggle() {
@@ -239,7 +323,7 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
     else close();
   }
 
-  output.addEventListener('click', (e) => {
+  output?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-vt-open]');
     if (!btn) return;
     const key = btn.getAttribute('data-vt-open');
@@ -248,7 +332,16 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
     if (hit && onOpenItem) onOpenItem(hit, query ? { query } : undefined);
   });
 
-  input.addEventListener('keydown', (e) => {
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) close();
+  });
+
+  input?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return;
+    }
     if (e.key === 'Enter') {
       e.preventDefault();
       const val = input.value;
@@ -257,6 +350,7 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (history.length && histIdx < history.length - 1) {
+        if (histIdx === -1) draftInput = input.value;
         histIdx++;
         input.value = history[histIdx];
       }
@@ -265,15 +359,14 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
       if (histIdx > 0) {
         histIdx--;
         input.value = history[histIdx];
-      } else {
+      } else if (histIdx === 0) {
         histIdx = -1;
-        input.value = '';
+        input.value = draftInput;
       }
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      const cur = input.value.trim().toLowerCase();
-      const match = COMMANDS.find(c => c.startsWith(cur));
-      if (match) input.value = `${match} `;
+      const completed = autocompleteTerminalInput(input.value);
+      if (completed) input.value = completed;
     }
   });
 
@@ -286,5 +379,5 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
   });
 
   printWelcome();
-  return { open, close, toggle, runCommand };
+  return { open, close, toggle, runCommand, destroy: cancelStreams };
 }

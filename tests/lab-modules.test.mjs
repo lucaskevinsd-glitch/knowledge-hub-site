@@ -34,6 +34,19 @@ import {
   computeCanvasBounds,
   findDropTargetNodeId
 } from '../js/canvas.js';
+import {
+  sanitizeTaskList,
+  filterTasksByPriority,
+  moveTaskInList
+} from '../js/tasks.js';
+import {
+  escapeInlineScript,
+  escapeInlineStyle,
+  buildSandboxHtml
+} from '../js/sandbox.js';
+import {
+  autocompleteTerminalInput
+} from '../js/terminal.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -218,4 +231,75 @@ test('flashcards, diagram, and canvas wire keyboard a11y, in-place dir toggle, a
   assert.match(cvSrc, /findDropTargetNodeId/);
   assert.match(cvSrc, /zoomAroundCenter/);
   assert.match(cvSrc, /#sc-reset-default/);
+});
+
+test('kanban preserves intentional empty lists, sanitizes invalid entries, and filters by priority', () => {
+  assert.deepEqual(sanitizeTaskList([]), []);
+  const cleaned = sanitizeTaskList([
+    { id: 't-a', title: '  Ship v38 ', tag: '', priority: 'INVALID', col: 'nope' },
+    { id: 't-a', title: 'Duplicate id', tag: 'UI', priority: 'P0', col: 'done' },
+    { id: 't-empty', title: '   ' }
+  ]);
+  assert.equal(cleaned.length, 2);
+  assert.equal(cleaned[0].title, 'Ship v38');
+  assert.equal(cleaned[0].tag, 'Vibe');
+  assert.equal(cleaned[0].priority, 'P1');
+  assert.equal(cleaned[0].col, 'backlog');
+  assert.notEqual(cleaned[0].id, cleaned[1].id);
+
+  assert.equal(filterTasksByPriority(cleaned, 'P0').length, 1);
+  assert.equal(filterTasksByPriority(cleaned, 'ALL').length, 2);
+
+  // Invalid target column does not corrupt task state
+  const untouched = moveTaskInList(cleaned, cleaned[0].id, 'invalid-col');
+  assert.equal(untouched[0].col, 'backlog');
+});
+
+test('sandbox escapes inline script/style closing tags and safely formats circular/error logs', () => {
+  assert.equal(escapeInlineScript("const s = '</SCRIPT>';"), "const s = '<\\/script>';");
+  assert.equal(escapeInlineStyle('/* </Style> */'), '/* <\\/style> */');
+
+  const srcdoc = buildSandboxHtml(
+    { html: '<div id="x"></div>', css: 'body{/* </style> */}', js: "console.log('</script>');" },
+    { includeBridge: true }
+  );
+  assert.match(srcdoc, /unhandledrejection/);
+  assert.match(srcdoc, /\[Circular\]/);
+  assert.doesNotMatch(srcdoc, /console\.log\('<\/script>'\)/i);
+
+  const exported = buildSandboxHtml(
+    { html: '<p>hi</p>', css: 'p{color:red}', js: "const t = '</script>';" },
+    { includeBridge: false }
+  );
+  assert.doesNotMatch(exported, /__vibeSandboxLog/);
+  assert.match(exported, /const t = '<\\\/script>';/);
+});
+
+test('terminal autocomplete skips empty input and completes commands, ls kinds, and goto views', () => {
+  assert.equal(autocompleteTerminalInput(''), null);
+  assert.equal(autocompleteTerminalInput('   '), null);
+  assert.equal(autocompleteTerminalInput('se'), 'search ');
+  assert.equal(autocompleteTerminalInput('ls sk'), 'ls skills');
+  assert.equal(autocompleteTerminalInput('goto ca'), 'goto canvas');
+  assert.equal(autocompleteTerminalInput('cd fl'), 'cd flashcards');
+  assert.equal(autocompleteTerminalInput('goto zzz'), null);
+});
+
+test('tasks, sandbox, and terminal wire dragleave guard, message origin check, and stream cancellation', () => {
+  const tkSrc = fs.readFileSync(path.join(ROOT, 'js', 'tasks.js'), 'utf8');
+  const sbSrc = fs.readFileSync(path.join(ROOT, 'js', 'sandbox.js'), 'utf8');
+  const tmSrc = fs.readFileSync(path.join(ROOT, 'js', 'terminal.js'), 'utf8');
+
+  assert.match(tkSrc, /relatedTarget/);
+  assert.match(tkSrc, /dataTransfer\.setData/);
+  assert.match(tkSrc, /#kb-reset-defaults/);
+
+  assert.match(sbSrc, /iframe\.contentWindow/);
+  assert.match(sbSrc, /MAX_CONSOLE_LINES/);
+  assert.match(sbSrc, /lastCodeSignature/);
+
+  assert.match(tmSrc, /cancelStreams/);
+  assert.match(tmSrc, /draftInput/);
+  assert.match(tmSrc, /data-vt-query="\$\{escapeHtml\(arg\)\}"/);
+  assert.match(tmSrc, /prefers-reduced-motion/);
 });

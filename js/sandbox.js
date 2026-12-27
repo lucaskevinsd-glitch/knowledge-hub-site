@@ -6,6 +6,7 @@
 import { mdToHtml, escapeHtml } from './markdown.js';
 
 const STORAGE_KEY = 'vibekb_sandbox_v2';
+const MAX_CONSOLE_LINES = 200;
 
 const PRESETS = [
   {
@@ -101,6 +102,64 @@ console.log('Terminal clock mounted');`,
   }
 ];
 
+export function escapeInlineScript(code) {
+  return String(code || '').replace(/<\/script/gi, '<\\/script');
+}
+
+export function escapeInlineStyle(css) {
+  return String(css || '').replace(/<\/style/gi, '<\\/style');
+}
+
+export function buildSandboxHtml(files, { includeBridge = false } = {}) {
+  const safeCss = escapeInlineStyle(files?.css || '');
+  const safeHtml = String(files?.html || '');
+  const safeJs = escapeInlineScript(files?.js || '');
+
+  if (!includeBridge) {
+    return `<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>VIBE.KB Sandbox Export</title>\n<style>\n${safeCss}\n</style>\n</head>\n<body>\n${safeHtml}\n<script>\n${safeJs}\n</script>\n</body>\n</html>`;
+  }
+
+  const bridge = `<script>
+(function(){
+  const fmt = (val) => {
+    if (val instanceof Error) return val.stack || val.message || String(val);
+    if (val === null) return 'null';
+    if (val === undefined) return 'undefined';
+    if (typeof val === 'object') {
+      const seen = new WeakSet();
+      try {
+        return JSON.stringify(val, (k, v) => {
+          if (typeof v === 'bigint') return v.toString() + 'n';
+          if (typeof v === 'object' && v !== null) {
+            if (seen.has(v)) return '[Circular]';
+            seen.add(v);
+          }
+          return v;
+        });
+      } catch (e) {
+        return String(val);
+      }
+    }
+    return String(val);
+  };
+  const send = (level, args) => {
+    try {
+      const msg = Array.from(args).map(fmt).join(' ');
+      parent.postMessage({ __vibeSandboxLog: true, level, msg }, '*');
+    } catch (e) {}
+  };
+  ['log','info','warn','error'].forEach(fn => {
+    const orig = console[fn];
+    console[fn] = function(){ send(fn === 'info' ? 'log' : fn, arguments); orig && orig.apply(console, arguments); };
+  });
+  window.addEventListener('error', e => send('error', [e.message || 'Script error']));
+  window.addEventListener('unhandledrejection', e => send('error', ['UnhandledPromiseRejection:', e.reason]));
+})();
+</script>`;
+
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${safeCss}</style></head><body>${safeHtml}${bridge}<script>${safeJs}</script></body></html>`;
+}
+
 export function createSandbox({
   editor,
   iframe,
@@ -114,13 +173,16 @@ export function createSandbox({
   let activeTab = 'html'; // 'html' | 'css' | 'js' | 'md'
   let files = { html: PRESETS[0].html, css: PRESETS[0].css, js: PRESETS[0].js, md: PRESETS[0].md };
   let debounce = null;
+  let lastCodeSignature = null;
 
   function loadSaved() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (saved && saved.files) {
         files = { ...files, ...saved.files };
-        activeTab = saved.activeTab || 'html';
+        if (['html', 'css', 'js', 'md'].includes(saved.activeTab)) {
+          activeTab = saved.activeTab;
+        }
       }
     } catch (e) {}
   }
@@ -133,6 +195,9 @@ export function createSandbox({
 
   function appendConsole(level, text) {
     if (!consoleEl) return;
+    while (consoleEl.childElementCount >= MAX_CONSOLE_LINES) {
+      consoleEl.removeChild(consoleEl.firstElementChild);
+    }
     const row = document.createElement('div');
     row.className = `console-line console-${level}`;
     row.innerHTML = `<span class="console-ts">${new Date().toLocaleTimeString([], { hour12: false })}</span><span>${escapeHtml(text)}</span>`;
@@ -145,25 +210,10 @@ export function createSandbox({
   }
 
   function buildSrcdoc() {
-    const bridge = `<script>
-(function(){
-  const send = (level, args) => {
-    try {
-      const msg = Array.from(args).map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
-      parent.postMessage({ __vibeSandboxLog: true, level, msg }, '*');
-    } catch (e) {}
-  };
-  ['log','warn','error'].forEach(fn => {
-    const orig = console[fn];
-    console[fn] = function(){ send(fn, arguments); orig && orig.apply(console, arguments); };
-  });
-  window.addEventListener('error', e => send('error', [e.message]));
-})();
-</script>`;
-    return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${files.css}</style></head><body>${files.html}${bridge}<script>${files.js}<\/script></body></html>`;
+    return buildSandboxHtml(files, { includeBridge: true });
   }
 
-  function renderOutput() {
+  function renderOutput({ forceReload = false } = {}) {
     if (activeTab === 'md') {
       iframe.hidden = true;
       mdPreview.hidden = false;
@@ -171,27 +221,36 @@ export function createSandbox({
     } else {
       iframe.hidden = false;
       mdPreview.hidden = true;
-      clearConsole();
-      iframe.srcdoc = buildSrcdoc();
+      const sig = `${files.html}\u0000${files.css}\u0000${files.js}`;
+      if (forceReload || sig !== lastCodeSignature) {
+        lastCodeSignature = sig;
+        clearConsole();
+        iframe.srcdoc = buildSrcdoc();
+      }
     }
     save();
     if (statusEl) {
-      statusEl.textContent = `已自动保存 · ${files[activeTab].length} 字符`;
+      statusEl.textContent = `已自动保存 · ${(files[activeTab] || '').length} 字符`;
     }
   }
 
-  function setTab(tab) {
+  function setTab(tab, opts = {}) {
+    if (!['html', 'css', 'js', 'md'].includes(tab)) return;
     activeTab = tab;
     editor.value = files[activeTab] || '';
     document.querySelectorAll('[data-sb-tab]').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-sb-tab') === activeTab);
+      const isActive = btn.getAttribute('data-sb-tab') === activeTab;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
-    renderOutput();
+    renderOutput(opts);
   }
 
   function setViewport(vp) {
     document.querySelectorAll('[data-sb-vp]').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-sb-vp') === vp);
+      const isActive = btn.getAttribute('data-sb-vp') === vp;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
     iframe.classList.remove('vp-tablet', 'vp-mobile');
     if (vp === 'tablet') iframe.classList.add('vp-tablet');
@@ -202,19 +261,19 @@ export function createSandbox({
     presetIdx = (presetIdx + 1) % PRESETS.length;
     const p = PRESETS[presetIdx];
     files = { html: p.html, css: p.css, js: p.js, md: p.md };
-    setTab(p.tab);
+    setTab(p.tab, { forceReload: true });
     onToast && onToast(`已切换示例：${p.name}`);
   }
 
   function downloadHtml() {
-    const html = `<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>VIBE.KB Sandbox Export</title>\n<style>\n${files.css}\n</style>\n</head>\n<body>\n${files.html}\n<script>\n${files.js}\n<\/script>\n</body>\n</html>`;
+    const html = buildSandboxHtml(files, { includeBridge: false });
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = 'vibe-sandbox-export.html';
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     onToast && onToast('已导出独立 .html 文件');
   }
 
@@ -230,9 +289,39 @@ export function createSandbox({
     });
   }
 
-  window.addEventListener('message', (e) => {
+  const handleMessage = (e) => {
+    if (iframe && e.source && iframe.contentWindow && e.source !== iframe.contentWindow) return;
     if (e.data && e.data.__vibeSandboxLog) {
       appendConsole(e.data.level || 'log', e.data.msg || '');
+    }
+  };
+  window.addEventListener('message', handleMessage);
+
+  editor.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      editor.blur();
+      return;
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      const val = editor.value;
+      if (e.shiftKey) {
+        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+        if (val.slice(lineStart, lineStart + 2) === '  ') {
+          editor.value = val.slice(0, lineStart) + val.slice(lineStart + 2);
+          editor.selectionStart = Math.max(lineStart, start - 2);
+          editor.selectionEnd = Math.max(lineStart, end - 2);
+        }
+      } else {
+        editor.value = val.slice(0, start) + '  ' + val.slice(end);
+        editor.selectionStart = editor.selectionEnd = start + 2;
+      }
+      files[activeTab] = editor.value;
+      if (statusEl) statusEl.textContent = '渲染中...';
+      clearTimeout(debounce);
+      debounce = setTimeout(() => renderOutput(), 200);
     }
   });
 
@@ -240,11 +329,11 @@ export function createSandbox({
     files[activeTab] = editor.value;
     if (statusEl) statusEl.textContent = '渲染中...';
     clearTimeout(debounce);
-    debounce = setTimeout(renderOutput, 200);
+    debounce = setTimeout(() => renderOutput(), 200);
   });
 
   loadSaved();
-  setTab(activeTab);
+  setTab(activeTab, { forceReload: true });
 
   return {
     setTab,
@@ -253,6 +342,10 @@ export function createSandbox({
     downloadHtml,
     saveAsNote,
     clearConsole,
+    destroy: () => {
+      clearTimeout(debounce);
+      window.removeEventListener('message', handleMessage);
+    },
     getActiveCode: () => files[activeTab] || ''
   };
 }
