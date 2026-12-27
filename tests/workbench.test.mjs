@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261224-v36'));
-  assert.ok(sw.includes('vibekb-studio-v36'));
+  assert.ok(html.includes('v=20261224-v37'));
+  assert.ok(sw.includes('vibekb-studio-v37'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v36'));
-  assert.ok(sw.includes('vibekb-studio-v36'));
+  assert.ok(html.includes('v=20261224-v37'));
+  assert.ok(sw.includes('vibekb-studio-v37'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v36'));
-  assert.ok(sw.includes('vibekb-studio-v36'));
+  assert.ok(html.includes('v=20261224-v37'));
+  assert.ok(sw.includes('vibekb-studio-v37'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -744,8 +744,8 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v36'));
-  assert.ok(sw.includes('vibekb-studio-v36'));
+  assert.ok(html.includes('v=20261224-v37'));
+  assert.ok(sw.includes('vibekb-studio-v37'));
 
   // Switching tabs re-measures the outline strip; observer tracks the TOC too
   assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
@@ -784,8 +784,8 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v36'));
-  assert.ok(sw.includes('vibekb-studio-v36'));
+  assert.ok(html.includes('v=20261224-v37'));
+  assert.ok(sw.includes('vibekb-studio-v37'));
 
   // Reader-side selection (pager, related cards, constellation, wiki links)
   // reveals the matching feed row inside the list without scrolling the page.
@@ -805,4 +805,46 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   // Coarse pointers get comfortable tap targets without changing desktop density.
   assert.ok(css.includes('/* ===== v36 TOUCH TARGETS FOR COARSE POINTERS ===== */'));
   assert.match(css, /@media \(pointer: coarse\) \{[\s\S]*?\.wb-reader-btn,\s*\.wb-pager-top,\s*\.wb-pager-list \{\s*height: 36px;\s*\}[\s\S]*?\.wb-mini-btn \{[\s\S]*?height: 32px;[\s\S]*?\.wb-doc-tag \{[\s\S]*?height: 30px;[\s\S]*?\.wb-prompt-select,\s*\.wb-var-field input \{\s*height: 36px;\s*\}/);
+});
+
+test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-tag filtering', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+  assert.ok(html.includes('v=20261224-v37'));
+  assert.ok(sw.includes('vibekb-studio-v37'));
+
+  // Search waits for compositionend: raw pinyin/kana input is never committed,
+  // recorded in history, or treated as Enter/Escape/Arrow navigation.
+  assert.ok(js.includes('let searchComposing = false;'));
+  assert.ok(js.includes('function applySearchInput(value) {'));
+  assert.ok(js.includes('if (searchComposing || e.isComposing) return;'));
+  assert.ok(js.includes("els.searchInput?.addEventListener('compositionstart', () => {"));
+  assert.ok(js.includes("els.searchInput?.addEventListener('compositionend', (e) => {"));
+  assert.match(js, /els\.searchInput\?\.addEventListener\('keydown', \(e\) => \{[\s\S]{0,200}?if \(e\.isComposing \|\| e\.keyCode === 229\) return;/);
+  // The local RAG box shares the same guard so confirming a candidate never runs a query.
+  assert.match(js, /els\.ragInput\?\.addEventListener\('keydown', \(e\) => \{[\s\S]{0,200}?if \(e\.isComposing \|\| e\.keyCode === 229\) return;[\s\S]{0,160}?if \(e\.key === 'Enter'\)/);
+
+  // Phone pointer picks hand focus to the sticky reader tab bar instead of
+  // leaving it on the feed row now above the viewport; keyboard picks keep feed focus.
+  assert.ok(js.includes('function focusReaderStart() {'));
+  assert.ok(js.includes('activeTab?.focus?.({ preventScroll: true });'));
+  assert.ok(js.includes('if (isSingleColumn() && e.detail > 0) focusReaderStart();'));
+  assert.ok(js.includes('else focusSelectedFeedItem();'));
+
+  // Article tag pills filter the feed in place: the reader's scroll position is
+  // preserved, pointer clicks park focus on the reader tab bar, keyboard stays on the pill.
+  assert.ok(js.includes("const fromReader = Boolean(tagBtn.closest('.wb-inspector-pane'));"));
+  assert.ok(js.includes('if (e.detail > 0) focusReaderStart();'));
+  assert.ok(js.includes('else root.querySelector(`#wb-inspect-head [data-wb-tag="${cssEscape(nextTag)}"]`)?.focus?.({ preventScroll: true });'));
+  assert.ok(js.includes('root.querySelector(`#wb-tag-bar [data-wb-tag="${cssEscape(wbState.tag)}"]`)?.focus?.({ preventScroll: true });'));
+
+  // Clearing an active filter chip keeps focus on the next chip (or the search box).
+  assert.ok(js.includes("const nextChip = kind === 'query' ? null : els.activeFilters?.querySelector('.wb-active-chip');"));
+  assert.ok(js.includes('(nextChip || els.searchInput)?.focus?.({ preventScroll: true });'));
+
+  // Sorting reveals the selected row inside the list only; back-to-feed respects reduced motion.
+  assert.match(js, /els\.sortSelect\?\.addEventListener\('change',[\s\S]*?render\(\);[\s\S]{0,160}?revealFeedSelection\(\);/);
+  assert.match(js, /function backToFeed\(\) \{[\s\S]*?prefers-reduced-motion: reduce[\s\S]*?behavior: reduce \? 'auto' : 'smooth'/);
 });

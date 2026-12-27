@@ -586,12 +586,33 @@ export function createWorkbench({
   }
 
   let searchTimer = null;
+  let searchComposing = false;
 
   function cancelPendingSearch() {
     if (searchTimer) {
       clearTimeout(searchTimer);
       searchTimer = null;
     }
+  }
+
+  // Shared by live typing and the end of an IME composition: update the query,
+  // reveal/hide recent searches, and debounce the full workbench re-render.
+  function applySearchInput(value) {
+    wbState.query = value;
+    wbState.feedLimit = WORKBENCH_PAGE_SIZE;
+    if (els.searchClear) els.searchClear.hidden = !wbState.query.trim();
+    cancelPendingSearch();
+    if (!wbState.query.trim()) {
+      // Empty input: reveal recent searches right away; results render on commit.
+      renderSearchHistory();
+    } else if (els.searchHistory) {
+      els.searchHistory.hidden = true;
+    }
+    // Debounce the full workbench re-render while typing.
+    searchTimer = setTimeout(() => {
+      searchTimer = null;
+      commitSearch();
+    }, SEARCH_DEBOUNCE_MS);
   }
 
   function persistSearchHistory() {
@@ -957,7 +978,9 @@ export function createWorkbench({
       return;
     }
     const target = els.feedList?.closest('.wb-feed-pane') || els.feedList;
-    target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    const reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target?.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   }
 
   function renderInspector(selectedItem, allItems) {
@@ -1244,6 +1267,15 @@ export function createWorkbench({
     }
   }
 
+  // Single-column pointer selections leave the feed list above the viewport.
+  // Park focus on the reader's active tab (sticky, already visible) without
+  // scrolling, so the next Tab continues inside the article instead of pulling
+  // the page back up to the feed list.
+  function focusReaderStart() {
+    const activeTab = [...els.inspectorTabs].find(btn => btn.getAttribute('data-wb-tab') === wbState.activeTab);
+    activeTab?.focus?.({ preventScroll: true });
+  }
+
   function stepFeedSelection(delta, { focusItem = false, revealFeed = true } = {}) {
     const nextKey = stepSelectionKey(wbState.lastHits, wbState.selectedKey, delta);
     if (!nextKey) return;
@@ -1271,24 +1303,28 @@ export function createWorkbench({
 
   // Bind Workbench Events
   els.searchInput?.addEventListener('input', (e) => {
-    wbState.query = e.target.value;
-    wbState.feedLimit = WORKBENCH_PAGE_SIZE;
-    if (els.searchClear) els.searchClear.hidden = !wbState.query.trim();
+    // IME composition (pinyin, kana, hangul…) fires input events for raw
+    // composing text: hold the search until compositionend so mid-composition
+    // letters never flash "no matches" or get recorded as a search.
+    if (searchComposing || e.isComposing) return;
+    applySearchInput(e.target.value);
+  });
+
+  els.searchInput?.addEventListener('compositionstart', () => {
+    searchComposing = true;
     cancelPendingSearch();
-    if (!wbState.query.trim()) {
-      // Empty input: reveal recent searches right away; results render on commit.
-      renderSearchHistory();
-    } else if (els.searchHistory) {
-      els.searchHistory.hidden = true;
-    }
-    // Debounce the full workbench re-render while typing.
-    searchTimer = setTimeout(() => {
-      searchTimer = null;
-      commitSearch();
-    }, SEARCH_DEBOUNCE_MS);
+  });
+
+  els.searchInput?.addEventListener('compositionend', (e) => {
+    searchComposing = false;
+    // Commit the composed text now: covers browsers whose final input event
+    // arrives before compositionend (and is skipped above while composing).
+    applySearchInput(e.target ? e.target.value : (els.searchInput?.value || ''));
   });
 
   els.searchInput?.addEventListener('keydown', (e) => {
+    // While the IME candidate window is open, Enter/Arrow/Escape belong to it.
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') {
       cancelPendingSearch();
       wbState.query = '';
@@ -1330,7 +1366,8 @@ export function createWorkbench({
     wbState.sort = WORKBENCH_SORT_MODES.some(m => m.id === e.target.value) ? e.target.value : 'relevance';
     wbState.feedLimit = WORKBENCH_PAGE_SIZE;
     render();
-    els.feedList?.querySelector('.wb-item.is-selected')?.scrollIntoView?.({ block: 'nearest' });
+    // Keep the selected row visible inside the list only; never scroll the page.
+    revealFeedSelection();
   });
 
   const copyViewLink = () => {
@@ -1369,6 +1406,8 @@ export function createWorkbench({
 
   els.ragRunBtn?.addEventListener('click', () => runRagQuery(els.ragInput?.value || ''));
   els.ragInput?.addEventListener('keydown', (e) => {
+    // Enter that confirms an IME candidate must not fire the local RAG query.
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       runRagQuery(els.ragInput.value);
@@ -1434,7 +1473,10 @@ export function createWorkbench({
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       resetFeedScroll();
       render();
-      els.searchInput?.focus?.();
+      // Clearing a chip should keep focus in the filter toolbar: the next
+      // remaining chip, or the search box once no chips are left.
+      const nextChip = kind === 'query' ? null : els.activeFilters?.querySelector('.wb-active-chip');
+      (nextChip || els.searchInput)?.focus?.({ preventScroll: true });
       return;
     }
 
@@ -1472,12 +1514,23 @@ export function createWorkbench({
     const tagBtn = e.target.closest('[data-wb-tag]');
     if (tagBtn) {
       const nextTag = tagBtn.getAttribute('data-wb-tag');
+      const fromReader = Boolean(tagBtn.closest('.wb-inspector-pane'));
       wbState.tag = wbState.tag === nextTag ? '' : nextTag;
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       resetFeedScroll();
       render();
-      if (wbState.tag) root.querySelector(`[data-wb-tag="${cssEscape(wbState.tag)}"]`)?.focus?.();
-      else els.tagBar?.querySelector('.wb-tag-chip')?.focus?.();
+      if (fromReader) {
+        // Tag pills inside the article only narrow the feed list: never drag
+        // the reader (or the page on phones) back to the article header or the
+        // feed's tag bar. Pointer clicks park focus on the visible reader tab
+        // bar; keyboard activation stays on the rebuilt tag pill in place.
+        if (e.detail > 0) focusReaderStart();
+        else root.querySelector(`#wb-inspect-head [data-wb-tag="${cssEscape(nextTag)}"]`)?.focus?.({ preventScroll: true });
+      } else if (wbState.tag) {
+        root.querySelector(`#wb-tag-bar [data-wb-tag="${cssEscape(wbState.tag)}"]`)?.focus?.({ preventScroll: true });
+      } else {
+        els.tagBar?.querySelector('.wb-tag-chip')?.focus?.({ preventScroll: true });
+      }
       return;
     }
 
@@ -1639,7 +1692,10 @@ export function createWorkbench({
       const isFeedItem = selectEl.classList.contains('wb-item');
       selectByKey(selectEl.getAttribute('data-wb-select'));
       if (isFeedItem) {
-        focusSelectedFeedItem();
+        // Pointer picks on phones scroll down to the article: move focus with
+        // the reader rather than leaving it on the row now above the viewport.
+        if (isSingleColumn() && e.detail > 0) focusReaderStart();
+        else focusSelectedFeedItem();
         scrollReaderIntoView();
       } else if (isSingleColumn()) {
         // Related cards, constellation nodes and RAG citations can sit far below
