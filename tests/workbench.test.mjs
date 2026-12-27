@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261224-v35'));
-  assert.ok(sw.includes('vibekb-studio-v35'));
+  assert.ok(html.includes('v=20261224-v36'));
+  assert.ok(sw.includes('vibekb-studio-v36'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v35'));
-  assert.ok(sw.includes('vibekb-studio-v35'));
+  assert.ok(html.includes('v=20261224-v36'));
+  assert.ok(sw.includes('vibekb-studio-v36'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v35'));
-  assert.ok(sw.includes('vibekb-studio-v35'));
+  assert.ok(html.includes('v=20261224-v36'));
+  assert.ok(sw.includes('vibekb-studio-v36'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -744,8 +744,8 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v35'));
-  assert.ok(sw.includes('vibekb-studio-v35'));
+  assert.ok(html.includes('v=20261224-v36'));
+  assert.ok(sw.includes('vibekb-studio-v36'));
 
   // Switching tabs re-measures the outline strip; observer tracks the TOC too
   assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
@@ -776,4 +776,33 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   assert.ok(js.includes('el.focus?.({ preventScroll: true });'));
   assert.ok(js.includes('?.focus?.({ preventScroll: true });'));
   assert.match(js, /const bmBtn = e\.target\.closest\('\[data-wb-bm-key\]'\);[\s\S]*?preventScroll: true[\s\S]*?preventScroll: true/);
+});
+
+test('v36 feed list follows reader selection, TOC strip keeps manual scroll on re-render, hidden-panel offset guard, coarse touch targets', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+  assert.ok(html.includes('v=20261224-v36'));
+  assert.ok(sw.includes('vibekb-studio-v36'));
+
+  // Reader-side selection (pager, related cards, constellation, wiki links)
+  // reveals the matching feed row inside the list without scrolling the page.
+  assert.ok(js.includes('function revealFeedSelection()'));
+  assert.match(js, /if \(ar\.top < lr\.top \+ pad\) els\.feedList\.scrollTop -= \(lr\.top \+ pad - ar\.top\);/);
+  assert.match(js, /else if \(ar\.bottom > lr\.bottom - pad\) els\.feedList\.scrollTop \+= \(ar\.bottom - lr\.bottom \+ pad\);/);
+  assert.match(js, /function selectByKey\(key, \{ switchToInspect = true \} = \{\}\) \{[\s\S]*?render\(\);[\s\S]{0,300}?revealFeedSelection\(\);\r?\n\s*return true;/);
+
+  // Same-article re-renders restore the active pill without re-revealing it,
+  // so a manually scrolled outline strip is not snapped back.
+  assert.ok(js.includes('const prevActiveId = resetScroll ? null : lastTocActiveId;'));
+  assert.ok(js.includes('if (prevActiveId) setTocActive(prevActiveId);'));
+
+  // Hidden reader tab (Prompt / RAG) must not overwrite --wb-toc-h with 0px.
+  assert.ok(js.includes('if (els.panelInspect && els.panelInspect.hidden) return;'));
+
+  // Coarse pointers get comfortable tap targets without changing desktop density.
+  assert.ok(css.includes('/* ===== v36 TOUCH TARGETS FOR COARSE POINTERS ===== */'));
+  assert.match(css, /@media \(pointer: coarse\) \{[\s\S]*?\.wb-reader-btn,\s*\.wb-pager-top,\s*\.wb-pager-list \{\s*height: 36px;\s*\}[\s\S]*?\.wb-mini-btn \{[\s\S]*?height: 32px;[\s\S]*?\.wb-doc-tag \{[\s\S]*?height: 30px;[\s\S]*?\.wb-prompt-select,\s*\.wb-var-field input \{\s*height: 36px;\s*\}/);
 });

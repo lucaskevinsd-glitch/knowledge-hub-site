@@ -278,6 +278,10 @@ export function createWorkbench({
       const topbarH = Math.round(topbar.getBoundingClientRect().height);
       docEl.style.setProperty('--wb-topbar-h', `${topbarH}px`);
     }
+    // While the Prompt / RAG tab hides the reader, the outline strip has no
+    // layout box; keep the last measured height instead of publishing 0px.
+    // Switching back re-measures in setTab() (and via the TOC ResizeObserver).
+    if (els.panelInspect && els.panelInspect.hidden) return;
     const tocH = els.toc && !els.toc.hidden ? Math.round(els.toc.getBoundingClientRect().height) : 0;
     docEl.style.setProperty('--wb-toc-h', `${tocH}px`);
   }
@@ -343,6 +347,10 @@ export function createWorkbench({
     // Switching articles starts the new outline at its first pill; re-renders
     // of the same article keep the strip where the reader left it.
     const prevScroll = prevList && !resetScroll ? prevList.scrollLeft : 0;
+    // Same-article re-renders (bookmark toggles, etc.) keep the highlighted
+    // pill too, so the next scroll pass doesn't snap a manually scrolled strip
+    // back to the active entry.
+    const prevActiveId = resetScroll ? null : lastTocActiveId;
     tocJumpLock = null;
     clearTimeout(tocJumpTimer);
     tocJumpTimer = null;
@@ -369,6 +377,9 @@ export function createWorkbench({
       nextList.scrollLeft = prevScroll;
       nextList.addEventListener('scroll', updateTocScrollHints, { passive: true });
     }
+    // Re-light the pill that was active before the rebuild without revealing
+    // it, so the strip stays exactly where the reader scrolled it.
+    if (prevActiveId) setTocActive(prevActiveId);
     syncStickyOffsets();
     updateTocScrollHints();
   }
@@ -660,7 +671,23 @@ export function createWorkbench({
     if (switchToInspect) wbState.activeTab = 'inspect';
     onBumpActivity?.(1);
     render();
+    // Reader-side navigation (pager, related cards, constellation, wiki links)
+    // can land on a row far down the feed: bring it into the list's own view
+    // without scrolling the page or the reader.
+    revealFeedSelection();
     return true;
+  }
+
+  function revealFeedSelection() {
+    if (!els.feedList) return;
+    const activeEl = els.feedList.querySelector('.wb-item.is-selected');
+    if (!activeEl) return;
+    const lr = els.feedList.getBoundingClientRect();
+    if (lr.height <= 0) return;
+    const ar = activeEl.getBoundingClientRect();
+    const pad = 8;
+    if (ar.top < lr.top + pad) els.feedList.scrollTop -= (lr.top + pad - ar.top);
+    else if (ar.bottom > lr.bottom - pad) els.feedList.scrollTop += (ar.bottom - lr.bottom + pad);
   }
 
   function setTab(tab) {

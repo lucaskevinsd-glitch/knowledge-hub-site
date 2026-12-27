@@ -2989,3 +2989,65 @@ html[data-theme="light"] .wb-search-box {
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
   mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
 }
+
+/* ===== v36 TOUCH TARGETS FOR COARSE POINTERS ===== */
+
+/* On phones/tablets every workbench control reaches a comfortable tap size
+   (36px for primary actions, 30-32px for dense inline chips) while desktop
+   density stays unchanged. */
+@media (pointer: coarse) {
+  .wb-reader-btn,
+  .wb-pager-top,
+  .wb-pager-list {
+    height: 36px;
+  }
+  .wb-copy-link {
+    width: 32px;
+    height: 32px;
+  }
+  .wb-sort-select {
+    height: 32px;
+  }
+  .wb-mini-btn {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+  }
+  .wb-doc-tag {
+    height: 30px;
+    padding: 0 9px;
+  }
+  .wb-inline-link {
+    min-height: 32px;
+    padding: 6px 6px;
+  }
+  .wb-code-copy {
+    height: 32px;
+    padding: 0 10px;
+  }
+  .wb-trail-pill {
+    height: 32px;
+    padding: 0 10px;
+  }
+  .wb-prompt-select,
+  .wb-var-field input {
+    height: 36px;
+  }
+  .wb-inspect-actions .btn-subtle,
+  .wb-inspect-actions .btn-white-sm,
+  .wb-prompt-toolbar .btn-subtle,
+  .wb-prompt-toolbar .btn-white-sm,
+  .wb-rag-bar .btn-white-sm {
+    min-height: 36px;
+  }
+  .wb-search-history-chip,
+  .wb-search-history-clear {
+    min-height: 32px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .wb-search-history-remove {
+    width: 32px;
+    height: 32px;
+  }
+}
