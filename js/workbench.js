@@ -1138,7 +1138,9 @@ export function createWorkbench({
   }
 
   function renderRagPanel() {
-    if (els.ragStarters) {
+    // Starter chips are static: build them once so clicking one never destroys
+    // the focused chip (focus stays on the starter that ran the query).
+    if (els.ragStarters && !els.ragStarters.childElementCount) {
       els.ragStarters.innerHTML = RAG_STARTERS.map(q =>
         `<button type="button" class="wb-tag-chip" data-wb-rag-q="${escapeHtml(q)}">${escapeHtml(q)}</button>`
       ).join('');
@@ -1342,8 +1344,14 @@ export function createWorkbench({
     } else if (e.key === 'Enter') {
       // Flush a pending debounce so Enter always acts on what is typed.
       if (searchTimer) commitSearch();
-      const first = els.feedList?.querySelector('[data-wb-select]');
-      if (first) selectByKey(first.getAttribute('data-wb-select'));
+      // Arrow keys highlight a hit while focus stays in the search box:
+      // Enter opens that highlighted result instead of jumping to row one.
+      const highlightedKey = wbState.lastHits.some(({ item }) => item && item._key === wbState.selectedKey)
+        ? wbState.selectedKey
+        : null;
+      const targetKey = highlightedKey
+        || els.feedList?.querySelector('[data-wb-select]')?.getAttribute('data-wb-select');
+      if (targetKey) selectByKey(targetKey);
     }
   });
 
@@ -1457,6 +1465,9 @@ export function createWorkbench({
       if (els.searchInput) els.searchInput.value = '';
       resetFeedScroll();
       render();
+      // The reset button disappears with the empty state / chip row: keep focus
+      // in the toolbar on the search box so keyboard users are not dropped on body.
+      els.searchInput?.focus?.();
       return;
     }
 
@@ -1613,8 +1624,20 @@ export function createWorkbench({
       const fromReaderBar = Boolean(bmBtn.closest('.wb-reader-actions'));
       onToggleBookmark?.(bmKey);
       render();
-      if (fromReaderBar) root.querySelector(`.wb-reader-actions [data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.({ preventScroll: true });
-      else root.querySelector(`#wb-feed-list [data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.({ preventScroll: true });
+      if (fromReaderBar) {
+        root.querySelector(`.wb-reader-actions [data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.({ preventScroll: true });
+      } else {
+        // Focus the rebuilt row button; in "saved only" mode un-bookmarking
+        // removes the row, so fall back to the next row's bookmark, the
+        // empty-state reset button or the saved pill (never the reader button).
+        root.querySelector(`#wb-feed-list [data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.({ preventScroll: true });
+        if (!els.feedList?.contains(document.activeElement)) {
+          const fallback = root.querySelector('#wb-feed-list .wb-item .wb-mini-btn[data-wb-bm-key]')
+            || root.querySelector('#wb-feed-list [data-wb-reset]')
+            || root.querySelector('#wb-scope-bar [data-wb-saved-only]');
+          fallback?.focus?.({ preventScroll: true });
+        }
+      }
       return;
     }
 
@@ -1632,6 +1655,10 @@ export function createWorkbench({
         const extracted = extractSkillPrompts(item);
         if (extracted.length) wbState.activePromptId = extracted[0].id;
         setTab('prompt');
+        // The trigger button sits in the now-hidden article panel: land focus on
+        // the first prompt variable (or the template picker) so typing can start.
+        const firstVar = els.promptVars?.querySelector('input[data-wb-var]');
+        (firstVar || els.promptSelect)?.focus?.({ preventScroll: true });
         scrollReaderIntoView();
       }
       return;
@@ -1690,6 +1717,7 @@ export function createWorkbench({
     const selectEl = e.target.closest('[data-wb-select]');
     if (selectEl) {
       const isFeedItem = selectEl.classList.contains('wb-item');
+      const fromRag = Boolean(selectEl.closest('#wb-panel-rag'));
       selectByKey(selectEl.getAttribute('data-wb-select'));
       if (isFeedItem) {
         // Pointer picks on phones scroll down to the article: move focus with
@@ -1697,8 +1725,13 @@ export function createWorkbench({
         if (isSingleColumn() && e.detail > 0) focusReaderStart();
         else focusSelectedFeedItem();
         scrollReaderIntoView();
+      } else if (fromRag) {
+        // A RAG citation opens the article and hides the RAG panel it lived in:
+        // park focus on the visible reader tab bar instead of the hidden button.
+        focusReaderStart();
+        if (isSingleColumn()) scrollReaderIntoView();
       } else if (isSingleColumn()) {
-        // Related cards, constellation nodes and RAG citations can sit far below
+        // Related cards, constellation nodes and trail pills can sit far below
         // the article top: bring the freshly opened entry back into view on phones.
         scrollReaderIntoView();
       }
@@ -1749,7 +1782,12 @@ export function createWorkbench({
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      // RAG citations live in a panel that closes once the article opens:
+      // move focus to the visible reader tab bar instead of leaving it on the
+      // hidden citation button.
+      const fromRag = Boolean(itemEl.closest('#wb-panel-rag'));
       selectByKey(itemEl.getAttribute('data-wb-select'));
+      if (fromRag) focusReaderStart();
       if (isSingleColumn()) scrollReaderIntoView();
     }
   });

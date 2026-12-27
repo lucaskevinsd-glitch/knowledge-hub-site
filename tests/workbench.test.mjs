@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261224-v37'));
-  assert.ok(sw.includes('vibekb-studio-v37'));
+  assert.ok(html.includes('v=20261224-v38'));
+  assert.ok(sw.includes('vibekb-studio-v38'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v37'));
-  assert.ok(sw.includes('vibekb-studio-v37'));
+  assert.ok(html.includes('v=20261224-v38'));
+  assert.ok(sw.includes('vibekb-studio-v38'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v37'));
-  assert.ok(sw.includes('vibekb-studio-v37'));
+  assert.ok(html.includes('v=20261224-v38'));
+  assert.ok(sw.includes('vibekb-studio-v38'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -744,8 +744,8 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v37'));
-  assert.ok(sw.includes('vibekb-studio-v37'));
+  assert.ok(html.includes('v=20261224-v38'));
+  assert.ok(sw.includes('vibekb-studio-v38'));
 
   // Switching tabs re-measures the outline strip; observer tracks the TOC too
   assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
@@ -784,8 +784,8 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v37'));
-  assert.ok(sw.includes('vibekb-studio-v37'));
+  assert.ok(html.includes('v=20261224-v38'));
+  assert.ok(sw.includes('vibekb-studio-v38'));
 
   // Reader-side selection (pager, related cards, constellation, wiki links)
   // reveals the matching feed row inside the list without scrolling the page.
@@ -812,8 +812,8 @@ test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v37'));
-  assert.ok(sw.includes('vibekb-studio-v37'));
+  assert.ok(html.includes('v=20261224-v38'));
+  assert.ok(sw.includes('vibekb-studio-v38'));
 
   // Search waits for compositionend: raw pinyin/kana input is never committed,
   // recorded in history, or treated as Enter/Escape/Arrow navigation.
@@ -847,4 +847,43 @@ test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-
   // Sorting reveals the selected row inside the list only; back-to-feed respects reduced motion.
   assert.match(js, /els\.sortSelect\?\.addEventListener\('change',[\s\S]*?render\(\);[\s\S]{0,160}?revealFeedSelection\(\);/);
   assert.match(js, /function backToFeed\(\) \{[\s\S]*?prefers-reduced-motion: reduce[\s\S]*?behavior: reduce \? 'auto' : 'smooth'/);
+});
+
+test('v38 search Enter opens the highlighted hit, reset/RAG/prompt focus handoffs, and static RAG starters', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+  assert.ok(html.includes('v=20261224-v38'));
+  assert.ok(sw.includes('vibekb-studio-v38'));
+
+  // Enter in the search box opens the arrow-highlighted hit (still inside the
+  // current hits) instead of snapping back to the first result; pending debounce
+  // is flushed first so "type + Enter" still selects the top hit.
+  assert.match(js, /if \(searchTimer\) commitSearch\(\);\s*\/\/ Arrow keys highlight a hit while focus stays in the search box:[\s\S]*?const highlightedKey = wbState\.lastHits\.some\(\(\{ item \}\) => item && item\._key === wbState\.selectedKey\)\s*\? wbState\.selectedKey\s*: null;/);
+  assert.match(js, /const targetKey = highlightedKey\s*\|\| els\.feedList\?\.querySelector\('\[data-wb-select\]'\)\?\.getAttribute\('data-wb-select'\);/);
+  assert.ok(js.includes('if (targetKey) selectByKey(targetKey);'));
+
+  // Reset buttons (clear-all chip and empty-state reset) hand focus to the search box.
+  assert.match(js, /const resetBtn = e\.target\.closest\('\[data-wb-reset\]'\);[\s\S]*?render\(\);[\s\S]{0,240}?els\.searchInput\?\.focus\?\.\(\);/);
+
+  // RAG citations switch back to the reader: focus moves to the visible reader tab bar.
+  assert.ok(js.includes("const fromRag = Boolean(selectEl.closest('#wb-panel-rag'));"));
+  assert.match(js, /\} else if \(fromRag\) \{[\s\S]*?focusReaderStart\(\);[\s\S]*?if \(isSingleColumn\(\)\) scrollReaderIntoView\(\);/);
+  assert.ok(js.includes("const fromRag = Boolean(itemEl.closest('#wb-panel-rag'));"));
+  assert.match(js, /const fromRag = Boolean\(itemEl\.closest\('#wb-panel-rag'\)\);\s*selectByKey\(itemEl\.getAttribute\('data-wb-select'\)\);\s*if \(fromRag\) focusReaderStart\(\);/);
+
+  // "试填 Prompt" hides the article panel it was clicked from: focus lands on the first var.
+  assert.ok(js.includes("const firstVar = els.promptVars?.querySelector('input[data-wb-var]');"));
+  assert.ok(js.includes('(firstVar || els.promptSelect)?.focus?.({ preventScroll: true });'));
+
+  // RAG starter chips are static and built once so the clicked chip keeps focus.
+  assert.ok(js.includes('if (els.ragStarters && !els.ragStarters.childElementCount) {'));
+
+  // Un-bookmarking inside "saved only" falls back to the next row / reset / saved pill.
+  assert.ok(js.includes('if (!els.feedList?.contains(document.activeElement)) {'));
+  assert.ok(js.includes("const fallback = root.querySelector('#wb-feed-list .wb-item .wb-mini-btn[data-wb-bm-key]')"));
+  assert.ok(js.includes("|| root.querySelector('#wb-feed-list [data-wb-reset]')"));
+  assert.ok(js.includes("|| root.querySelector('#wb-scope-bar [data-wb-saved-only]');"));
+  assert.ok(js.includes('fallback?.focus?.({ preventScroll: true });'));
 });
