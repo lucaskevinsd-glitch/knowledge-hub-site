@@ -1140,18 +1140,27 @@ export function createWorkbench({
       const val = ae.getAttribute?.(attr);
       if (val) desc[attr] = val;
     }
-    return Object.keys(desc).length ? desc : null;
+    if (!Object.keys(desc).length) return null;
+    // Remember which pane owned focus so a re-render returns it to the same spot.
+    if (ae.closest('#wb-feed-list')) desc._pane = 'feed';
+    else if (ae.closest('.wb-inspector-pane')) desc._pane = 'reader';
+    return desc;
   }
 
   function restoreFocus(desc) {
     if (!desc || typeof document === 'undefined') return;
     const ae = document.activeElement;
     if (ae && ae !== document.body && root.contains(ae)) return;
+    const scope = desc._pane === 'reader'
+      ? (els.inspectorPane || root)
+      : (desc._pane === 'feed' ? (els.feedList || root) : root);
     for (const [attr, val] of Object.entries(desc)) {
+      if (attr.startsWith('_')) continue;
       const selector = attr === 'id' ? `#${cssEscape(val)}` : `[${attr}="${cssEscape(val)}"]`;
-      const el = root.querySelector(selector);
+      const el = scope.querySelector(selector) || (scope !== root ? root.querySelector(selector) : null);
       if (el) {
-        el.focus?.();
+        // Restored focus must never yank the reader or the page back into view.
+        el.focus?.({ preventScroll: true });
         return;
       }
     }
@@ -1524,8 +1533,8 @@ export function createWorkbench({
       const fromReaderBar = Boolean(bmBtn.closest('.wb-reader-actions'));
       onToggleBookmark?.(bmKey);
       render();
-      if (fromReaderBar) root.querySelector(`.wb-reader-actions [data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.();
-      else root.querySelector(`[data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.();
+      if (fromReaderBar) root.querySelector(`.wb-reader-actions [data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.({ preventScroll: true });
+      else root.querySelector(`#wb-feed-list [data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.({ preventScroll: true });
       return;
     }
 

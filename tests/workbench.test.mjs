@@ -659,7 +659,7 @@ test('workbench feed uses roving tabindex, extended keyboard navigation, and foc
   // Focus is restored after re-rendering interactive controls
   assert.ok(js.includes("root.querySelector('[data-wb-saved-only]')?.focus?.()"));
   assert.ok(js.includes("root.querySelector(`[data-wb-scope=\"${cssEscape(nextScope)}\"]`)?.focus?.()"));
-  assert.ok(js.includes("root.querySelector(`[data-wb-bm-key=\"${cssEscape(bmKey)}\"]`)?.focus?.()"));
+  assert.ok(js.includes("root.querySelector(`#wb-feed-list [data-wb-bm-key=\"${cssEscape(bmKey)}\"]`)?.focus?.({ preventScroll: true })"));
 });
 
 test('search history helpers normalize, coalesce typing prefixes, dedupe, and persist safely', () => {
@@ -768,4 +768,12 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   assert.ok(js.includes("els.toc?.addEventListener('keydown', (e) => {"));
   assert.ok(js.includes("if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;"));
   assert.ok(js.includes('pills[next].focus({ preventScroll: true });'));
+
+  // Restored focus stays in its own pane and never scrolls the reader/page
+  assert.ok(js.includes("if (ae.closest('#wb-feed-list')) desc._pane = 'feed';"));
+  assert.ok(js.includes("else if (ae.closest('.wb-inspector-pane')) desc._pane = 'reader';"));
+  assert.ok(js.includes("if (attr.startsWith('_')) continue;"));
+  assert.ok(js.includes('el.focus?.({ preventScroll: true });'));
+  assert.ok(js.includes('?.focus?.({ preventScroll: true });'));
+  assert.match(js, /const bmBtn = e\.target\.closest\('\[data-wb-bm-key\]'\);[\s\S]*?preventScroll: true[\s\S]*?preventScroll: true/);
 });
