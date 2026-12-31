@@ -75,17 +75,17 @@ export function estimateDiagramBoxWidth(nodes) {
 export function resolveDiagramSvgForExport(svg, tokens = {}) {
   const palette = {
     accent: tokens.accent || '#f59e0b',
-    bgElevated: tokens.bgElevated || '#14171e',
-    textPrimary: tokens.textPrimary || '#eef0f4',
-    textMuted: tokens.textMuted || '#9aa2b1',
+    bgElevated: tokens.bgElevated || '#171a20',
+    textPrimary: tokens.textPrimary || '#f7f8f8',
+    textMuted: tokens.textMuted || '#868f9c',
     borderSubtle: tokens.borderSubtle || 'rgba(255,255,255,0.16)'
   };
   return String(svg || '')
     .replace(/var\(--accent,\s*[^)]+\)/g, palette.accent)
-    .replace(/var\(--bg-elevated,\s*[^)]+\)/g, palette.bgElevated)
-    .replace(/var\(--text-primary,\s*[^)]+\)/g, palette.textPrimary)
+    .replace(/var\(--(?:surface-elevated|bg-elevated),\s*[^)]+\)/g, palette.bgElevated)
+    .replace(/var\(--(?:text|text-primary),\s*[^)]+\)/g, palette.textPrimary)
     .replace(/var\(--text-muted,\s*[^)]+\)/g, palette.textMuted)
-    .replace(/var\(--border-subtle,\s*[^)]+\)/g, palette.borderSubtle);
+    .replace(/var\(--(?:border-strong|border-subtle),\s*[^)]+\)/g, palette.borderSubtle);
 }
 
 export function parseDiagramDsl(dsl) {
@@ -250,7 +250,7 @@ export function renderDiagramSvg(dsl, dir = 'LR') {
   const nodeEls = nodes.map((n, idx) => {
     const p = pos.get(n.id);
     const accentNode = idx === 0;
-    const stroke = accentNode ? 'var(--accent, #f59e0b)' : 'var(--border-subtle, rgba(255,255,255,0.16))';
+    const stroke = accentNode ? 'var(--accent, #f59e0b)' : 'var(--border-strong, rgba(255,255,255,0.16))';
     const labelY = n.sub ? p.y + 25 : p.y + 34;
     const shownLabel = truncateDisplay(n.label, maxLabelUnits);
     const shownSub = n.sub ? truncateDisplay(n.sub, maxSubUnits) : '';
@@ -258,9 +258,9 @@ export function renderDiagramSvg(dsl, dir = 'LR') {
     return `
       <g>
         <title>${escapeHtml(titleText)}</title>
-        <rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="11" fill="var(--bg-elevated, #14171e)" stroke="${stroke}" stroke-width="${accentNode ? 1.6 : 1.1}"/>
-        <text x="${p.cx}" y="${labelY}" text-anchor="middle" fill="var(--text-primary, #eef0f4)" font-family="'Space Grotesk','Noto Sans SC',sans-serif" font-size="13" font-weight="600">${escapeHtml(shownLabel)}</text>
-        ${shownSub ? `<text x="${p.cx}" y="${p.y + 44}" text-anchor="middle" fill="var(--text-muted, #9aa2b1)" font-family="'JetBrains Mono','Noto Sans SC',monospace" font-size="10.5">${escapeHtml(shownSub)}</text>` : ''}
+        <rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="11" fill="var(--surface-elevated, #171a20)" stroke="${stroke}" stroke-width="${accentNode ? 1.6 : 1.1}"/>
+        <text x="${p.cx}" y="${labelY}" text-anchor="middle" fill="var(--text, #f7f8f8)" font-family="'Space Grotesk','Noto Sans SC',sans-serif" font-size="13" font-weight="600">${escapeHtml(shownLabel)}</text>
+        ${shownSub ? `<text x="${p.cx}" y="${p.y + 44}" text-anchor="middle" fill="var(--text-muted, #868f9c)" font-family="'JetBrains Mono','Noto Sans SC',monospace" font-size="11">${escapeHtml(shownSub)}</text>` : ''}
       </g>`;
   }).join('');
 
@@ -298,10 +298,10 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
       const cs = getComputedStyle(document.documentElement);
       return {
         accent: cs.getPropertyValue('--accent').trim() || '#f59e0b',
-        bgElevated: cs.getPropertyValue('--bg-elevated').trim() || '#14171e',
-        textPrimary: cs.getPropertyValue('--text-primary').trim() || '#eef0f4',
-        textMuted: cs.getPropertyValue('--text-muted').trim() || '#9aa2b1',
-        borderSubtle: cs.getPropertyValue('--border-subtle').trim() || 'rgba(255,255,255,0.16)'
+        bgElevated: cs.getPropertyValue('--surface-elevated').trim() || cs.getPropertyValue('--bg-elevated').trim() || '#171a20',
+        textPrimary: cs.getPropertyValue('--text').trim() || cs.getPropertyValue('--text-primary').trim() || '#f7f8f8',
+        textMuted: cs.getPropertyValue('--text-muted').trim() || '#868f9c',
+        borderSubtle: cs.getPropertyValue('--border-strong').trim() || cs.getPropertyValue('--border-subtle').trim() || 'rgba(255,255,255,0.16)'
       };
     } catch {
       return {};

@@ -186,7 +186,7 @@ test('diagram sizes boxes dynamically, routes cyclic back-edges, and resolves CS
   const cyclicSvg = renderDiagramSvg('A [起点] -> B [处理]\nB -> A', 'LR');
   assert.match(cyclicSvg, /data-edge-kind="back"/);
   assert.match(cyclicSvg, /stroke-dasharray="5 4"/);
-  assert.match(cyclicSvg, /var\(--bg-elevated/);
+  assert.match(cyclicSvg, /var\(--surface-elevated/);
 
   const exported = resolveDiagramSvgForExport(cyclicSvg, {
     accent: '#d97706',
@@ -1361,4 +1361,40 @@ test('ui-polish runtime respects reduced-motion, coalesces sheen RAF, and annota
     globalThis.requestAnimationFrame = prevRaf;
     globalThis.cancelAnimationFrame = prevCancelRaf;
   }
+});
+
+test('diagram studio SVG meets >=11px font floor and binds live site theme variables', () => {
+  const svg = renderDiagramSvg('A [Frontend] -> B [Backend]', 'LR');
+  const fontMatches = [...svg.matchAll(/font-size="([0-9.]+)"/g)].map(m => parseFloat(m[1]));
+  assert.ok(fontMatches.length >= 2);
+  for (const px of fontMatches) {
+    assert.ok(px >= 11, `diagram SVG font-size ${px}px must be >= 11px`);
+  }
+  assert.match(svg, /fill="var\(--surface-elevated,/);
+  assert.match(svg, /fill="var\(--text,/);
+  assert.match(svg, /stroke="var\(--border-strong,/);
+
+  const exportedLight = resolveDiagramSvgForExport(svg, {
+    accent: '#4c56c8',
+    bgElevated: '#ffffff',
+    textPrimary: '#15171c',
+    textMuted: '#626a79',
+    borderSubtle: 'rgba(21,23,28,0.18)'
+  });
+  assert.doesNotMatch(exportedLight, /var\(--/);
+  assert.match(exportedLight, /fill="#ffffff"/);
+  assert.match(exportedLight, /fill="#15171c"/);
+  assert.match(exportedLight, /fill="#626a79"/);
+});
+
+test('motion engine canvas HUD readout meets >=11px font floor and WCAG AA alpha', () => {
+  const src = fs.readFileSync(new URL('../js/motion.js', import.meta.url), 'utf8');
+  const fontMatch = src.match(/ctx\.font\s*=\s*'500\s+(\d+(?:\.\d+)?)px\s+"IBM Plex Mono"/);
+  assert.ok(fontMatch, 'expected HUD ctx.font declaration');
+  assert.ok(parseFloat(fontMatch[1]) >= 11, `motion HUD font size ${fontMatch[1]}px must be >= 11px`);
+
+  const fillMatch = src.match(/rgba\(243,241,236,([0-9.]+)\)'\s*:\s*'rgba\(17,17,17,([0-9.]+)\)'/);
+  assert.ok(fillMatch, 'expected HUD readout rgba fillStyle');
+  assert.ok(parseFloat(fillMatch[1]) >= 0.6, 'dark HUD readout alpha should be >= 0.6');
+  assert.ok(parseFloat(fillMatch[2]) >= 0.6, 'light HUD readout alpha should be >= 0.6');
 });

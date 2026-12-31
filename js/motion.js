@@ -146,8 +146,8 @@ export function initHeroPosterCanvas(canvas) {
     ctx.fill();
 
     // Live Swiss coordinate readout
-    ctx.font = '500 10px "IBM Plex Mono", monospace';
-    ctx.fillStyle = isDark ? 'rgba(243,241,236,0.5)' : 'rgba(17,17,17,0.5)';
+    ctx.font = '500 11px "IBM Plex Mono", monospace';
+    ctx.fillStyle = isDark ? 'rgba(243,241,236,0.62)' : 'rgba(17,17,17,0.62)';
     ctx.fillText(`POS ${String(Math.round(mx * 100)).padStart(2, '0')}.${String(Math.round(my * 100)).padStart(2, '0')} // ${active ? 'TRACKING' : 'ORBIT'}`, 16, h - 14);
     ctx.fillText('FIG. 01 — VIBE SYSTEM', 16, 22);
   }
