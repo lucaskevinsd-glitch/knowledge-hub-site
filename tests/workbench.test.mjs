@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261224-v46'));
-  assert.ok(sw.includes('vibekb-studio-v46'));
+  assert.ok(html.includes('v=20261231-v48'));
+  assert.ok(sw.includes('vibekb-studio-v48'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v46'));
-  assert.ok(sw.includes('vibekb-studio-v46'));
+  assert.ok(html.includes('v=20261231-v48'));
+  assert.ok(sw.includes('vibekb-studio-v48'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v46'));
-  assert.ok(sw.includes('vibekb-studio-v46'));
+  assert.ok(html.includes('v=20261231-v48'));
+  assert.ok(sw.includes('vibekb-studio-v48'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -744,8 +744,8 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v46'));
-  assert.ok(sw.includes('vibekb-studio-v46'));
+  assert.ok(html.includes('v=20261231-v48'));
+  assert.ok(sw.includes('vibekb-studio-v48'));
 
   // Switching tabs re-measures the outline strip; observer tracks the TOC too
   assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
@@ -784,8 +784,8 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v46'));
-  assert.ok(sw.includes('vibekb-studio-v46'));
+  assert.ok(html.includes('v=20261231-v48'));
+  assert.ok(sw.includes('vibekb-studio-v48'));
 
   // Reader-side selection (pager, related cards, constellation, wiki links)
   // reveals the matching feed row inside the list without scrolling the page.
@@ -812,8 +812,8 @@ test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v46'));
-  assert.ok(sw.includes('vibekb-studio-v46'));
+  assert.ok(html.includes('v=20261231-v48'));
+  assert.ok(sw.includes('vibekb-studio-v48'));
 
   // Search waits for compositionend: raw pinyin/kana input is never committed,
   // recorded in history, or treated as Enter/Escape/Arrow navigation.
@@ -854,8 +854,8 @@ test('v38 search Enter opens the highlighted hit, reset/RAG/prompt focus handoff
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v46'));
-  assert.ok(sw.includes('vibekb-studio-v46'));
+  assert.ok(html.includes('v=20261231-v48'));
+  assert.ok(sw.includes('vibekb-studio-v48'));
 
   // Enter in the search box opens the arrow-highlighted hit (still inside the
   // current hits) instead of snapping back to the first result; pending debounce
@@ -894,8 +894,8 @@ test('v43 reader search highlights, out-of-filter notice, tag spelling canonical
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v46'));
-  assert.ok(sw.includes('vibekb-studio-v46'));
+  assert.ok(html.includes('v=20261231-v48'));
+  assert.ok(sw.includes('vibekb-studio-v48'));
 
   // Reader highlights the same hit terms as the feed; the focus drawer receives
   // the active search as its second (searchContext) argument.
@@ -975,8 +975,8 @@ test('v44 alias query variants run as independent searches, merge hits with unio
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v46'));
-  assert.ok(sw.includes('vibekb-studio-v46'));
+  assert.ok(html.includes('v=20261231-v48'));
+  assert.ok(sw.includes('vibekb-studio-v48'));
 
   // Each alias spelling is searched on its own so the shared engine keeps the
   // exact-phrase bonus and Latin-term coverage of the original query, then the
@@ -1217,4 +1217,52 @@ test('v46 alias rewrites keep qualifiers and slash-compact spellings expand (htm
   const mcpTools = titles('mcp-server 工具');
   assert.ok(mcpTools.includes('MCP Server 极速脚手架与工具规范'));
   assert.ok(mcpTools.every((t) => !['工具收藏', '视频生成工具', '图像生成工具', '语音合成工具'].includes(t)));
+});
+
+test('v48 workbench typography: every font-size in workbench.css is at least 11px (Apple HIG legibility floor)', () => {
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(html.includes('v=20261231-v48'));
+  assert.ok(sw.includes('vibekb-studio-v48'));
+
+  // v46 audit flagged 11 sub-11px declarations (10px x4, 10.5px x7); none may remain.
+  const small = [];
+  const re = /font-size:\s*([0-9.]+)(px|rem|em|pt)/g;
+  let m;
+  while ((m = re.exec(css))) {
+    const v = Number(m[1]);
+    const px = m[2] === 'px' ? v : m[2] === 'pt' ? (v * 4) / 3 : v * 16;
+    if (px < 11 - 1e-6) {
+      const line = css.slice(0, m.index).split('\n').length;
+      small.push(`${line}:${m[0]}`);
+    }
+  }
+  assert.deepEqual(small, [], `sub-11px font sizes remain: ${small.join(', ')}`);
+
+  for (const selector of [
+    '.wb-scope-count',
+    '.wb-feed-head-meta .mono-dim',
+    '.wb-item-tag',
+    '.wb-trail-label',
+    '.wb-tier-pill',
+    '.wb-pipe-num',
+    '.wb-cnode-center-label',
+    '.wb-lab-empty-tag',
+    '.wb-toc-label',
+    '.wb-toc-count'
+  ]) {
+    const idx = css.indexOf(`${selector} {`);
+    assert.ok(idx >= 0, `${selector} exists`);
+    const block = css.slice(idx, css.indexOf('}', idx));
+    assert.ok(block.includes('font-size: 11px;'), `${selector} sits on the 11px floor`);
+  }
+
+  // Constellation labels (desktop base + mobile override) also stay >= 11px.
+  const nodeLabels = css.match(/\.wb-cnode-label \{[\s\S]*?font-size: ([0-9.]+)px;/g) || [];
+  assert.ok(nodeLabels.length >= 2);
+  for (const block of nodeLabels) {
+    const px = Number(block.match(/font-size: ([0-9.]+)px/)[1]);
+    assert.ok(px >= 11, `wb-cnode-label is ${px}px`);
+  }
 });

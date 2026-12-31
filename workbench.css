@@ -487,7 +487,7 @@ html[data-theme="light"] .wb-search-history {
   background: var(--subtle-tint);
   border: 1px solid var(--border-soft);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1;
   color: var(--text-muted);
 }
@@ -674,7 +674,7 @@ html[data-theme="light"] .wb-search-history {
   border-radius: 999px;
   background: var(--card-bg);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -982,7 +982,7 @@ html[data-theme="light"] .wb-search-history {
 
 .wb-item-tag {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1176,7 +1176,7 @@ html[data-theme="light"] .wb-search-history {
 
 .wb-trail-label {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -1259,7 +1259,7 @@ html[data-theme="light"] .wb-search-history {
 
 .wb-tier-pill {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   padding: 2px 7px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -1577,7 +1577,7 @@ html[data-theme="light"] .wb-search-history {
 
 .wb-pipe-num {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--accent);
 }
@@ -1732,7 +1732,7 @@ html[data-theme="light"] .wb-search-history {
   background: var(--surface);
   border: 1px solid var(--border);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
   color: var(--text-secondary);
   white-space: nowrap;
@@ -2202,7 +2202,7 @@ html[data-theme="light"] .wb-copy-link.is-copied {
 
 .wb-lab-empty-tag {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.08em;
   color: var(--accent);
@@ -2805,7 +2805,7 @@ html[data-theme="light"] .wb-search-box {
   }
   .wb-cnode-label {
     max-width: 76px;
-    font-size: 10.5px;
+    font-size: 11px;
   }
 }
 
@@ -2881,14 +2881,14 @@ html[data-theme="light"] .wb-search-box {
   gap: 5px;
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   color: var(--text-muted);
   white-space: nowrap;
 }
 
 .wb-toc-count {
-  font-size: 10px;
+  font-size: 11px;
   opacity: 0.85;
 }
 
