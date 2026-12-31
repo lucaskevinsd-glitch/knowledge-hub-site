@@ -58,9 +58,10 @@ export function queryLocalRag(question, items) {
 const COMMANDS = ['help', 'ask', 'ls', 'search', 'open', 'new', 'stats', 'goto', 'clear'];
 const LS_KINDS = ['skills', 'tools', 'notes', 'projects', 'news'];
 const GOTO_VIEWS = [
-  'overview', 'skills', 'tools', 'notes', 'news', 'projects',
+  'overview', 'skills', 'tools', 'notes', 'news', 'projects', 'prompts', 'saved',
   'graph', 'sandbox', 'toolbox', 'kanban', 'diagram', 'forge', 'flashcards', 'canvas'
 ];
+const VALID_GOTO_VIEWS = new Set(GOTO_VIEWS);
 const MAX_OUTPUT_ROWS = 120;
 
 export function autocompleteTerminalInput(raw) {
@@ -100,9 +101,14 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
   let histIdx = -1;
   let draftInput = '';
   let previousFocus = null;
+  let focusTimer = 0;
   const activeRafs = new Set();
 
   function cancelStreams() {
+    if (focusTimer) {
+      clearTimeout(focusTimer);
+      focusTimer = 0;
+    }
     activeRafs.forEach(id => cancelAnimationFrame(id));
     activeRafs.clear();
   }
@@ -276,6 +282,10 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
 
     if (lc === 'goto' || lc === 'cd') {
       const target = arg.toLowerCase() || 'overview';
+      if (!VALID_GOTO_VIEWS.has(target)) {
+        printHtml(`<span class="vt-err">未知视图「${escapeHtml(arg)}」。可选：${GOTO_VIEWS.join(' / ')}</span>`);
+        return;
+      }
       onNavigate && onNavigate(target);
       printHtml(`<span class="vt-ok">已切换视图 → #/${escapeHtml(target)}</span>`);
       return;
@@ -303,13 +313,23 @@ export function createVibeTerminal({ overlay, getItems, onOpenItem, onNavigate, 
   }
 
   function open() {
-    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    previousFocus = document.activeElement && typeof document.activeElement.focus === 'function'
+      ? document.activeElement
+      : null;
     overlay.hidden = false;
     overlay.classList.add('open');
-    setTimeout(() => input?.focus(), 30);
+    if (focusTimer) clearTimeout(focusTimer);
+    focusTimer = setTimeout(() => {
+      focusTimer = 0;
+      if (!overlay.hidden) input?.focus();
+    }, 30);
   }
 
   function close() {
+    if (focusTimer) {
+      clearTimeout(focusTimer);
+      focusTimer = 0;
+    }
     overlay.classList.remove('open');
     overlay.hidden = true;
     if (previousFocus && previousFocus.isConnected) {

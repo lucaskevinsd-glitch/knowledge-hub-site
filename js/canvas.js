@@ -379,7 +379,10 @@ export function createSpatialCanvas({ container, getKnowledgeItems, onOpenItem, 
       const pt = screenToWorld(e.clientX, e.clientY);
       draggingNode.node.x = Math.round(pt.x - draggingNode.dx);
       draggingNode.node.y = Math.round(pt.y - draggingNode.dy);
-      const el = nodesLayer.querySelector(`[data-sc-node="${CSS.escape(draggingNode.node.id)}"]`);
+      const escapedId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(draggingNode.node.id)
+        : String(draggingNode.node.id).replace(/["\\]/g, '\\$&');
+      const el = nodesLayer.querySelector(`[data-sc-node="${escapedId}"]`);
       if (el) {
         el.style.left = `${draggingNode.node.x}px`;
         el.style.top = `${draggingNode.node.y}px`;

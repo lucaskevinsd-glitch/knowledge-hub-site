@@ -26,10 +26,12 @@ import {
 } from '../js/motion.js';
 import {
   clampTooltipPosition,
-  exceededDragThreshold
+  exceededDragThreshold,
+  createKnowledgeGraph
 } from '../js/graph.js';
 import {
-  filterFlashcards
+  filterFlashcards,
+  createFlashcards
 } from '../js/flashcards.js';
 import {
   estimateDiagramBoxWidth,
@@ -39,12 +41,14 @@ import {
 import {
   computeZoomCamera,
   computeCanvasBounds,
-  findDropTargetNodeId
+  findDropTargetNodeId,
+  createSpatialCanvas
 } from '../js/canvas.js';
 import {
   sanitizeTaskList,
   filterTasksByPriority,
-  moveTaskInList
+  moveTaskInList,
+  createKanban
 } from '../js/tasks.js';
 import {
   escapeInlineScript,
@@ -53,8 +57,14 @@ import {
   createSandbox
 } from '../js/sandbox.js';
 import {
-  autocompleteTerminalInput
+  autocompleteTerminalInput,
+  createVibeTerminal
 } from '../js/terminal.js';
+import {
+  initOverviewAnchorBar,
+  initCardSpecularSheen,
+  initExternalProjectBadges
+} from '../js/ui-polish.js';
 import {
   normalizeSoundscapeMode,
   clampSoundscapeVolume,
@@ -727,5 +737,628 @@ test('sandbox handleMessage runs cleanly when editor is connected and unregister
     globalThis.window = prevWindow;
     globalThis.document = prevDocument;
     globalThis.localStorage = prevLocalStorage;
+  }
+});
+
+test('graph runtime guards missing 2D context, handles tap/keyboard selection, and auto-destroys when detached', () => {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  const prevGetComputedStyle = globalThis.getComputedStyle;
+  const prevRO = globalThis.ResizeObserver;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancelRaf = globalThis.cancelAnimationFrame;
+
+  const docListeners = new Map();
+  const canvasListeners = new Map();
+  let rafSeq = 0;
+  let canceledIds = [];
+  let roDisconnected = false;
+
+  const mockCtx = {
+    setTransform() {},
+    clearRect() {},
+    save() {},
+    restore() {},
+    translate() {},
+    scale() {},
+    beginPath() {},
+    arc() {},
+    stroke() {},
+    moveTo() {},
+    lineTo() {},
+    fill() {},
+    fillText() {}
+  };
+  const attrs = new Map();
+  const canvas = {
+    isConnected: true,
+    width: 0,
+    height: 0,
+    clientWidth: 640,
+    clientHeight: 400,
+    style: { cursor: '' },
+    getContext: () => mockCtx,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 400 }),
+    hasAttribute: (k) => attrs.has(k),
+    setAttribute: (k, v) => attrs.set(k, v),
+    setPointerCapture() { throw new Error('synthetic pointer'); },
+    addEventListener: (ev, fn) => canvasListeners.set(ev, fn)
+  };
+  const tooltip = { hidden: true, innerHTML: '', offsetWidth: 160, offsetHeight: 48, style: { left: '', top: '' } };
+
+  globalThis.window = { devicePixelRatio: 1 };
+  globalThis.document = {
+    hidden: false,
+    documentElement: { getAttribute: () => 'dark' },
+    addEventListener: (ev, fn) => docListeners.set(ev, fn),
+    removeEventListener: (ev, fn) => { if (docListeners.get(ev) === fn) docListeners.delete(ev); }
+  };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '#f59e0b' });
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() { roDisconnected = true; }
+  };
+  globalThis.requestAnimationFrame = () => ++rafSeq;
+  globalThis.cancelAnimationFrame = (id) => { canceledIds.push(id); };
+
+  try {
+    // Missing 2D context returns safe no-op handle
+    const noop = createKnowledgeGraph({ canvas: { getContext: () => null }, tooltip });
+    assert.equal(typeof noop.destroy, 'function');
+    noop.build([]);
+    noop.start();
+    noop.destroy();
+
+    const selected = [];
+    const graph = createKnowledgeGraph({ canvas, tooltip, onSelectItem: (item) => selected.push(item) });
+    const items = [
+      { _key: 'skill-1', _kind: 'skill', title: 'Agent Skill', desc: 'Workflow guide', tags: ['ai'] },
+      { _key: 'note-1', _kind: 'note', title: 'Cloudflare Note', desc: 'Edge deploy', tags: ['cloudflare'] }
+    ];
+    graph.build(items);
+    graph.start();
+    assert.equal(rafSeq, 1);
+
+    // Keyboard navigation focuses first node and Enter selects it
+    let prevented = false;
+    canvasListeners.get('keydown')({ key: 'ArrowRight', preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(tooltip.hidden, false);
+    assert.match(tooltip.innerHTML, /Agent Skill/);
+
+    canvasListeners.get('keydown')({ key: 'Enter', preventDefault() {} });
+    assert.equal(selected.length, 1);
+    assert.equal(selected[0]._key, 'skill-1');
+
+    // Pointerdown with throwing setPointerCapture never crashes
+    canvasListeners.get('pointerdown')({ pointerType: 'mouse', button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+    canvasListeners.get('pointerup')({ clientX: 10, clientY: 10 });
+
+    // Detached canvas auto-destroys on visibilitychange
+    canvas.isConnected = false;
+    docListeners.get('visibilitychange')();
+    assert.equal(docListeners.has('visibilitychange'), false);
+    assert.equal(roDisconnected, true);
+    assert.ok(canceledIds.length >= 1);
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+    globalThis.getComputedStyle = prevGetComputedStyle;
+    globalThis.ResizeObserver = prevRO;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancelRaf;
+  }
+});
+
+test('terminal runtime validates goto/ls commands, cancels streams, and restores focus cleanly', async () => {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancelRaf = globalThis.cancelAnimationFrame;
+
+  const rows = [];
+  let rafSeq = 0;
+  const canceled = [];
+  let inputFocused = 0;
+  let prevFocusRestored = 0;
+  const prevEl = { isConnected: true, focus() { prevFocusRestored += 1; } };
+
+  const output = {
+    innerHTML: '',
+    scrollTop: 0,
+    scrollHeight: 100,
+    get childElementCount() { return rows.length; },
+    get firstElementChild() { return rows[0]; },
+    removeChild(n) { const i = rows.indexOf(n); if (i >= 0) rows.splice(i, 1); },
+    appendChild(n) { rows.push(n); },
+    addEventListener() {}
+  };
+  const input = { value: '', focus() { inputFocused += 1; }, addEventListener() {} };
+  const classes = new Set();
+  const overlay = {
+    hidden: true,
+    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+    querySelector: (sel) => (sel === '#vt-output' ? output : sel === '#vt-input' ? input : null),
+    querySelectorAll: () => [],
+    addEventListener() {}
+  };
+
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  globalThis.document = {
+    activeElement: prevEl,
+    createElement: () => ({
+      className: '',
+      innerHTML: '',
+      textContent: '',
+      isConnected: true,
+      children: [],
+      appendChild(c) { this.children.push(c); }
+    })
+  };
+  globalThis.requestAnimationFrame = () => ++rafSeq;
+  globalThis.cancelAnimationFrame = (id) => { canceled.push(id); };
+
+  try {
+    const navigated = [];
+    const createdNotes = [];
+    const items = [
+      { _key: 's1', _kind: 'skill', title: 'Linear UI Design', desc: 'Dark theme craft', tags: ['ui'] }
+    ];
+    const term = createVibeTerminal({
+      overlay,
+      getItems: () => items,
+      onNavigate: (v) => navigated.push(v),
+      onCreateNote: (t) => createdNotes.push(t)
+    });
+
+    // Opening then immediately closing cancels the 30ms focus timer and restores prior focus
+    term.open();
+    term.close();
+    assert.equal(prevFocusRestored, 1);
+    await new Promise(r => setTimeout(r, 45));
+    assert.equal(inputFocused, 0);
+
+    // Valid & invalid goto commands
+    term.runCommand('goto canvas');
+    assert.deepEqual(navigated, ['canvas']);
+    term.runCommand('goto nonexistent-view');
+    assert.deepEqual(navigated, ['canvas']);
+    assert.match(rows[rows.length - 1].innerHTML, /未知视图/);
+
+    // Invalid ls category prints error; new note invokes callback
+    term.runCommand('ls unknown');
+    assert.match(rows[rows.length - 1].innerHTML, /未知分类/);
+    term.runCommand('new Edge Cache Note');
+    assert.deepEqual(createdNotes, ['Edge Cache Note']);
+
+    // ask starts a streaming RAF and clear cancels it
+    term.runCommand('ask Linear UI');
+    assert.equal(rafSeq, 1);
+    term.runCommand('clear');
+    assert.deepEqual(canceled, [1]);
+
+    term.destroy();
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancelRaf;
+  }
+});
+
+test('spatial canvas runtime handles pointer lifecycle and auto-cleans window listeners when detached', () => {
+  const prevWindow = globalThis.window;
+  const prevLocalStorage = globalThis.localStorage;
+  const prevRaf = globalThis.requestAnimationFrame;
+
+  const winListeners = new Map();
+  const makeEl = () => {
+    const listeners = new Map();
+    const classes = new Set();
+    return {
+      innerHTML: '',
+      textContent: '',
+      value: '',
+      clientWidth: 800,
+      clientHeight: 500,
+      style: {},
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        toggle: (c, force) => (force ? classes.add(c) : classes.delete(c)),
+        has: (c) => classes.has(c)
+      },
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 500 }),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: (ev, fn) => listeners.set(ev, fn),
+      _listeners: listeners,
+      _classes: classes
+    };
+  };
+
+  const els = {
+    '#sc-viewport': makeEl(),
+    '#sc-world': makeEl(),
+    '#sc-wires': makeEl(),
+    '#sc-nodes': makeEl(),
+    '#sc-import-select': makeEl(),
+    '#sc-zoom-label': makeEl(),
+    '#sc-add-node': makeEl(),
+    '#sc-auto-layout': makeEl(),
+    '#sc-reset-cam': makeEl(),
+    '#sc-reset-default': makeEl(),
+    '#sc-zoom-in': makeEl(),
+    '#sc-zoom-out': makeEl(),
+    '#sc-export-svg': makeEl()
+  };
+  const container = {
+    isConnected: true,
+    innerHTML: '',
+    querySelector: (sel) => els[sel] || null
+  };
+
+  globalThis.window = {
+    addEventListener: (ev, fn) => winListeners.set(ev, fn),
+    removeEventListener: (ev, fn) => { if (winListeners.get(ev) === fn) winListeners.delete(ev); }
+  };
+  globalThis.localStorage = { getItem: () => null, setItem() {} };
+  globalThis.requestAnimationFrame = () => 1;
+
+  try {
+    const sc = createSpatialCanvas({ container, getKnowledgeItems: () => [] });
+    assert.equal(winListeners.has('pointermove'), true);
+    assert.equal(winListeners.has('pointerup'), true);
+    assert.equal(winListeners.has('pointercancel'), true);
+
+    // Start pan on empty viewport, move, then cancel
+    els['#sc-viewport']._listeners.get('pointerdown')({
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+      target: { closest: () => null }
+    });
+    assert.equal(els['#sc-viewport']._classes.has('is-panning'), true);
+
+    winListeners.get('pointermove')({ clientX: 140, clientY: 120 });
+    assert.match(els['#sc-world'].style.transform, /translate\(60px, 40px\)/);
+
+    winListeners.get('pointercancel')();
+    assert.equal(els['#sc-viewport']._classes.has('is-panning'), false);
+
+    // Detaching container auto-unregisters all 3 window listeners
+    container.isConnected = false;
+    winListeners.get('pointermove')({ clientX: 150, clientY: 150 });
+    assert.equal(winListeners.size, 0);
+
+    // Explicit destroy remains idempotent
+    sc.destroy();
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.localStorage = prevLocalStorage;
+    globalThis.requestAnimationFrame = prevRaf;
+  }
+});
+
+test('kanban runtime handles add, move to done, priority filter, delete, and deduplicated import', () => {
+  const prevLocalStorage = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, v)
+  };
+
+  let clickHandler = null;
+  let submitHandler = null;
+  let titleInputVal = '';
+  let tagInputVal = 'AI';
+  let prioInputVal = 'P0';
+  const formMock = { addEventListener: (ev, fn) => { if (ev === 'submit') submitHandler = fn; } };
+  const container = {
+    innerHTML: '',
+    addEventListener: (ev, fn) => { if (ev === 'click') clickHandler = fn; },
+    querySelector: (sel) => {
+      if (sel === '#kb-add-form') return formMock;
+      if (sel === '#kb-task-input') return { value: titleInputVal, focus() {} };
+      if (sel === '#kb-task-tag') return { value: tagInputVal };
+      if (sel === '#kb-task-prio') return { value: prioInputVal };
+      return null;
+    },
+    querySelectorAll: () => []
+  };
+
+  try {
+    const shipped = [];
+    const toasts = [];
+    const kb = createKanban({
+      container,
+      onShip: (t) => shipped.push(t),
+      onToast: (m) => toasts.push(m)
+    });
+    assert.equal(kb.getTasks().length, 4);
+
+    // Empty title is rejected with toast
+    titleInputVal = '   ';
+    submitHandler({ preventDefault() {} });
+    assert.equal(kb.getTasks().length, 4);
+    assert.equal(toasts.at(-1), '请输入任务内容');
+
+    // Adding a valid task prepends and persists it
+    titleInputVal = 'Ship lab-6 runtime tests';
+    submitHandler({ preventDefault() {} });
+    assert.equal(kb.getTasks().length, 5);
+    const created = kb.getTasks()[0];
+    assert.equal(created.title, 'Ship lab-6 runtime tests');
+    assert.equal(created.priority, 'P0');
+
+    // Moving created task to done triggers onShip
+    clickHandler({
+      target: {
+        closest: (sel) => sel === '[data-kb-move]'
+          ? { getAttribute: (a) => (a === 'data-kb-move' ? created.id : 'done') }
+          : null
+      }
+    });
+    assert.equal(shipped.length, 1);
+    assert.equal(shipped[0].id, created.id);
+
+    // Import deduplicates existing ids and adds new valid ones
+    kb.importTasks([
+      { id: created.id, title: 'Duplicate ignored', priority: 'P1', col: 'backlog' },
+      { id: 't-imported', title: 'Imported task', priority: 'P2', col: 'doing' }
+    ]);
+    assert.equal(kb.getTasks().length, 6);
+    assert.ok(kb.getTasks().some(t => t.id === 't-imported'));
+
+    // Deleting removes task
+    clickHandler({
+      target: {
+        closest: (sel) => sel === '[data-kb-del]'
+          ? { getAttribute: () => 't-imported' }
+          : null
+      }
+    });
+    assert.equal(kb.getTasks().length, 5);
+  } finally {
+    globalThis.localStorage = prevLocalStorage;
+  }
+});
+
+test('flashcards runtime handles flip a11y, rating, unmastered filter, and custom card create/delete', () => {
+  const prevLocalStorage = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, v)
+  };
+
+  let cardListeners = new Map();
+  let filterClick = null;
+  let formSubmit = null;
+  let frontVal = 'What is RAG?';
+  let backVal = 'Retrieval-Augmented Generation';
+  let tagVal = 'AI';
+  const cardClasses = new Set();
+  const cardAttrs = new Map();
+  const frontAttrs = new Map();
+  const backAttrs = new Map();
+  const backBtn = { tabIndex: -1 };
+
+  const makeCardEl = () => {
+    cardListeners = new Map();
+    return {
+      classList: { toggle: (c, f) => (f ? cardClasses.add(c) : cardClasses.delete(c)) },
+      setAttribute: (k, v) => cardAttrs.set(k, v),
+      focus() {},
+      querySelector: (sel) => {
+        if (sel === '.fc-front') return { setAttribute: (k, v) => frontAttrs.set(k, v) };
+        if (sel === '.fc-back') return { setAttribute: (k, v) => backAttrs.set(k, v), querySelectorAll: () => [backBtn] };
+        return null;
+      },
+      addEventListener: (ev, fn) => cardListeners.set(ev, fn)
+    };
+  };
+
+  const container = {
+    innerHTML: '',
+    querySelector: (sel) => {
+      if (sel === '#fc-card') return makeCardEl();
+      if (sel === '#fc-filter-toggle') return { addEventListener: (_, fn) => { filterClick = fn; } };
+      if (sel === '#fc-add-form') return { addEventListener: (_, fn) => { formSubmit = fn; } };
+      if (sel === '#fc-new-front') return { value: frontVal, focus() {} };
+      if (sel === '#fc-new-back') return { value: backVal, focus() {} };
+      if (sel === '#fc-new-tag') return { value: tagVal };
+      return null;
+    }
+  };
+
+  try {
+    const reviews = [];
+    const toasts = [];
+    createFlashcards({
+      container,
+      onReview: (s) => reviews.push(s),
+      onToast: (m) => toasts.push(m)
+    });
+
+    // Clicking card flips it and updates aria-pressed + back button tabIndex
+    cardListeners.get('click')({ target: { closest: () => null } });
+    assert.equal(cardAttrs.get('aria-pressed'), 'true');
+    assert.equal(frontAttrs.get('aria-hidden'), 'true');
+    assert.equal(backAttrs.get('aria-hidden'), 'false');
+    assert.equal(backBtn.tabIndex, 0);
+
+    // Rating via keyboard '3' records mastery and invokes onReview
+    cardListeners.get('keydown')({ key: '3', target: { closest: () => null }, preventDefault() {} });
+    assert.deepEqual(reviews, [3]);
+
+    // Switching to unmastered filter hides the mastered card
+    filterClick();
+    assert.match(container.innerHTML, /1 \/ 5/);
+
+    // Adding a custom card persists and renders delete button
+    formSubmit({ preventDefault() {} });
+    assert.match(container.innerHTML, /What is RAG\?/);
+    assert.match(container.innerHTML, /fc-delete-custom/);
+
+    // Deleting the custom card removes it cleanly
+    cardListeners.get('click')({
+      stopPropagation() {},
+      target: { closest: (sel) => (sel === '#fc-delete-custom' ? {} : null) }
+    });
+    assert.equal(toasts.at(-1), '已删除自定义闪卡');
+  } finally {
+    globalThis.localStorage = prevLocalStorage;
+  }
+});
+
+test('ui-polish runtime respects reduced-motion, coalesces sheen RAF, and annotates project badges idempotently', () => {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  const prevMO = globalThis.MutationObserver;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancelRaf = globalThis.cancelAnimationFrame;
+
+  const docListeners = new Map();
+  const winListeners = new Map();
+  const rafQueue = [];
+  let reduced = true;
+  let scrollToCalls = [];
+  let scrollIntoViewCalls = [];
+  let rectReads = 0;
+
+  const makeEl = (id, extras = {}) => {
+    const classes = new Set();
+    const attrs = new Map();
+    const styles = new Map();
+    const children = [];
+    const listeners = new Map();
+    return {
+      id,
+      hidden: false,
+      isConnected: true,
+      dataset: {},
+      textContent: '',
+      children,
+      classList: {
+        toggle: (c, f) => (f ? classes.add(c) : classes.delete(c)),
+        has: (c) => classes.has(c)
+      },
+      style: {
+        setProperty: (k, v) => styles.set(k, v),
+        getProperty: (k) => styles.get(k)
+      },
+      setAttribute: (k, v) => attrs.set(k, v),
+      getAttribute: (k) => attrs.get(k),
+      removeAttribute: (k) => attrs.delete(k),
+      appendChild: (c) => children.push(c),
+      addEventListener: (ev, fn) => listeners.set(ev, fn),
+      removeEventListener: (ev, fn) => { if (listeners.get(ev) === fn) listeners.delete(ev); },
+      scrollIntoView: (opts) => scrollIntoViewCalls.push(opts),
+      getBoundingClientRect: () => { rectReads += 1; return { left: 0, top: 100, width: 200, height: 100 }; },
+      _classes: classes,
+      _attrs: attrs,
+      _listeners: listeners,
+      ...extras
+    };
+  };
+
+  const pillSkills = makeEl('pill-skills', { dataset: { spyTarget: 'sec-skills' } });
+  const secSkills = makeEl('sec-skills');
+  const hero = makeEl('hero-band');
+  const topBtn = makeEl('oa-top-btn');
+  const currentLabel = makeEl('oa-current-label');
+  const bar = makeEl('overview-anchor-bar', {
+    querySelectorAll: () => [pillSkills],
+    querySelector: () => null
+  });
+
+  const extAnchor = makeEl('ext-a', { href: 'https://example.com/demo' });
+  const extLinkRow = makeEl('ext-row', { querySelector: (s) => (s === 'a[href]' ? extAnchor : null) });
+  const extCard = makeEl('ext-card', { querySelector: (s) => (s === '.project-link' ? extLinkRow : null) });
+  const intLinkRow = makeEl('int-row', { querySelector: () => null });
+  const intCard = makeEl('int-card', { querySelector: (s) => (s === '.project-link' ? intLinkRow : null) });
+  const gridProjects = makeEl('grid-projects', { querySelectorAll: () => [extCard, intCard] });
+
+  const byId = {
+    'overview-anchor-bar': bar,
+    'hero-band': hero,
+    'oa-current-label': currentLabel,
+    'oa-top-btn': topBtn,
+    'sec-skills': secSkills,
+    'grid-projects': gridProjects
+  };
+
+  globalThis.window = {
+    scrollY: 400,
+    matchMedia: (q) => ({ matches: q.includes('reduced-motion') ? reduced : false }),
+    scrollTo: (opts) => scrollToCalls.push(opts),
+    addEventListener: (ev, fn) => winListeners.set(ev, fn),
+    removeEventListener: (ev, fn) => { if (winListeners.get(ev) === fn) winListeners.delete(ev); }
+  };
+  globalThis.document = {
+    getElementById: (id) => byId[id] || null,
+    createElement: () => ({ className: '', textContent: '', title: '' }),
+    addEventListener: (ev, fn) => docListeners.set(ev, fn),
+    removeEventListener: (ev, fn) => { if (docListeners.get(ev) === fn) docListeners.delete(ev); }
+  };
+  globalThis.MutationObserver = class {
+    constructor(cb) { this.cb = cb; }
+    observe() {}
+    disconnect() {}
+  };
+  globalThis.requestAnimationFrame = (fn) => { rafQueue.push(fn); return rafQueue.length; };
+  globalThis.cancelAnimationFrame = () => {};
+
+  try {
+    // Overview anchor bar: reduced-motion uses behavior 'auto' on click and back-to-top
+    const anchorHandle = initOverviewAnchorBar();
+    assert.equal(bar._classes.has('is-stuck'), true);
+    assert.equal(pillSkills._attrs.get('aria-current'), 'true');
+    assert.equal(currentLabel.textContent, 'Agent Skills');
+
+    docListeners.get('click')({
+      target: { closest: () => pillSkills },
+      preventDefault() {}
+    });
+    assert.equal(scrollIntoViewCalls[0].behavior, 'auto');
+
+    topBtn._listeners.get('click')();
+    assert.equal(scrollToCalls[0].behavior, 'auto');
+    anchorHandle.destroy();
+    assert.equal(docListeners.has('click'), false);
+
+    // Card specular sheen: ignores touch and coalesces multiple mouse pointermoves into 1 RAF
+    reduced = false;
+    rectReads = 0;
+    const sheenCard = makeEl('card-1');
+    const sheenHandle = initCardSpecularSheen();
+    const onMove = docListeners.get('pointermove');
+    onMove({ pointerType: 'touch', target: { closest: () => sheenCard }, clientX: 50, clientY: 150 });
+    assert.equal(rafQueue.length, 0);
+
+    onMove({ pointerType: 'mouse', target: { closest: () => sheenCard }, clientX: 50, clientY: 150 });
+    onMove({ pointerType: 'mouse', target: { closest: () => sheenCard }, clientX: 100, clientY: 150 });
+    assert.equal(rafQueue.length, 1);
+    rafQueue.shift()();
+    assert.equal(rectReads, 1);
+    assert.equal(sheenCard.style.getProperty('--mx'), '50.0%');
+    assert.equal(sheenCard.style.getProperty('--my'), '50.0%');
+    sheenHandle.destroy();
+    assert.equal(docListeners.has('pointermove'), false);
+
+    // External project badges annotate once and stay idempotent
+    const badgeHandle = initExternalProjectBadges();
+    assert.equal(extCard.dataset.destType, 'external');
+    assert.equal(intCard.dataset.destType, 'internal');
+    assert.equal(extLinkRow.children.length, 1);
+    assert.equal(intLinkRow.children.length, 1);
+    badgeHandle.destroy();
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+    globalThis.MutationObserver = prevMO;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancelRaf;
   }
 });

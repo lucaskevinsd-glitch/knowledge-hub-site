@@ -30,7 +30,18 @@ export function exceededDragThreshold(startX, startY, curX, curY, pointerType = 
 }
 
 export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+  if (!canvas || !ctx) {
+    return {
+      build() {},
+      start() {},
+      resetCamera() {},
+      zoomBy() {},
+      setFilter() {},
+      setSearch() {},
+      destroy() {}
+    };
+  }
   let nodes = [];
   let edges = [];
   let filterKind = 'all';
@@ -396,11 +407,15 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
     pointerDownPos = { x: e.clientX, y: e.clientY, type: e.pointerType || 'mouse' };
     if (hit.node && !hit.node.fixed) {
       dragNode = hit.node;
-      canvas.setPointerCapture(e.pointerId);
+      if (typeof canvas.setPointerCapture === 'function') {
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+      }
     } else {
       isPanning = true;
       panStart = { x: e.clientX - cam.x, y: e.clientY - cam.y };
-      canvas.setPointerCapture(e.pointerId);
+      if (typeof canvas.setPointerCapture === 'function') {
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+      }
     }
   });
 
