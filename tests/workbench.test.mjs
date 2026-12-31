@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261224-v44'));
-  assert.ok(sw.includes('vibekb-studio-v44'));
+  assert.ok(html.includes('v=20261224-v46'));
+  assert.ok(sw.includes('vibekb-studio-v46'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v44'));
-  assert.ok(sw.includes('vibekb-studio-v44'));
+  assert.ok(html.includes('v=20261224-v46'));
+  assert.ok(sw.includes('vibekb-studio-v46'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v44'));
-  assert.ok(sw.includes('vibekb-studio-v44'));
+  assert.ok(html.includes('v=20261224-v46'));
+  assert.ok(sw.includes('vibekb-studio-v46'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -744,8 +744,8 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v44'));
-  assert.ok(sw.includes('vibekb-studio-v44'));
+  assert.ok(html.includes('v=20261224-v46'));
+  assert.ok(sw.includes('vibekb-studio-v46'));
 
   // Switching tabs re-measures the outline strip; observer tracks the TOC too
   assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
@@ -784,8 +784,8 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v44'));
-  assert.ok(sw.includes('vibekb-studio-v44'));
+  assert.ok(html.includes('v=20261224-v46'));
+  assert.ok(sw.includes('vibekb-studio-v46'));
 
   // Reader-side selection (pager, related cards, constellation, wiki links)
   // reveals the matching feed row inside the list without scrolling the page.
@@ -812,8 +812,8 @@ test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v44'));
-  assert.ok(sw.includes('vibekb-studio-v44'));
+  assert.ok(html.includes('v=20261224-v46'));
+  assert.ok(sw.includes('vibekb-studio-v46'));
 
   // Search waits for compositionend: raw pinyin/kana input is never committed,
   // recorded in history, or treated as Enter/Escape/Arrow navigation.
@@ -854,8 +854,8 @@ test('v38 search Enter opens the highlighted hit, reset/RAG/prompt focus handoff
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v44'));
-  assert.ok(sw.includes('vibekb-studio-v44'));
+  assert.ok(html.includes('v=20261224-v46'));
+  assert.ok(sw.includes('vibekb-studio-v46'));
 
   // Enter in the search box opens the arrow-highlighted hit (still inside the
   // current hits) instead of snapping back to the first result; pending debounce
@@ -894,8 +894,8 @@ test('v43 reader search highlights, out-of-filter notice, tag spelling canonical
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v44'));
-  assert.ok(sw.includes('vibekb-studio-v44'));
+  assert.ok(html.includes('v=20261224-v46'));
+  assert.ok(sw.includes('vibekb-studio-v46'));
 
   // Reader highlights the same hit terms as the feed; the focus drawer receives
   // the active search as its second (searchContext) argument.
@@ -939,13 +939,12 @@ test('v43 reader search highlights, out-of-filter notice, tag spelling canonical
   assert.ok(js.includes('activeTagCanon = buildTagCanonicalizer(rawItems);'));
   assert.ok(js.includes('if (wbState.tag) wbState.tag = canonicalWorkbenchTag(wbState.tag, activeTagCanon);'));
   assert.ok(js.includes('const allItems = withCanonicalWorkbenchTags(rawItems, activeTagCanon);'));
-  assert.ok(js.includes('const variants = buildWorkbenchQueryVariants(query, activeTagCanon);'));
+  assert.ok(js.includes('const specs = buildWorkbenchVariantSpecs(query, activeTagCanon);'));
   assert.ok(js.includes('return mergeAliasSearchHits(lists, limit);'));
   assert.ok(js.includes('searchFn: searchWithAliases,'));
-  assert.ok(js.includes('if (match[2] === \'-\') add(`${match[1]} ${match[3]}`);'));
-  assert.ok(js.includes('else add(`${match[1]}-${match[3]}`);'));
-  assert.ok(js.includes('add(`${compact[1]}-${compact[2]}`);'));
-  assert.ok(js.includes('add(`${compact[1]} ${compact[2]}`);'));
+  assert.ok(js.includes("if (model) addOption(probe, model[2] === '-' ? `${model[1]} ${model[3]}` : `${model[1]}-${model[3]}`);"));
+  assert.ok(js.includes('addOption(probe, `${compact[1]}-${compact[2]}`);'));
+  assert.ok(js.includes('addOption(probe, `${compact[1]} ${compact[2]}`);'));
 
   // #308-1 news duplicate ids: app.js re-keys only duplicates (:2/:3…) while
   // the first item keeps `news:<id>`, so old bookmarks/deep links stay valid.
@@ -976,16 +975,16 @@ test('v44 alias query variants run as independent searches, merge hits with unio
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261224-v44'));
-  assert.ok(sw.includes('vibekb-studio-v44'));
+  assert.ok(html.includes('v=20261224-v46'));
+  assert.ok(sw.includes('vibekb-studio-v46'));
 
   // Each alias spelling is searched on its own so the shared engine keeps the
   // exact-phrase bonus and Latin-term coverage of the original query, then the
   // hit lists merge by item key (best score/snippet + union of matched terms).
   assert.ok(js.includes('function buildWorkbenchQueryVariants(query, canonical) {'));
   assert.ok(js.includes('function mergeAliasSearchHits(hitLists, limit = Infinity) {'));
-  assert.ok(js.includes('if (variants.length === 1) return searchItems(items, variants[0], options);'));
-  assert.ok(js.includes('const lists = variants.map((variant) => searchItems(items, variant, { ...options, limit: Number.MAX_SAFE_INTEGER }));'));
+  assert.ok(js.includes('if (specs.length === 1) return searchItems(items, specs[0].query, options);'));
+  assert.ok(js.includes('const hits = searchItems(items, spec.query, { ...options, limit: Number.MAX_SAFE_INTEGER });'));
   assert.ok(js.includes('return mergeAliasSearchHits(lists, limit);'));
   assert.ok(js.includes('const best = (hit.score || 0) > (existing.score || 0) ? hit : existing;'));
   assert.ok(js.includes('merged.set(key, { ...best, terms });'));
@@ -1003,8 +1002,8 @@ test('v44 alias query variants run as independent searches, merge hits with unio
     assert.ok(m, `${name} helper body found`);
     return m[0];
   };
-  const { compactWorkbenchTag, buildWorkbenchQueryVariants, expandWorkbenchQuery, mergeAliasSearchHits } = new Function(
-    `${fnMatch('compactWorkbenchTag')}\n${fnMatch('buildWorkbenchQueryVariants')}\n${fnMatch('expandWorkbenchQuery')}\n${fnMatch('mergeAliasSearchHits')}\nreturn { compactWorkbenchTag, buildWorkbenchQueryVariants, expandWorkbenchQuery, mergeAliasSearchHits };`
+  const { compactWorkbenchTag, buildWorkbenchVariantSpecs, buildWorkbenchQueryVariants, expandWorkbenchQuery, mergeAliasSearchHits } = new Function(
+    `${fnMatch('compactWorkbenchTag')}\n${fnMatch('buildWorkbenchVariantSpecs')}\n${fnMatch('buildWorkbenchQueryVariants')}\n${fnMatch('expandWorkbenchQuery')}\n${fnMatch('mergeAliasSearchHits')}\nreturn { compactWorkbenchTag, buildWorkbenchVariantSpecs, buildWorkbenchQueryVariants, expandWorkbenchQuery, mergeAliasSearchHits };`
   )();
   const canon = new Map([
     ['vibecoding', 'Vibe Coding'],
@@ -1057,7 +1056,7 @@ test('v44 hyphen/dotted aliases and matched-tag promotion make Landing, mcp-serv
   assert.ok(js.includes('function tagMatchesTerms(tag, terms) {'));
   assert.ok(js.includes('const tags = prioritizeMatchedTags(getItemTags(item), terms, 3);'));
   assert.ok(js.includes('const metaTags = prioritizeMatchedTags(getItemTags(selectedItem), terms, 5);'));
-  assert.ok(js.includes('// General hyphenated terms: "mcp-server" -> "mcp server" (not only model names).'));
+  assert.ok(js.includes('if (token.includes(\'-\')) {'));
   assert.ok(js.includes('// v44: dotted / hyphenated product names from item text ("Next.js",'));
 
   const fnMatch = (name) => {
@@ -1068,13 +1067,14 @@ test('v44 hyphen/dotted aliases and matched-tag promotion make Landing, mcp-serv
   const {
     compactWorkbenchTag,
     buildTagCanonicalizer,
+    buildWorkbenchVariantSpecs,
     buildWorkbenchQueryVariants,
     expandWorkbenchQuery,
     mergeAliasSearchHits,
     tagMatchesTerms,
     prioritizeMatchedTags
   } = new Function(
-    `${fnMatch('compactWorkbenchTag')}\n${fnMatch('buildTagCanonicalizer')}\n${fnMatch('buildWorkbenchQueryVariants')}\n${fnMatch('expandWorkbenchQuery')}\n${fnMatch('mergeAliasSearchHits')}\n${fnMatch('tagMatchesTerms')}\n${fnMatch('prioritizeMatchedTags')}\nreturn { compactWorkbenchTag, buildTagCanonicalizer, buildWorkbenchQueryVariants, expandWorkbenchQuery, mergeAliasSearchHits, tagMatchesTerms, prioritizeMatchedTags };`
+    `${fnMatch('compactWorkbenchTag')}\n${fnMatch('buildTagCanonicalizer')}\n${fnMatch('buildWorkbenchVariantSpecs')}\n${fnMatch('buildWorkbenchQueryVariants')}\n${fnMatch('expandWorkbenchQuery')}\n${fnMatch('mergeAliasSearchHits')}\n${fnMatch('tagMatchesTerms')}\n${fnMatch('prioritizeMatchedTags')}\nreturn { compactWorkbenchTag, buildTagCanonicalizer, buildWorkbenchVariantSpecs, buildWorkbenchQueryVariants, expandWorkbenchQuery, mergeAliasSearchHits, tagMatchesTerms, prioritizeMatchedTags };`
   )();
 
   const knowledge = JSON.parse(fs.readFileSync(path.join(root, 'data/knowledge.json'), 'utf8'));
@@ -1131,4 +1131,90 @@ test('v44 hyphen/dotted aliases and matched-tag promotion make Landing, mcp-serv
   assert.deepEqual(prioritizeMatchedTags(itemTags, null, 5), itemTags.slice(0, 5));
   assert.deepEqual(prioritizeMatchedTags(null, ['x'], 3), []);
   assert.equal(itemTags[0], 'VibeCoding');
+});
+
+test('v46 alias rewrites keep qualifiers and slash-compact spellings expand (htmlcss, shadcnui)', () => {
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  assert.ok(js.includes('function buildWorkbenchVariantSpecs(query, canonical) {'));
+  assert.ok(js.includes('v46: rewrites substitute the alias inside the WHOLE query'));
+  assert.ok(js.includes('v46: slash products ("HTML/CSS", "shadcn/ui", "CI/CD") become compact'));
+  assert.ok(js.includes('return hits.filter((hit) => (Array.isArray(hit.terms) ? hit.terms : [])'));
+
+  const fnMatch = (name) => {
+    const m = js.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\r?\\n\\}`));
+    assert.ok(m, `${name} helper body found`);
+    return m[0];
+  };
+  const {
+    compactWorkbenchTag,
+    buildTagCanonicalizer,
+    buildWorkbenchVariantSpecs,
+    buildWorkbenchQueryVariants,
+    expandWorkbenchQuery,
+    mergeAliasSearchHits
+  } = new Function(
+    `${fnMatch('compactWorkbenchTag')}\n${fnMatch('buildTagCanonicalizer')}\n${fnMatch('buildWorkbenchVariantSpecs')}\n${fnMatch('buildWorkbenchQueryVariants')}\n${fnMatch('expandWorkbenchQuery')}\n${fnMatch('mergeAliasSearchHits')}\nreturn { compactWorkbenchTag, buildTagCanonicalizer, buildWorkbenchVariantSpecs, buildWorkbenchQueryVariants, expandWorkbenchQuery, mergeAliasSearchHits };`
+  )();
+
+  const knowledge = JSON.parse(fs.readFileSync(path.join(root, 'data/knowledge.json'), 'utf8'));
+  const items = Object.values(knowledge).flat()
+    .filter((x) => x && typeof x === 'object' && x.title)
+    .map((x, i) => ({ ...x, _key: `k:${i}` }));
+  const canon = buildTagCanonicalizer(items);
+
+  assert.equal(compactWorkbenchTag('HTML/CSS'), 'htmlcss');
+  assert.equal(compactWorkbenchTag('shadcn/ui'), 'shadcnui');
+  assert.equal(canon.get('htmlcss'), 'HTML/CSS');
+  assert.equal(canon.get('shadcnui'), 'shadcn/ui');
+  assert.ok(!canon.has('githubcomfoo') && !canon.has('comfoo'), 'URL paths stay out of the alias map');
+
+  // Alias rewrites substitute inside the whole query, keeping every qualifier.
+  assert.deepEqual(buildWorkbenchQueryVariants('VibeCoding 设计', canon), ['VibeCoding 设计', 'Vibe Coding 设计']);
+  assert.deepEqual(buildWorkbenchQueryVariants('ClaudeCode MCP', canon), ['ClaudeCode MCP', 'Claude Code MCP']);
+  assert.deepEqual(buildWorkbenchQueryVariants('mcp-server 工具', canon), ['mcp-server 工具', 'mcp server 工具']);
+  assert.deepEqual(buildWorkbenchQueryVariants('htmlcss', canon), ['htmlcss', 'HTML/CSS']);
+  assert.deepEqual(buildWorkbenchQueryVariants('shadcnui', canon), ['shadcnui', 'shadcn/ui']);
+  assert.deepEqual(buildWorkbenchQueryVariants('htmlcss 设计', canon), ['htmlcss 设计', 'HTML/CSS 设计']);
+  assert.deepEqual(
+    buildWorkbenchQueryVariants('gpt5 平台', canon).map((x) => x.toLowerCase()),
+    ['gpt5 平台', 'gpt-5 平台', 'gpt 5 平台']
+  );
+  assert.equal(expandWorkbenchQuery('htmlcss', canon), 'htmlcss HTML/CSS');
+  assert.deepEqual(buildWorkbenchVariantSpecs('VibeCoding 设计', canon)[0].required, ['vibecoding']);
+
+  const searchWithAliases = (pool, query, options = {}) => {
+    const specs = buildWorkbenchVariantSpecs(query, canon);
+    if (!specs.length) return [];
+    if (specs.length === 1) return searchItems(pool, specs[0].query, options);
+    const limit = Number.isFinite(options.limit) ? options.limit : Number.MAX_SAFE_INTEGER;
+    const lists = specs.map((spec) => {
+      const hits = searchItems(pool, spec.query, { ...options, limit: Number.MAX_SAFE_INTEGER });
+      if (!spec.required.length) return hits;
+      return hits.filter((hit) => (Array.isArray(hit.terms) ? hit.terms : [])
+        .some((term) => spec.required.includes(String(term).toLowerCase())));
+    });
+    return mergeAliasSearchHits(lists, limit);
+  };
+  const titles = (q) => searchWithAliases(items, q).map((h) => h.item.title);
+
+  // Compact + qualifier matches the spaced spelling exactly (no dropped 设计/工具/平台).
+  assert.deepEqual(titles('VibeCoding 设计'), titles('Vibe Coding 设计'));
+  assert.deepEqual(titles('ClaudeCode MCP'), titles('Claude Code MCP'));
+  assert.deepEqual(titles('mcp-server 工具'), titles('mcp server 工具'));
+  assert.deepEqual(titles('nextjs 设计'), titles('Next.js 设计'));
+  assert.deepEqual(titles('gpt5 平台'), titles('GPT-5 平台'));
+  assert.ok(titles('VibeCoding 设计').length >= 5);
+
+  // Slash spellings: htmlcss -> HTML/CSS, shadcnui -> shadcn/ui.
+  assert.deepEqual(titles('htmlcss'), titles('HTML/CSS'));
+  assert.deepEqual(titles('shadcnui'), titles('shadcn/ui'));
+  assert.ok(titles('htmlcss').length >= 4);
+  assert.ok(titles('htmlcss').includes('Vibe 网站设计生产线'));
+  assert.ok(titles('shadcnui').includes('AI 界面与原型生成'));
+  assert.deepEqual(titles('htmlcss 设计'), titles('HTML/CSS 设计'));
+
+  // Raw variant filter: qualifier-only 工具 entries never leak into mcp-server 工具.
+  const mcpTools = titles('mcp-server 工具');
+  assert.ok(mcpTools.includes('MCP Server 极速脚手架与工具规范'));
+  assert.ok(mcpTools.every((t) => !['工具收藏', '视频生成工具', '图像生成工具', '语音合成工具'].includes(t)));
 });

@@ -94,9 +94,10 @@ function compilePromptBody(tpl, values = {}) {
 /* v43 workbench query/tag normalization: the same topic is sometimes written
    "VibeCoding" and sometimes "Vibe Coding"; model names appear as "GPT-5",
    "GPT 5" or "gpt5". Merge tag spelling variants across the corpus and expand
-   compact / hyphenated queries before handing them to the shared search engine. */
+   compact / hyphenated / slash queries before handing them to the shared search engine.
+   v46: slashes count as separators too ("HTML/CSS" -> "htmlcss", "shadcn/ui" -> "shadcnui"). */
 function compactWorkbenchTag(value) {
-  return String(value == null ? '' : value).toLowerCase().replace(/[\s_\-·.]+/g, '');
+  return String(value == null ? '' : value).toLowerCase().replace(/[\s_\-·./]+/g, '');
 }
 
 function buildTagCanonicalizer(items) {
@@ -124,6 +125,13 @@ function buildTagCanonicalizer(items) {
     const text = [item.title, item.desc, item.summary, item.description, item.content, item.full_content]
       .filter(Boolean).join(' ');
     for (const token of text.match(/[A-Za-z][A-Za-z0-9]*(?:[.\-][A-Za-z0-9]+)+/g) || []) {
+      if (token.length <= 40) addVariant(token, 0.001);
+    }
+    // v46: slash products ("HTML/CSS", "shadcn/ui", "CI/CD") become compact
+    // aliases so "htmlcss" / "shadcnui" expand to the corpus spelling. Prefix
+    // boundary keeps URL paths like "github.com/foo/bar" out of the map.
+    for (const match of text.matchAll(/(?:^|[^A-Za-z0-9./-])([A-Za-z][A-Za-z0-9]*(?:\/[A-Za-z0-9]+)+)/g)) {
+      const token = match[1];
       if (token.length <= 40) addVariant(token, 0.001);
     }
   }
@@ -179,44 +187,105 @@ function withCanonicalWorkbenchTags(items, canonical) {
    bonus and Latin-term coverage rule: "ClaudeCode" inside the #Claude Code tag
    returned 0 hits and "VibeCoding" lost tagged articles that "Vibe Coding" found.
    Each variant keeps its own phrase bonus; hits merge by item key with the
-   union of matched terms so highlights show evidence from every spelling. */
-function buildWorkbenchQueryVariants(query, canonical) {
+   union of matched terms so highlights show evidence from every spelling.
+   v46: rewrites substitute the alias inside the WHOLE query, keeping qualifiers
+   ("VibeCoding 设计" -> "Vibe Coding 设计", not bare "Vibe Coding"), and the
+   literal raw variant only keeps hits that actually matched the raw token so a
+   compact spelling can never degrade into a qualifier-only match. */
+function buildWorkbenchVariantSpecs(query, canonical) {
   const raw = String(query || '').trim();
   if (!raw) return [];
-  const variants = [raw];
-  const add = (value) => {
-    const candidate = String(value || '').trim();
-    if (!candidate) return;
-    if (raw.toLowerCase().includes(candidate.toLowerCase())) return;
-    if (variants.some(x => x.toLowerCase() === candidate.toLowerCase())) return;
-    variants.push(candidate);
+  const rules = [];
+  const ruleFor = (token) => {
+    const key = token.toLowerCase();
+    let rule = rules.find((entry) => entry.key === key);
+    if (!rule) {
+      rule = { key, token, options: [] };
+      rules.push(rule);
+    }
+    return rule;
   };
-  // Compact tag aliases: "VibeCoding" -> "Vibe Coding", "gpt5" -> "GPT-5".
-  for (const token of raw.match(/[A-Za-z0-9][A-Za-z0-9_+#.-]*/g) || []) {
+  const addOption = (rule, value) => {
+    const candidate = String(value || '').trim();
+    if (!candidate || candidate.toLowerCase() === rule.token.toLowerCase()) return;
+    if (rule.options.some((x) => x.toLowerCase() === candidate.toLowerCase())) return;
+    rule.options.push(candidate);
+  };
+  for (const token of raw.match(/[A-Za-z0-9][A-Za-z0-9_+#./-]*/g) || []) {
+    const options = [];
+    const probe = { token, options };
     const key = compactWorkbenchTag(token);
-    if (key.length < 4) continue;
-    const display = canonical?.get(key);
-    if (display && compactWorkbenchTag(display) === key && display.toLowerCase() !== token.toLowerCase()) add(display);
-  }
-  // Model-style names: "GPT 5" <-> "GPT-5"; compact "gpt5" -> "gpt-5" and "gpt 5".
-  for (const match of raw.matchAll(/(?:^|[^A-Za-z0-9])([A-Za-z]{2,})([ -])(\d[\w.]*)(?=$|[^A-Za-z0-9])/g)) {
-    if (match[2] === '-') add(`${match[1]} ${match[3]}`);
-    else add(`${match[1]}-${match[3]}`);
-  }
-  for (const token of raw.match(/[A-Za-z][A-Za-z0-9.]*/g) || []) {
+    if (key.length >= 4) {
+      const display = canonical?.get(key);
+      if (display && compactWorkbenchTag(display) === key && display.toLowerCase() !== token.toLowerCase()) {
+        addOption(probe, display);
+      }
+    }
+    const model = token.match(/^([A-Za-z]{2,})([ -])(\d[\w.]*)$/);
+    if (model) addOption(probe, model[2] === '-' ? `${model[1]} ${model[3]}` : `${model[1]}-${model[3]}`);
     const compact = token.match(/^([A-Za-z]{2,})(\d[\w.]*)$/);
     if (compact) {
-      add(`${compact[1]}-${compact[2]}`);
-      add(`${compact[1]} ${compact[2]}`);
+      addOption(probe, `${compact[1]}-${compact[2]}`);
+      addOption(probe, `${compact[1]} ${compact[2]}`);
+    }
+    if (token.includes('-')) {
+      const spaced = token.replace(/-+/g, ' ').replace(/\s+/g, ' ').trim();
+      addOption(probe, spaced);
+    }
+    if (!options.length) continue;
+    const rule = ruleFor(token);
+    for (const option of options) addOption(rule, option);
+  }
+  // Spaced model names ("GPT 5" -> "GPT-5") span two tokens; collect them at
+  // the phrase level so the qualifier after them is preserved too.
+  for (const match of raw.matchAll(/(^|[^A-Za-z0-9])([A-Za-z]{2,}) (\d[\w.]*)(?=$|[^A-Za-z0-9])/g)) {
+    const rule = ruleFor(`${match[2]} ${match[3]}`);
+    addOption(rule, `${match[2]}-${match[3]}`);
+  }
+  const activeRules = rules.filter((rule) => rule.options.length);
+  const required = [];
+  for (const rule of activeRules) {
+    for (const term of rule.token.toLowerCase().match(/[a-z0-9][a-z0-9_+#.-]*[a-z0-9+#]|[a-z0-9]/g) || []) {
+      if (!required.includes(term)) required.push(term);
     }
   }
-  // General hyphenated terms: "mcp-server" -> "mcp server" (not only model names).
-  for (const token of raw.match(/[A-Za-z0-9][A-Za-z0-9_+#.-]*/g) || []) {
-    if (!token.includes('-')) continue;
-    const spaced = token.replace(/-+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (spaced) add(spaced);
+  if (!activeRules.length) return [{ query: raw, raw: true, required: [] }];
+  const applyRule = (base, rule, option) => {
+    const escaped = rule.token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`(^|[^A-Za-z0-9_+#./-])${escaped}(?=$|[^A-Za-z0-9_+#./-])`, 'gi');
+    if (!new RegExp(pattern.source, 'i').test(base)) return base;
+    return base.replace(pattern, (full, prefix) => `${prefix}${option}`);
+  };
+  let rewrites = [raw];
+  for (const rule of activeRules) {
+    const next = [];
+    for (const base of rewrites) {
+      next.push(base);
+      for (const option of rule.options) {
+        const rewritten = applyRule(base, rule, option);
+        if (rewritten.toLowerCase() !== base.toLowerCase()) next.push(rewritten);
+      }
+    }
+    const deduped = new Map();
+    for (const item of next) {
+      const clean = item.replace(/\s+/g, ' ').trim();
+      if (clean && !deduped.has(clean.toLowerCase())) deduped.set(clean.toLowerCase(), clean);
+    }
+    rewrites = [...deduped.values()].slice(0, 12);
   }
-  return variants;
+  const specs = [{ query: raw, raw: true, required }];
+  const seen = new Set([raw.toLowerCase()]);
+  for (const candidate of rewrites) {
+    const clean = candidate.replace(/\s+/g, ' ').trim();
+    if (!clean || seen.has(clean.toLowerCase())) continue;
+    seen.add(clean.toLowerCase());
+    specs.push({ query: clean, raw: false, required: [] });
+  }
+  return specs;
+}
+
+function buildWorkbenchQueryVariants(query, canonical) {
+  return buildWorkbenchVariantSpecs(query, canonical).map((spec) => spec.query);
 }
 
 function expandWorkbenchQuery(query, canonical) {
@@ -431,11 +500,19 @@ export function createWorkbench({
   let lastCanonicalItems = null;
 
   function searchWithAliases(items, query, options = {}) {
-    const variants = buildWorkbenchQueryVariants(query, activeTagCanon);
-    if (!variants.length) return [];
-    if (variants.length === 1) return searchItems(items, variants[0], options);
+    const specs = buildWorkbenchVariantSpecs(query, activeTagCanon);
+    if (!specs.length) return [];
+    if (specs.length === 1) return searchItems(items, specs[0].query, options);
     const limit = Number.isFinite(options.limit) ? options.limit : Number.MAX_SAFE_INTEGER;
-    const lists = variants.map((variant) => searchItems(items, variant, { ...options, limit: Number.MAX_SAFE_INTEGER }));
+    const lists = specs.map((spec) => {
+      const hits = searchItems(items, spec.query, { ...options, limit: Number.MAX_SAFE_INTEGER });
+      if (!spec.required.length) return hits;
+      // Raw compact/hyphen spellings only count when the engine actually
+      // matched that token; otherwise "mcp-server 工具" would return every
+      // 工具 article that merely matched the qualifier.
+      return hits.filter((hit) => (Array.isArray(hit.terms) ? hit.terms : [])
+        .some((term) => spec.required.includes(String(term).toLowerCase())));
+    });
     return mergeAliasSearchHits(lists, limit);
   }
 
