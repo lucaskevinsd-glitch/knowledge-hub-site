@@ -1049,3 +1049,86 @@ test('v44 alias query variants run as independent searches, merge hits with unio
   assert.deepEqual(mergeAliasSearchHits(lists, 2).map(h => h.item._key), ['a', 'c']);
   assert.deepEqual(mergeAliasSearchHits([], Infinity), []);
 });
+
+test('v44 hyphen/dotted aliases and matched-tag promotion make Landing, mcp-server, nextjs hits visible', () => {
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+
+  assert.ok(js.includes('function prioritizeMatchedTags(tags, terms, limit) {'));
+  assert.ok(js.includes('function tagMatchesTerms(tag, terms) {'));
+  assert.ok(js.includes('const tags = prioritizeMatchedTags(getItemTags(item), terms, 3);'));
+  assert.ok(js.includes('const metaTags = prioritizeMatchedTags(getItemTags(selectedItem), terms, 5);'));
+  assert.ok(js.includes('// General hyphenated terms: "mcp-server" -> "mcp server" (not only model names).'));
+  assert.ok(js.includes('// v44: dotted / hyphenated product names from item text ("Next.js",'));
+
+  const fnMatch = (name) => {
+    const m = js.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\r?\\n\\}`));
+    assert.ok(m, `${name} helper body found`);
+    return m[0];
+  };
+  const {
+    compactWorkbenchTag,
+    buildTagCanonicalizer,
+    buildWorkbenchQueryVariants,
+    expandWorkbenchQuery,
+    mergeAliasSearchHits,
+    tagMatchesTerms,
+    prioritizeMatchedTags
+  } = new Function(
+    `${fnMatch('compactWorkbenchTag')}\n${fnMatch('buildTagCanonicalizer')}\n${fnMatch('buildWorkbenchQueryVariants')}\n${fnMatch('expandWorkbenchQuery')}\n${fnMatch('mergeAliasSearchHits')}\n${fnMatch('tagMatchesTerms')}\n${fnMatch('prioritizeMatchedTags')}\nreturn { compactWorkbenchTag, buildTagCanonicalizer, buildWorkbenchQueryVariants, expandWorkbenchQuery, mergeAliasSearchHits, tagMatchesTerms, prioritizeMatchedTags };`
+  )();
+
+  const knowledge = JSON.parse(fs.readFileSync(path.join(root, 'data/knowledge.json'), 'utf8'));
+  const items = Object.values(knowledge).flat().filter((x) => x && typeof x === 'object' && x.title);
+  assert.ok(items.length >= 20);
+  const canon = buildTagCanonicalizer(items);
+  assert.equal(compactWorkbenchTag('Next.js'), 'nextjs');
+  assert.equal(compactWorkbenchTag('Vibe-Coding'), 'vibecoding');
+  assert.equal(canon.get('nextjs'), 'Next.js');
+  assert.equal(canon.get('vibecoding'), 'Vibe Coding');
+
+  // mcp-server expands to "mcp server"; nextjs expands to the corpus spelling "Next.js".
+  const mcpVariants = buildWorkbenchQueryVariants('mcp-server', canon);
+  assert.deepEqual(mcpVariants, ['mcp-server', 'mcp server']);
+  assert.deepEqual(buildWorkbenchQueryVariants('nextjs', canon), ['nextjs', 'Next.js']);
+  assert.equal(expandWorkbenchQuery('nextjs', canon), 'nextjs Next.js');
+  const lower = (q) => buildWorkbenchQueryVariants(q, canon).map((x) => x.toLowerCase());
+  assert.deepEqual(lower('GPT-5'), ['gpt-5', 'gpt 5']);
+
+  const searchWithAliases = (pool, query, options = {}) => {
+    const variants = buildWorkbenchQueryVariants(query, canon);
+    if (!variants.length) return [];
+    if (variants.length === 1) return searchItems(pool, variants[0], options);
+    const limit = Number.isFinite(options.limit) ? options.limit : Number.MAX_SAFE_INTEGER;
+    const lists = variants.map((v) => searchItems(pool, v, { ...options, limit: Number.MAX_SAFE_INTEGER }));
+    return mergeAliasSearchHits(lists, limit);
+  };
+
+  const mcpHits = searchWithAliases(items, 'mcp-server');
+  assert.ok(mcpHits.length > 0);
+  assert.ok(mcpHits.some((h) => String(h.item.title).includes('MCP Server')));
+
+  const nextHits = searchWithAliases(items, 'nextjs');
+  assert.ok(nextHits.some((h) => h.item.title === '开发技术笔记'));
+
+  // Landing only appears as the 8th tag of the design-pipeline article; the
+  // matching tag must be promoted into the feed's 3 and the reader's 5 chips.
+  const landingHits = searchWithAliases(items, 'Landing');
+  const landingHit = landingHits.find((h) => h.item.title === 'Vibe 网站设计生产线');
+  assert.ok(landingHit, 'Landing hits the design pipeline article');
+  const itemTags = landingHit.item.tags;
+  assert.ok(itemTags.indexOf('Landing') > 5);
+  const feedTags = prioritizeMatchedTags(itemTags, landingHit.terms, 3);
+  const readerTags = prioritizeMatchedTags(itemTags, landingHit.terms, 5);
+  assert.equal(feedTags.length, 3);
+  assert.equal(feedTags[0], 'Landing');
+  assert.equal(readerTags.length, 5);
+  assert.equal(readerTags[0], 'Landing');
+  assert.equal(tagMatchesTerms('Landing', landingHit.terms), true);
+  assert.equal(tagMatchesTerms('Stitch', landingHit.terms), false);
+
+  // No query: original order and caps are preserved, input is not mutated.
+  assert.deepEqual(prioritizeMatchedTags(itemTags, [], 3), itemTags.slice(0, 3));
+  assert.deepEqual(prioritizeMatchedTags(itemTags, null, 5), itemTags.slice(0, 5));
+  assert.deepEqual(prioritizeMatchedTags(null, ['x'], 3), []);
+  assert.equal(itemTags[0], 'VibeCoding');
+});

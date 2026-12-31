@@ -96,23 +96,35 @@ function compilePromptBody(tpl, values = {}) {
    "GPT 5" or "gpt5". Merge tag spelling variants across the corpus and expand
    compact / hyphenated queries before handing them to the shared search engine. */
 function compactWorkbenchTag(value) {
-  return String(value == null ? '' : value).toLowerCase().replace(/[\s_\-·]+/g, '');
+  return String(value == null ? '' : value).toLowerCase().replace(/[\s_\-·.]+/g, '');
 }
 
 function buildTagCanonicalizer(items) {
   const variants = new Map();
+  const addVariant = (raw, weight) => {
+    const display = String(raw == null ? '' : raw).trim();
+    const key = compactWorkbenchTag(display);
+    if (!display || !key) return;
+    if (!variants.has(key)) variants.set(key, new Map());
+    const bucket = variants.get(key);
+    bucket.set(display, (bucket.get(display) || 0) + weight);
+  };
   for (const item of items || []) {
     if (!item) continue;
     for (const list of [item.tags, item.stack]) {
       if (!Array.isArray(list)) continue;
-      for (const raw of list) {
-        const display = String(raw == null ? '' : raw).trim();
-        const key = compactWorkbenchTag(display);
-        if (!display || !key) continue;
-        if (!variants.has(key)) variants.set(key, new Map());
-        const bucket = variants.get(key);
-        bucket.set(display, (bucket.get(display) || 0) + 1);
-      }
+      for (const raw of list) addVariant(raw, 1);
+    }
+  }
+  // v44: dotted / hyphenated product names from item text ("Next.js",
+  // "Bolt.new", "GPT-5") become compact aliases so "nextjs" can expand to
+  // "Next.js". Tiny weight: real tag spellings always win canonical labels.
+  for (const item of items || []) {
+    if (!item) continue;
+    const text = [item.title, item.desc, item.summary, item.description, item.content, item.full_content]
+      .filter(Boolean).join(' ');
+    for (const token of text.match(/[A-Za-z][A-Za-z0-9]*(?:[.\-][A-Za-z0-9]+)+/g) || []) {
+      if (token.length <= 40) addVariant(token, 0.001);
     }
   }
   const canonical = new Map();
@@ -198,6 +210,12 @@ function buildWorkbenchQueryVariants(query, canonical) {
       add(`${compact[1]} ${compact[2]}`);
     }
   }
+  // General hyphenated terms: "mcp-server" -> "mcp server" (not only model names).
+  for (const token of raw.match(/[A-Za-z0-9][A-Za-z0-9_+#.-]*/g) || []) {
+    if (!token.includes('-')) continue;
+    const spaced = token.replace(/-+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (spaced) add(spaced);
+  }
   return variants;
 }
 
@@ -230,6 +248,28 @@ function mergeAliasSearchHits(hitLists, limit = Infinity) {
     || String(a.item.title || '').localeCompare(String(b.item.title || ''))
   );
   return Number.isFinite(limit) ? out.slice(0, Math.max(0, Math.floor(limit))) : out;
+}
+
+/* v44: a hit can come from a tag/stack chip that sits past the visible cap
+   (3 in the feed row, 5 in the reader head). Promote matching tags to the
+   front before slicing so the evidence for "Landing" is actually visible. */
+function tagMatchesTerms(tag, terms) {
+  const lower = String(tag == null ? '' : tag).toLowerCase();
+  if (!lower) return false;
+  return (terms || []).some((term) => {
+    const needle = String(term == null ? '' : term).toLowerCase().trim();
+    return Boolean(needle) && lower.includes(needle);
+  });
+}
+
+function prioritizeMatchedTags(tags, terms, limit) {
+  const list = Array.isArray(tags) ? tags : [];
+  const max = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : list.length;
+  if (!terms || !terms.length) return list.slice(0, max);
+  const matched = [];
+  const rest = [];
+  for (const tag of list) (tagMatchesTerms(tag, terms) ? matched : rest).push(tag);
+  return [...matched, ...rest].slice(0, max);
 }
 
 /* v30 reader chrome: line icons for topbar actions */
@@ -1005,7 +1045,7 @@ export function createWorkbench({
       const titleHtml = terms?.length ? highlightText(item.title || '', terms) : escapeHtml(item.title || '');
       const descText = snippet || item.desc || item.summary || '';
       const descHtml = terms?.length ? highlightText(descText, terms) : escapeHtml(descText);
-      const tags = getItemTags(item).slice(0, 3);
+      const tags = prioritizeMatchedTags(getItemTags(item), terms, 3);
       return `<article class="wb-item${active ? ' is-selected' : ''}" data-wb-select="${escapeHtml(item._key)}" tabindex="${tabbable ? '0' : '-1'}" role="button" aria-pressed="${active}"${active ? ' aria-current="true"' : ''}>` +
         `<div class="wb-item-top">` +
           `<span class="wb-kind-badge tone-${kind.tone} kind-${item._kind}">${escapeHtml(item.label || kind.short)}</span>` +
@@ -1218,7 +1258,7 @@ export function createWorkbench({
     }
 
     if (els.inspectHead) {
-      const metaTags = getItemTags(selectedItem).slice(0, 5);
+      const metaTags = prioritizeMatchedTags(getItemTags(selectedItem), terms, 5);
       els.inspectHead.innerHTML = `
         <div class="wb-doc-kicker">
           <span class="wb-kind-badge tone-${kind.tone} kind-${selectedItem._kind}">${escapeHtml(kind.label)}</span>
