@@ -1398,3 +1398,88 @@ test('motion engine canvas HUD readout meets >=11px font floor and WCAG AA alpha
   assert.ok(parseFloat(fillMatch[1]) >= 0.6, 'dark HUD readout alpha should be >= 0.6');
   assert.ok(parseFloat(fillMatch[2]) >= 0.6, 'light HUD readout alpha should be >= 0.6');
 });
+
+test('style.css lab-exclusive selectors meet >=11px font floor and dual-theme WCAG AA contrast', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+
+  const requiredSelectors = [
+    '.sandbox-bar, .tb-bar',
+    '.sandbox-console-head',
+    '.vp-btn',
+    '.kanban-kicker',
+    '.prio-badge',
+    '.kb-move-btn',
+    '.shipped-label',
+    '.sc-node-kind',
+    '.sc-hud',
+    '.vt-badge'
+  ];
+
+  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const sel of requiredSelectors) {
+    const ruleRe = new RegExp(`(?:^|\\n)\\s*${escapeRe(sel)}\\s*\\{([^}]*)\\}`, 'm');
+    const match = css.match(ruleRe);
+    assert.ok(match, `expected CSS rule for ${sel}`);
+    const fontMatch = match[1].match(/font-size:\s*([0-9.]+)px/);
+    assert.ok(fontMatch, `expected px font-size in ${sel}`);
+    assert.ok(
+      parseFloat(fontMatch[1]) >= 11,
+      `${sel} font-size ${fontMatch[1]}px must be >= 11px`
+    );
+  }
+
+  // Scan all lab-prefixed rules in style.css for any <11px font-size
+  const labPrefixRe = /\.(?:sandbox|tb|vp|fc|kanban|kb|prio|shipped-label|sc|vt|diagram|sf|console)(?:-[\w-]+)?/;
+  for (const m of css.matchAll(/([^{}@]+)\{([^{}]+)\}/g)) {
+    const selector = m[1].trim();
+    const body = m[2];
+    if (!labPrefixRe.test(selector)) continue;
+    for (const fm of body.matchAll(/font-size:\s*([0-9.]+)px/g)) {
+      const px = parseFloat(fm[1]);
+      assert.ok(px >= 11, `lab rule "${selector}" has font-size ${px}px (< 11px)`);
+    }
+  }
+
+  // Verify contrast fixes for console & kanban tokens in both dark and light themes
+  // (including workbench.css runtime overrides of --bg-subtle and --text-secondary)
+  assert.match(css, /\.console-ts\s*\{\s*color:\s*var\(--text-secondary\);\s*\}/);
+  assert.match(css, /\.prio-p0\s*\{[^}]*color:\s*#f87171;/);
+  assert.match(css, /\.prio-p2\s*\{[^}]*color:\s*var\(--text-secondary\);/);
+
+  const hexToRgb = (hex) => {
+    const h = hex.replace('#', '');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  };
+  const blend = (fg, alpha, bg) => fg.map((c, i) => Math.round(c * alpha + bg[i] * (1 - alpha)));
+  const rgbToHex = ([r, g, b]) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+
+  const extractLightColor = (cls) => {
+    const m = css.match(new RegExp(`html\\[data-theme="light"\\]\\s*\\.${cls}\\s*\\{[^}]*color:\\s*(#[0-9a-fA-F]{6}|var\\(--[\\w-]+\\))`));
+    assert.ok(m, `expected light-theme color override for .${cls}`);
+    return m[1];
+  };
+
+  const lightCodeBg = '#f3f2ed';
+  const darkCodeBg = '#0a0b0d';
+  const darkSubtleBg = '#12151d';
+  const lightSubtleBg = '#efede7';
+  const darkDangerSoftBg = rgbToHex(blend(hexToRgb('#ef4444'), 0.14, hexToRgb(darkSubtleBg)));
+  const lightDangerSoftBg = rgbToHex(blend(hexToRgb('#dc2626'), 0.10, hexToRgb(lightSubtleBg)));
+  const lightSubtleTintBg = rgbToHex(blend(hexToRgb('#15171c'), 0.035, hexToRgb(lightSubtleBg)));
+
+  const lightWarn = extractLightColor('console-warn');
+  const lightError = extractLightColor('console-error');
+  const lightPrioP0 = extractLightColor('prio-p0');
+  const lightShipped = extractLightColor('shipped-label');
+
+  assert.ok(contrastRatio(lightWarn, lightCodeBg) >= 4.5, `light .console-warn contrast ${contrastRatio(lightWarn, lightCodeBg)} < 4.5`);
+  assert.ok(contrastRatio(lightError, lightCodeBg) >= 4.5, `light .console-error contrast ${contrastRatio(lightError, lightCodeBg)} < 4.5`);
+  assert.ok(contrastRatio('#fbbf24', darkCodeBg) >= 4.5);
+  assert.ok(contrastRatio('#f87171', darkCodeBg) >= 4.5);
+  assert.ok(contrastRatio('#9ba4b5', darkCodeBg) >= 4.5);
+  assert.ok(contrastRatio('#52525b', lightCodeBg) >= 4.5);
+  assert.ok(contrastRatio('#f87171', darkDangerSoftBg) >= 4.5);
+  assert.ok(contrastRatio(lightPrioP0, lightDangerSoftBg) >= 4.5, `light .prio-p0 contrast ${contrastRatio(lightPrioP0, lightDangerSoftBg)} < 4.5`);
+  assert.ok(contrastRatio('#52525b', lightSubtleTintBg) >= 4.5);
+  assert.ok(contrastRatio(lightShipped, lightSubtleBg) >= 4.5, `light .shipped-label contrast ${contrastRatio(lightShipped, lightSubtleBg)} < 4.5`);
+});
