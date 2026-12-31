@@ -2478,6 +2478,23 @@ html[data-theme="light"] .wb-inspect-desc .search-hit,
 html[data-theme="light"] .wb-inspect-body .search-hit {
   background: var(--accent-glow);
 }
+/* v44: tag / stack matches (e.g. #GPT-5, #Claude Code) light up the tag chip
+   itself so compact or model-name queries always show where they matched. */
+.wb-item-tag .search-hit,
+.wb-doc-tag .search-hit {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 3px;
+  padding: 0 2px;
+  margin: 0;
+  font-weight: 600;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+html[data-theme="light"] .wb-item-tag .search-hit,
+html[data-theme="light"] .wb-doc-tag .search-hit {
+  background: var(--accent-glow);
+}
 /* Sticky reader status band: sits below the sticky outline strip and stays
    visible while the reader is scrolled, so a zero-hit search or an article
    filtered out of the current results is always called out. */

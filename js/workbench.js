@@ -162,16 +162,22 @@ function withCanonicalWorkbenchTags(items, canonical) {
   return changedAny ? next : items;
 }
 
-function expandWorkbenchQuery(query, canonical) {
+/* v44: alias spellings are searched as separate query variants and merged,
+   not appended to one query string. Appending broke the engine's exact-phrase
+   bonus and Latin-term coverage rule: "ClaudeCode" inside the #Claude Code tag
+   returned 0 hits and "VibeCoding" lost tagged articles that "Vibe Coding" found.
+   Each variant keeps its own phrase bonus; hits merge by item key with the
+   union of matched terms so highlights show evidence from every spelling. */
+function buildWorkbenchQueryVariants(query, canonical) {
   const raw = String(query || '').trim();
-  if (!raw) return raw;
-  const extras = [];
+  if (!raw) return [];
+  const variants = [raw];
   const add = (value) => {
     const candidate = String(value || '').trim();
     if (!candidate) return;
     if (raw.toLowerCase().includes(candidate.toLowerCase())) return;
-    if (extras.some(x => x.toLowerCase() === candidate.toLowerCase())) return;
-    extras.push(candidate);
+    if (variants.some(x => x.toLowerCase() === candidate.toLowerCase())) return;
+    variants.push(candidate);
   };
   // Compact tag aliases: "VibeCoding" -> "Vibe Coding", "gpt5" -> "GPT-5".
   for (const token of raw.match(/[A-Za-z0-9][A-Za-z0-9_+#.-]*/g) || []) {
@@ -180,16 +186,50 @@ function expandWorkbenchQuery(query, canonical) {
     const display = canonical?.get(key);
     if (display && compactWorkbenchTag(display) === key && display.toLowerCase() !== token.toLowerCase()) add(display);
   }
-  // Model-style names: "GPT 5" <-> "GPT-5"; compact "gpt5" -> "gpt-5".
+  // Model-style names: "GPT 5" <-> "GPT-5"; compact "gpt5" -> "gpt-5" and "gpt 5".
   for (const match of raw.matchAll(/(?:^|[^A-Za-z0-9])([A-Za-z]{2,})([ -])(\d[\w.]*)(?=$|[^A-Za-z0-9])/g)) {
     if (match[2] === '-') add(`${match[1]} ${match[3]}`);
     else add(`${match[1]}-${match[3]}`);
   }
   for (const token of raw.match(/[A-Za-z][A-Za-z0-9.]*/g) || []) {
     const compact = token.match(/^([A-Za-z]{2,})(\d[\w.]*)$/);
-    if (compact) add(`${compact[1]}-${compact[2]}`);
+    if (compact) {
+      add(`${compact[1]}-${compact[2]}`);
+      add(`${compact[1]} ${compact[2]}`);
+    }
   }
-  return extras.length ? `${raw} ${extras.join(' ')}` : raw;
+  return variants;
+}
+
+function expandWorkbenchQuery(query, canonical) {
+  return buildWorkbenchQueryVariants(query, canonical).join(' ');
+}
+
+function mergeAliasSearchHits(hitLists, limit = Infinity) {
+  const merged = new Map();
+  for (const hits of hitLists || []) {
+    for (const hit of hits || []) {
+      if (!hit || !hit.item) continue;
+      const key = hit.item._key;
+      const incomingTerms = Array.isArray(hit.terms) ? hit.terms : [];
+      const existing = merged.get(key);
+      if (!existing) {
+        merged.set(key, { ...hit, terms: incomingTerms.slice() });
+        continue;
+      }
+      const terms = existing.terms.slice();
+      for (const term of incomingTerms) {
+        if (!terms.includes(term)) terms.push(term);
+      }
+      const best = (hit.score || 0) > (existing.score || 0) ? hit : existing;
+      merged.set(key, { ...best, terms });
+    }
+  }
+  const out = [...merged.values()].sort((a, b) =>
+    (b.score || 0) - (a.score || 0)
+    || String(a.item.title || '').localeCompare(String(b.item.title || ''))
+  );
+  return Number.isFinite(limit) ? out.slice(0, Math.max(0, Math.floor(limit))) : out;
 }
 
 /* v30 reader chrome: line icons for topbar actions */
@@ -350,8 +390,13 @@ export function createWorkbench({
   let activeTagCanon = new Map();
   let lastCanonicalItems = null;
 
-  function searchWithAliases(items, query, options) {
-    return searchItems(items, expandWorkbenchQuery(query, activeTagCanon), options);
+  function searchWithAliases(items, query, options = {}) {
+    const variants = buildWorkbenchQueryVariants(query, activeTagCanon);
+    if (!variants.length) return [];
+    if (variants.length === 1) return searchItems(items, variants[0], options);
+    const limit = Number.isFinite(options.limit) ? options.limit : Number.MAX_SAFE_INTEGER;
+    const lists = variants.map((variant) => searchItems(items, variant, { ...options, limit: Number.MAX_SAFE_INTEGER }));
+    return mergeAliasSearchHits(lists, limit);
   }
 
   function applyReaderScale() {
@@ -971,7 +1016,7 @@ export function createWorkbench({
         `</div>` +
         `<h3 class="wb-item-title">${titleHtml}</h3>` +
         `<p class="wb-item-desc">${descHtml}</p>` +
-        (tags.length ? `<div class="wb-item-tags">${tags.map(t => `<span class="wb-item-tag">${escapeHtml(t)}</span>`).join('')}</div>` : '') +
+        (tags.length ? `<div class="wb-item-tags">${tags.map(t => `<span class="wb-item-tag">${terms?.length ? highlightText(t, terms) : escapeHtml(t)}</span>`).join('')}</div>` : '') +
       `</article>`;
     }).join('') + (total > hits.length
       ? `<div class="wb-feed-more">` +
@@ -1177,7 +1222,7 @@ export function createWorkbench({
       els.inspectHead.innerHTML = `
         <div class="wb-doc-kicker">
           <span class="wb-kind-badge tone-${kind.tone} kind-${selectedItem._kind}">${escapeHtml(kind.label)}</span>
-          ${metaTags.map(t => `<button type="button" class="wb-doc-tag" data-wb-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('')}
+          ${metaTags.map(t => `<button type="button" class="wb-doc-tag" data-wb-tag="${escapeHtml(t)}">#${terms.length ? highlightText(t, terms) : escapeHtml(t)}</button>`).join('')}
           ${selectedItem.tier ? `<span class="wb-tier-pill">Tier ${escapeHtml(selectedItem.tier)}</span>` : ''}
           <span class="wb-doc-meta">${escapeHtml(formatReadTimeLabel(rawMd))}</span>
         </div>
