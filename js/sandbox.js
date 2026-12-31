@@ -290,7 +290,7 @@ export function createSandbox({
   }
 
   const handleMessage = (e) => {
-    if (!container.isConnected) {
+    if (!editor.isConnected) {
       clearTimeout(debounce);
       window.removeEventListener('message', handleMessage);
       return;

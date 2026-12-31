@@ -49,7 +49,8 @@ import {
 import {
   escapeInlineScript,
   escapeInlineStyle,
-  buildSandboxHtml
+  buildSandboxHtml,
+  createSandbox
 } from '../js/sandbox.js';
 import {
   autocompleteTerminalInput
@@ -650,10 +651,81 @@ test('sandbox enforces strict iframe source check and graph exposes destroy clea
   const sandboxSrc = fs.readFileSync(path.join(ROOT, 'js/sandbox.js'), 'utf8');
   const graphSrc = fs.readFileSync(path.join(ROOT, 'js/graph.js'), 'utf8');
 
-  assert.match(sandboxSrc, /if \(!container\.isConnected\)/);
+  assert.match(sandboxSrc, /if \(!editor\.isConnected\)/);
   assert.match(sandboxSrc, /if \(!iframe \|\| !iframe\.contentWindow \|\| e\.source !== iframe\.contentWindow\) return;/);
 
   assert.match(graphSrc, /function destroy\(\)/);
   assert.match(graphSrc, /document\.removeEventListener\('visibilitychange', onVisibilityChange\)/);
   assert.match(graphSrc, /return \{ build, start, resetCamera, zoomBy, setFilter, setSearch, destroy \};/);
+});
+
+test('sandbox handleMessage runs cleanly when editor is connected and unregisters when detached', () => {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  const prevLocalStorage = globalThis.localStorage;
+
+  const winListeners = new Map();
+  const appended = [];
+  const iframeWin = { id: 'sandbox-frame' };
+  const editor = {
+    isConnected: true,
+    value: '',
+    addEventListener() {}
+  };
+  const iframe = {
+    hidden: false,
+    srcdoc: '',
+    contentWindow: iframeWin,
+    classList: { remove() {}, add() {} }
+  };
+  const mdPreview = { hidden: true, innerHTML: '' };
+  const consoleEl = {
+    innerHTML: '',
+    scrollTop: 0,
+    scrollHeight: 0,
+    get childElementCount() { return appended.length; },
+    get firstElementChild() { return appended[0]; },
+    removeChild(n) { const i = appended.indexOf(n); if (i >= 0) appended.splice(i, 1); },
+    appendChild(n) { appended.push(n); }
+  };
+
+  globalThis.window = {
+    addEventListener: (ev, fn) => winListeners.set(ev, fn),
+    removeEventListener: (ev, fn) => { if (winListeners.get(ev) === fn) winListeners.delete(ev); }
+  };
+  globalThis.document = {
+    querySelectorAll: () => [],
+    createElement: () => ({ className: '', innerHTML: '' })
+  };
+  globalThis.localStorage = {
+    getItem: () => null,
+    setItem() {}
+  };
+
+  try {
+    const sb = createSandbox({ editor, iframe, mdPreview, consoleEl });
+    const onMessage = winListeners.get('message');
+    assert.equal(typeof onMessage, 'function');
+
+    // Connected editor + matching iframe.contentWindow appends console log
+    onMessage({ source: iframeWin, data: { __vibeSandboxLog: true, level: 'log', msg: 'hello' } });
+    assert.equal(appended.length, 1);
+    assert.match(appended[0].innerHTML, /hello/);
+
+    // Foreign source is ignored
+    onMessage({ source: {}, data: { __vibeSandboxLog: true, level: 'log', msg: 'spoof' } });
+    assert.equal(appended.length, 1);
+
+    // Detached editor cleans up window listener without throwing
+    editor.isConnected = false;
+    onMessage({ source: iframeWin, data: { __vibeSandboxLog: true, level: 'log', msg: 'after' } });
+    assert.equal(winListeners.has('message'), false);
+    assert.equal(appended.length, 1);
+
+    sb.destroy();
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+    globalThis.localStorage = prevLocalStorage;
+  }
 });
