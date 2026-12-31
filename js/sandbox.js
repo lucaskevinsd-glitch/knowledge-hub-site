@@ -290,7 +290,12 @@ export function createSandbox({
   }
 
   const handleMessage = (e) => {
-    if (iframe && e.source && iframe.contentWindow && e.source !== iframe.contentWindow) return;
+    if (!container.isConnected) {
+      clearTimeout(debounce);
+      window.removeEventListener('message', handleMessage);
+      return;
+    }
+    if (!iframe || !iframe.contentWindow || e.source !== iframe.contentWindow) return;
     if (e.data && e.data.__vibeSandboxLog) {
       appendConsole(e.data.level || 'log', e.data.msg || '');
     }

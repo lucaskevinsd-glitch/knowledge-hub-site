@@ -18,6 +18,13 @@ import {
   contrastRatio
 } from '../js/toolbox.js';
 import {
+  computeMagneticOffset,
+  initHeroPosterCanvas,
+  initMagneticButtons,
+  triggerViewEntrance,
+  staggerCards
+} from '../js/motion.js';
+import {
   clampTooltipPosition,
   exceededDragThreshold
 } from '../js/graph.js';
@@ -434,4 +441,219 @@ test('soundscape handles missing AudioContext, caches noise buffers, avoids redu
 
   sc.dispose();
   assert.equal(closeCalls, 1);
+});
+
+test('motion computeMagneticOffset clamps offsets and guards zero/invalid rects', () => {
+  assert.deepEqual(computeMagneticOffset({ clientX: 50, clientY: 20, rect: null }), { dx: 0, dy: 0 });
+  assert.deepEqual(computeMagneticOffset({ clientX: 50, clientY: 20, rect: { left: 0, top: 0, width: 0, height: 40 } }), { dx: 0, dy: 0 });
+
+  // Center of button -> zero offset
+  assert.deepEqual(
+    computeMagneticOffset({ clientX: 150, clientY: 120, rect: { left: 100, top: 100, width: 100, height: 40 } }),
+    { dx: 0, dy: 0 }
+  );
+
+  // Far beyond edges -> clamped to +-maxX/2, +-maxY/2
+  assert.deepEqual(
+    computeMagneticOffset({ clientX: 999, clientY: -500, rect: { left: 100, top: 100, width: 100, height: 40 }, maxX: 10, maxY: 8 }),
+    { dx: 5, dy: -4 }
+  );
+});
+
+test('motion hero canvas respects reduced-motion, pauses when hidden, and cleans up on destroy', () => {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancelRaf = globalThis.cancelAnimationFrame;
+
+  let rafCalls = 0;
+  let cancelCalls = 0;
+  let drawCalls = 0;
+  const winListeners = new Map();
+  const docListeners = new Map();
+  const canvasListeners = new Map();
+
+  let reduced = true;
+  globalThis.window = {
+    devicePixelRatio: 2,
+    matchMedia: () => ({ matches: reduced }),
+    addEventListener: (ev, fn) => winListeners.set(ev, fn),
+    removeEventListener: (ev, fn) => { if (winListeners.get(ev) === fn) winListeners.delete(ev); }
+  };
+  globalThis.document = {
+    hidden: false,
+    documentElement: { getAttribute: () => 'dark' },
+    addEventListener: (ev, fn) => docListeners.set(ev, fn),
+    removeEventListener: (ev, fn) => { if (docListeners.get(ev) === fn) docListeners.delete(ev); }
+  };
+  globalThis.requestAnimationFrame = () => ++rafCalls;
+  globalThis.cancelAnimationFrame = () => { cancelCalls += 1; };
+
+  const mockCtx = {
+    setTransform() {},
+    clearRect() { drawCalls += 1; },
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+    arc() {},
+    setLineDash() {},
+    fill() {},
+    fillText() {}
+  };
+  const mockCanvas = {
+    isConnected: true,
+    width: 0,
+    height: 0,
+    getContext: () => mockCtx,
+    getBoundingClientRect: () => ({ width: 320, height: 240, left: 0, top: 0 }),
+    addEventListener: (ev, fn) => canvasListeners.set(ev, fn),
+    removeEventListener: (ev, fn) => { if (canvasListeners.get(ev) === fn) canvasListeners.delete(ev); }
+  };
+
+  try {
+    // Null/missing context returns safe no-op handle without throwing
+    const safeNull = initHeroPosterCanvas({ getContext: () => null });
+    assert.equal(typeof safeNull.destroy, 'function');
+
+    // Reduced-motion renders one static frame with zero RAF loop
+    const handle1 = initHeroPosterCanvas(mockCanvas);
+    assert.equal(drawCalls, 1);
+    assert.equal(rafCalls, 0);
+
+    // Non-reduced mode starts RAF; re-initializing same canvas cleans up previous listeners first
+    reduced = false;
+    const handle2 = initHeroPosterCanvas(mockCanvas);
+    assert.equal(rafCalls, 1);
+
+    // Hidden document pauses RAF loop
+    globalThis.document.hidden = true;
+    docListeners.get('visibilitychange')();
+    assert.equal(cancelCalls, 1);
+
+    handle2.destroy();
+    assert.equal(winListeners.size, 0);
+    assert.equal(docListeners.size, 0);
+    assert.equal(canvasListeners.size, 0);
+    handle1.destroy();
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancelRaf;
+  }
+});
+
+test('motion magnetic buttons and batched staggerCards avoid leaks, touch jitter, and layout thrashing', () => {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+
+  const docListeners = new Map();
+  let reduced = false;
+  let offsetReads = 0;
+
+  const makeCard = () => {
+    const classes = new Set(['card-reveal']);
+    const styles = new Map();
+    return {
+      classes,
+      styles,
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c)
+      },
+      style: {
+        setProperty: (k, v) => styles.set(k, v),
+        removeProperty: (k) => styles.delete(k)
+      },
+      get offsetWidth() {
+        offsetReads += 1;
+        return 200;
+      }
+    };
+  };
+  const cards = [makeCard(), makeCard(), makeCard(), makeCard()];
+
+  globalThis.window = {
+    matchMedia: () => ({ matches: reduced })
+  };
+  globalThis.document = {
+    addEventListener: (ev, fn) => {
+      const list = docListeners.get(ev) || [];
+      list.push(fn);
+      docListeners.set(ev, list);
+    },
+    removeEventListener: (ev, fn) => {
+      const list = docListeners.get(ev) || [];
+      docListeners.set(ev, list.filter(x => x !== fn));
+    },
+    querySelectorAll: () => cards
+  };
+
+  try {
+    // Idempotent initMagneticButtons: calling twice registers listeners only once
+    const m1 = initMagneticButtons();
+    const m2 = initMagneticButtons();
+    assert.equal(docListeners.get('pointermove').length, 1);
+
+    const btn = {
+      style: { transform: '' },
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 40 }),
+      contains: (node) => node === childEl
+    };
+    const childEl = { closest: () => btn };
+    const outsideEl = {};
+
+    // Touch pointers are ignored
+    docListeners.get('pointermove')[0]({ pointerType: 'touch', target: childEl, clientX: 90, clientY: 30 });
+    assert.equal(btn.style.transform, '');
+
+    // Mouse pointer applies transform
+    docListeners.get('pointermove')[0]({ pointerType: 'mouse', target: childEl, clientX: 100, clientY: 40 });
+    assert.equal(btn.style.transform, 'translate3d(5px, 4px, 0)');
+
+    // Moving to a child inside the same button does NOT reset transform (no flicker)
+    docListeners.get('pointerout')[0]({ target: childEl, relatedTarget: childEl });
+    assert.equal(btn.style.transform, 'translate3d(5px, 4px, 0)');
+
+    // Moving outside resets transform
+    docListeners.get('pointerout')[0]({ target: childEl, relatedTarget: outsideEl });
+    assert.equal(btn.style.transform, '');
+
+    m1.destroy();
+    m2.destroy();
+    assert.equal(docListeners.get('pointermove').length, 0);
+
+    // Batched staggerCards reads offsetWidth only ONCE for all 4 cards
+    staggerCards('.card');
+    assert.equal(offsetReads, 1);
+    assert.equal(cards[3].styles.get('--stagger'), '90ms');
+    assert.equal(cards[3].classes.has('card-reveal'), true);
+
+    // Reduced-motion skips view entrance and card-reveal animations
+    reduced = true;
+    const viewEl = makeCard();
+    viewEl.classes.add('view-enter');
+    triggerViewEntrance(viewEl);
+    assert.equal(viewEl.classes.has('view-enter'), false);
+
+    staggerCards('.card');
+    assert.equal(cards[0].classes.has('card-reveal'), false);
+    assert.equal(cards[0].styles.has('--stagger'), false);
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+  }
+});
+
+test('sandbox enforces strict iframe source check and graph exposes destroy cleanup', () => {
+  const sandboxSrc = fs.readFileSync(path.join(ROOT, 'js/sandbox.js'), 'utf8');
+  const graphSrc = fs.readFileSync(path.join(ROOT, 'js/graph.js'), 'utf8');
+
+  assert.match(sandboxSrc, /if \(!container\.isConnected\)/);
+  assert.match(sandboxSrc, /if \(!iframe \|\| !iframe\.contentWindow \|\| e\.source !== iframe\.contentWindow\) return;/);
+
+  assert.match(graphSrc, /function destroy\(\)/);
+  assert.match(graphSrc, /document\.removeEventListener\('visibilitychange', onVisibilityChange\)/);
+  assert.match(graphSrc, /return \{ build, start, resetCamera, zoomBy, setFilter, setSearch, destroy \};/);
 });

@@ -498,19 +498,40 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
     if (!hoverNode && tooltip) tooltip.hidden = true;
   });
 
+  let ro = null;
   if (typeof ResizeObserver !== 'undefined') {
-    const ro = new ResizeObserver((entries) => {
+    ro = new ResizeObserver((entries) => {
       const cr = entries[0]?.contentRect;
       if (cr && cr.width > 0 && cr.height > 0) ensureRunning();
     });
     ro.observe(canvas);
   }
 
+  const onVisibilityChange = () => {
+    if (!canvas.isConnected) {
+      destroy();
+      return;
+    }
+    if (!document.hidden) ensureRunning();
+  };
+
   if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) ensureRunning();
-    });
+    document.addEventListener('visibilitychange', onVisibilityChange);
   }
 
-  return { build, start, resetCamera, zoomBy, setFilter, setSearch };
+  function destroy() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if (ro) {
+      ro.disconnect();
+      ro = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    }
+  }
+
+  return { build, start, resetCamera, zoomBy, setFilter, setSearch, destroy };
 }
