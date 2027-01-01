@@ -2064,6 +2064,17 @@ export function createWorkbench({
       const fromReaderBar = Boolean(bmBtn.closest('.wb-reader-actions'));
       onToggleBookmark?.(bmKey);
       render();
+      // v53 item 9: replay the single jelly bounce on the rebuilt star button.
+      const jellyTarget = fromReaderBar
+        ? root.querySelector(`.wb-reader-actions [data-wb-bm-key="${cssEscape(bmKey)}"]`)
+        : root.querySelector(`#wb-feed-list [data-wb-bm-key="${cssEscape(bmKey)}"]`);
+      if (jellyTarget) {
+        const nowSaved = jellyTarget.getAttribute('aria-pressed') === 'true';
+        jellyTarget.classList.remove('is-jelly', 'is-jelly-out');
+        void jellyTarget.offsetWidth;
+        jellyTarget.classList.add(nowSaved ? 'is-jelly' : 'is-jelly-out');
+        setTimeout(() => jellyTarget.classList.remove('is-jelly', 'is-jelly-out'), 520);
+      }
       if (fromReaderBar) {
         root.querySelector(`.wb-reader-actions [data-wb-bm-key="${cssEscape(bmKey)}"]`)?.focus?.({ preventScroll: true });
       } else {

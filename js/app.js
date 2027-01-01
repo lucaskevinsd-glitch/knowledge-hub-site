@@ -95,6 +95,7 @@ const state = {
   news: [],
   newsMeta: null,
   newsLoaded: false,
+  newsRefreshing: false,
   newsPromise: null,
   knowledgeLoaded: false,
   knowledgeError: false,
@@ -135,8 +136,25 @@ function showToast(msg, action = null) {
   const el = document.createElement('div');
   el.className = 'toast';
   const span = document.createElement('span');
+  span.className = 'toast-msg';
   span.textContent = msg;
   el.appendChild(span);
+
+  // v53 item 12: calm bottom pill toast. Auto-dismisses, pauses while hovered or
+  // focused (keyboard users can reach an action button), never steals focus.
+  let timer = null;
+  let remaining = action ? 4200 : 2600;
+  let startedAt = Date.now();
+  const dismiss = () => {
+    if (!el.isConnected || el.classList.contains('is-leaving')) return;
+    clearTimeout(timer);
+    el.classList.add('is-leaving');
+    let removed = false;
+    const done = () => { if (removed) return; removed = true; el.remove(); };
+    el.addEventListener('transitionend', done, { once: true });
+    setTimeout(done, 360);
+  };
+
   if (action?.label && typeof action.onClick === 'function') {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -144,17 +162,32 @@ function showToast(msg, action = null) {
     btn.textContent = action.label;
     btn.addEventListener('click', () => {
       action.onClick();
-      el.remove();
+      dismiss();
     });
     el.appendChild(btn);
   }
   stack.appendChild(el);
-  setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(6px)';
-    el.style.transition = 'opacity 0.2s, transform 0.2s';
-    setTimeout(() => el.remove(), 220);
-  }, action ? 4200 : 2400);
+
+  timer = setTimeout(dismiss, remaining);
+  const pause = () => {
+    if (el.classList.contains('is-leaving') || el.dataset.paused === '1') return;
+    el.dataset.paused = '1';
+    clearTimeout(timer);
+    remaining = Math.max(500, remaining - (Date.now() - startedAt));
+  };
+  const resume = () => {
+    if (el.dataset.paused !== '1') return;
+    delete el.dataset.paused;
+    startedAt = Date.now();
+    timer = setTimeout(dismiss, remaining);
+  };
+  el.addEventListener('mouseenter', pause);
+  el.addEventListener('mouseleave', resume);
+  el.addEventListener('focusin', pause);
+  el.addEventListener('focusout', (e) => {
+    if (!el.contains(e.relatedTarget)) resume();
+  });
+  while (stack.children.length > 4) stack.firstElementChild.remove();
 }
 
 function copyText(text, okMsg = '已复制到剪贴板') {
@@ -273,10 +306,23 @@ function toggleBookmark(key) {
     btn.classList.toggle('is-saved', saved);
     btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
     if (btn.classList.contains('card-bookmark')) btn.setAttribute('aria-label', saved ? '取消收藏' : '收藏');
+    playBookmarkJelly(btn, saved);
   });
+  const drawerBm = $('drawer-bookmark-btn');
+  if (drawerBm) playBookmarkJelly(drawerBm, saved);
   if (state.view === 'saved') renderSaved();
   if (state.activeItem && state.activeItem.key === key) syncDrawerBookmarkBtn(saved);
   workbenchController?.render();
+}
+
+// v53 item 9: single restrained jelly bounce on star, lighter reverse on unstar.
+function playBookmarkJelly(btn, saved) {
+  if (!btn) return;
+  btn.classList.remove('is-jelly', 'is-jelly-out');
+  void btn.offsetWidth;
+  btn.classList.add(saved ? 'is-jelly' : 'is-jelly-out');
+  clearTimeout(btn._jellyTimer);
+  btn._jellyTimer = setTimeout(() => btn.classList.remove('is-jelly', 'is-jelly-out'), 520);
 }
 
 /* ===== THEME & ACCENT ===== */
@@ -976,9 +1022,11 @@ function renderSplitNotePane(note) {
 /* ===== RENDER: NEWS ===== */
 const HOT_NEWS_TOPICS = ['Agent', 'Claude', 'OpenAI', 'Gemini', 'Cursor', 'DeepSeek', 'MCP', '开源'];
 
+const newsNoteId = (item) => `local-news-${item.id || item._key || ''}`;
+
 function saveNewsToNote(item) {
   if (!item) return;
-  const noteId = `local-news-${item.id || Date.now()}`;
+  const noteId = newsNoteId(item);
   const existing = state.localNotes.find(n => n.id === noteId);
   if (existing) {
     showToast('该资讯已在你的本地笔记中');
@@ -1027,6 +1075,8 @@ function renderNews() {
   if (!feed) return;
 
   feed.classList.toggle('compact', state.newsLayout === 'compact');
+  const newsBusy = !state.newsLoaded || state.newsRefreshing;
+  feed.setAttribute('aria-busy', newsBusy ? 'true' : 'false');
 
   if (filterWrap) {
     filterWrap.innerHTML = NEWS_CATEGORIES.map(cat =>
@@ -1034,13 +1084,44 @@ function renderNews() {
     ).join('');
   }
 
-  if (!state.newsLoaded) {
-    feed.innerHTML = Array.from({ length: 4 }, () =>
-      `<div class="news-skeleton"><div class="skel-line w40"></div><div class="skel-line w85"></div><div class="skel-line w65"></div></div>`
+  if (newsBusy) {
+    // v53 item 8: same-height skeleton cards, fade out old content then fade in.
+    const wasContent = feed.dataset.feedState === 'content';
+    feed.dataset.feedState = 'skeleton';
+    const skeletonHtml = Array.from({ length: 4 }, () =>
+      `<div class="news-skeleton" aria-hidden="true"><div class="skel-line w40"></div><div class="skel-line w85"></div><div class="skel-line w65"></div></div>`
     ).join('');
+    if (wasContent) {
+      feed.classList.remove('news-feed-skeleton-enter');
+      feed.classList.add('is-fading-out');
+      const token = `${Date.now()}-${Math.random()}`;
+      feed.dataset.fadeToken = token;
+      setTimeout(() => {
+        if (feed.dataset.fadeToken !== token || feed.dataset.feedState !== 'skeleton') return;
+        feed.classList.remove('is-fading-out');
+        feed.innerHTML = skeletonHtml;
+        feed.classList.add('news-feed-skeleton-enter');
+      }, 150);
+    } else {
+      feed.classList.remove('is-fading-out');
+      feed.innerHTML = skeletonHtml;
+      feed.classList.add('news-feed-skeleton-enter');
+    }
     if (topicsWrap) topicsWrap.hidden = true;
     if (moreWrap) moreWrap.hidden = true;
     return;
+  }
+
+  const wasSkeleton = feed.dataset.feedState === 'skeleton';
+  feed.dataset.feedState = 'content';
+  delete feed.dataset.fadeToken;
+  feed.classList.remove('is-fading-out', 'news-feed-skeleton-enter');
+  if (wasSkeleton) {
+    feed.classList.add('news-feed-enter');
+    clearTimeout(feed._feedEnterTimer);
+    feed._feedEnterTimer = setTimeout(() => feed.classList.remove('news-feed-enter'), 520);
+  } else {
+    feed.classList.remove('news-feed-enter');
   }
 
   if (topicsWrap) {
@@ -1085,15 +1166,20 @@ function renderNews() {
   const visible = filtered.slice(0, limit);
 
   const newsColors = { AI: '#a78bfa', '科技': '#38bdf8', '财经': '#f59e0b', '股票/投资': '#10b981', '编程': '#fb7185' };
-  feed.innerHTML = visible.map(item => {
+  feed.innerHTML = visible.map((item, idx) => {
     const isSaved = state.savedIds.has(item._key);
+    const isNoteSaved = state.localNotes.some(n => n.id === newsNoteId(item));
     const nColor = newsColors[item.category] || 'var(--accent)';
-    return `<article class="news-item spotlight-card" style="--news-accent:${nColor}" data-open-key="${escapeHtml(item._key)}">` +
+    return `<article class="news-item spotlight-card" style="--news-accent:${nColor};--news-i:${idx}" data-open-key="${escapeHtml(item._key)}">` +
       `<div class="news-item-top">` +
         `<div class="news-meta-left"><span class="news-pill" style="color:${nColor}">${escapeHtml(item.category || '资讯')}</span>` +
         (item.source ? `<span class="news-source">${escapeHtml(item.source)}</span>` : '') + `</div>` +
         `<div class="news-meta-left">` +
-          `<button type="button" class="news-save-note-btn" data-news-to-note="${escapeHtml(item._key)}" title="转存为本地笔记">+ 存笔记</button>` +
+          `<button type="button" class="news-save-note-btn${isNoteSaved ? ' is-saved' : ''}" data-news-to-note="${escapeHtml(item._key)}" aria-pressed="${isNoteSaved ? 'true' : 'false'}" title="${isNoteSaved ? '已存为本地笔记，点击打开' : '转存为本地笔记'}" aria-label="${isNoteSaved ? '已存为本地笔记，点击打开' : '存为本地笔记'}">` +
+            `<span class="news-save-note-plus" aria-hidden="true">+</span>` +
+            `<svg class="news-save-note-check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>` +
+            `<span class="news-save-note-label">${isNoteSaved ? '已存' : '存笔记'}</span>` +
+          `</button>` +
           `<span class="news-time">${escapeHtml(formatNewsTime(item.time))}</span>` +
           `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? '取消收藏' : '收藏'}">${bookmarkSvg()}</button>` +
         `</div>` +
@@ -2320,11 +2406,28 @@ function bindEvents() {
   });
   $('news-refresh-btn').addEventListener('click', () => {
     const btn = $('news-refresh-btn');
+    if (btn.disabled || state.newsRefreshing) return;
     const icon = btn.querySelector('.refresh-icon');
+    const label = btn.querySelector('.refresh-label');
+    // v53 item 10: loading ring + visible 「刷新中…」 text, disabled + aria-busy while loading.
+    state.newsRefreshing = true;
     btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    btn.classList.add('is-loading');
+    if (label) label.textContent = '刷新中…';
     icon?.classList.add('spinning');
-    loadNews(true).then(() => { renderNews(); showToast('已同步最新全球资讯'); })
-      .finally(() => { btn.disabled = false; icon?.classList.remove('spinning'); });
+    renderNews();
+    loadNews(true).then(() => {
+      state.newsRefreshing = false;
+      renderNews();
+      showToast('已同步最新全球资讯');
+    }).finally(() => {
+      btn.disabled = false;
+      btn.setAttribute('aria-busy', 'false');
+      btn.classList.remove('is-loading');
+      if (label) label.textContent = '刷新';
+      icon?.classList.remove('spinning');
+    });
   });
 
   // Drawer

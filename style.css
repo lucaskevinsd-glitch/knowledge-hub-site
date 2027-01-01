@@ -3476,3 +3476,230 @@ html[data-theme="light"] .icon-btn-xs.active { background: rgba(21, 23, 28, 0.10
     animation: none;
   }
 }
+
+/* ===== v53 MOTION BATCH 2 — NEWS SKELETON / STAR JELLY / REFRESH RING / SAVE-NOTE / TOAST ===== */
+
+/* Item 8 — news feed skeleton switch: same-height cards, fade out/in, aria-busy */
+.news-skeleton {
+  height: 132px;
+  justify-content: center;
+}
+@keyframes newsSkeletonIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes newsFadeOnly {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes newsItemFadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes skelBreath {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.news-feed.is-fading-out {
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.news-feed.news-feed-skeleton-enter .news-skeleton {
+  animation: newsSkeletonIn 260ms var(--ease-nordic) both;
+}
+.news-feed.news-feed-enter .news-item {
+  animation: newsItemFadeIn 300ms var(--ease-nordic) backwards;
+  animation-delay: calc(var(--news-i, 0) * 24ms);
+}
+
+/* Item 9 — bookmark star jelly: single restrained bounce, lighter reverse on unstar */
+@keyframes bookmarkJelly {
+  0% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(1.2) rotate(-6deg); }
+  55% { transform: scale(0.92) rotate(3deg); }
+  78% { transform: scale(1.05) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes bookmarkJellyOut {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.84); }
+  72% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.card-bookmark svg {
+  display: inline-block;
+  transform-origin: 50% 50%;
+}
+.card-bookmark.is-jelly svg,
+#drawer-bookmark-btn.is-jelly svg,
+.wb-mini-btn.is-jelly,
+.wb-reader-btn.is-jelly {
+  animation: bookmarkJelly 440ms var(--ease-spring) 1;
+}
+.card-bookmark.is-jelly-out svg,
+#drawer-bookmark-btn.is-jelly-out svg,
+.wb-mini-btn.is-jelly-out,
+.wb-reader-btn.is-jelly-out {
+  animation: bookmarkJellyOut 340ms var(--ease-nordic) 1;
+}
+
+/* Item 10 — news refresh ring: spinning icon + visible 「刷新中…」 text, disabled while loading */
+#news-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.18s, color 0.18s, border-color 0.18s, transform 160ms var(--ease-nordic), opacity 0.18s;
+}
+#news-refresh-btn .refresh-icon { transform-origin: 50% 50%; }
+#news-refresh-btn.is-loading .refresh-icon { animation: spin 0.9s linear infinite; }
+#news-refresh-btn:disabled { cursor: progress; opacity: 0.78; }
+#news-refresh-btn:not(:disabled):active { transform: scale(0.97); }
+
+/* Item 11 — news save-note capsule: calm press scale → 「已存」 + check */
+.news-save-note-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  transition: background-color 0.28s var(--ease-nordic), border-color 0.28s var(--ease-nordic), color 0.28s var(--ease-nordic), transform 0.24s var(--ease-nordic), opacity 0.16s;
+}
+.news-save-note-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
+  color: var(--accent);
+}
+.news-save-note-btn:active { transform: scale(0.975); }
+.news-save-note-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.news-save-note-btn[aria-pressed="true"] {
+  opacity: 1;
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
+  color: var(--accent);
+}
+.news-save-note-btn .news-save-note-plus {
+  display: inline-block;
+  width: 8px;
+  overflow: hidden;
+  transition: width 0.24s var(--ease-nordic), opacity 0.2s;
+}
+.news-save-note-btn[aria-pressed="true"] .news-save-note-plus {
+  width: 0;
+  opacity: 0;
+}
+.news-save-note-btn .news-save-note-check {
+  width: 0;
+  opacity: 0;
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset 0.36s var(--ease-nordic) 0.05s, opacity 0.2s, width 0.24s var(--ease-nordic);
+}
+.news-save-note-btn[aria-pressed="true"] .news-save-note-check {
+  width: 12px;
+  opacity: 1;
+  stroke-dashoffset: 0;
+}
+
+/* Item 12 — bottom pill toast: auto-dismiss, hover/focus pauses, reduced-motion fade only */
+.toast-stack {
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  transform: none;
+  align-items: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(520px, 100%);
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  font-size: 13px;
+  line-height: 1.35;
+  animation: toastPillIn 260ms var(--ease-spring) backwards;
+  transition: opacity 220ms var(--ease-nordic), transform 260ms var(--ease-spring), border-color 0.2s;
+}
+.toast:hover,
+.toast:focus-within {
+  border-color: var(--border-accent);
+}
+.toast.is-leaving {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+}
+@keyframes toastPillIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.toast .toast-msg { min-width: 0; }
+.toast .toast-action {
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .card-bookmark,
+  .news-save-note-btn,
+  #news-refresh-btn,
+  .toast-action {
+    min-height: 44px;
+  }
+  .card-bookmark {
+    min-width: 44px;
+  }
+  .news-save-note-btn { padding: 0 12px; }
+  .toast-stack { bottom: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .news-feed.news-feed-enter .news-item {
+    animation: newsFadeOnly 0.2s ease-out backwards !important;
+    animation-delay: 0s !important;
+  }
+  .news-feed.news-feed-skeleton-enter .news-skeleton {
+    animation: newsFadeOnly 0.2s ease-out both !important;
+  }
+  .news-feed.is-fading-out {
+    transition-duration: 0.14s !important;
+  }
+  .skel-line {
+    animation: skelBreath 1.8s ease-in-out infinite !important;
+    background-position: 0 0;
+  }
+  .card-bookmark.is-jelly svg,
+  .card-bookmark.is-jelly-out svg,
+  #drawer-bookmark-btn.is-jelly svg,
+  #drawer-bookmark-btn.is-jelly-out svg,
+  .wb-mini-btn.is-jelly,
+  .wb-mini-btn.is-jelly-out,
+  .wb-reader-btn.is-jelly,
+  .wb-reader-btn.is-jelly-out {
+    animation: none !important;
+  }
+  #news-refresh-btn.is-loading .refresh-icon {
+    animation: none !important;
+  }
+  .toast {
+    animation: newsFadeOnly 0.2s ease-out backwards !important;
+    transition: opacity 0.2s ease-out !important;
+  }
+  .toast.is-leaving {
+    transform: none !important;
+  }
+}

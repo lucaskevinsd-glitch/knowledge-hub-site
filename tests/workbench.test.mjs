@@ -1654,3 +1654,83 @@ test('v53 item 6 stretch-label 360px contract: no wrap, stable container width, 
   // Coarse pointers keep the 44px floor on both tab controls and scope pills.
   assert.ok(wbCss.includes('.wb-scope-pill,\n  .wb-tab-btn,\n  .wb-tag-chip {\n    min-height: 44px;'));
 });
+
+test('v53 motion batch 2 (items 8-12): news skeleton switch, bookmark jelly, refresh ring, save-note capsule, calm bottom toast', () => {
+  const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n');
+  const html = read('index.html');
+  const style = read('style.css');
+  const app = read('js/app.js');
+  const wb = read('js/workbench.js');
+
+  // Item 8 — feed skeleton switch: 4 same-height aria-hidden skeletons, aria-busy, fade out/in.
+  assert.equal((html.match(/class="news-skeleton" aria-hidden="true"/g) || []).length, 4);
+  assert.ok(html.includes('class="news-feed news-feed-skeleton-enter" id="grid-news" aria-busy="true" data-feed-state="skeleton"'));
+  assert.ok(style.includes('.news-skeleton {\n  height: 132px;\n  justify-content: center;\n}'));
+  assert.ok(style.includes('.news-feed.is-fading-out {'));
+  assert.ok(style.includes('animation: newsSkeletonIn 260ms var(--ease-nordic) both;'));
+  assert.ok(style.includes('animation: newsItemFadeIn 300ms var(--ease-nordic) backwards;'));
+  assert.ok(app.includes("feed.setAttribute('aria-busy', newsBusy ? 'true' : 'false');"));
+  assert.ok(app.includes('news-feed-skeleton-enter'));
+  assert.ok(app.includes('news-feed-enter'));
+  assert.ok(app.includes('feed.dataset.fadeToken = token;'));
+  assert.ok(app.includes('newsRefreshing: false,'));
+
+  // Item 9 — bookmark star jelly: single restrained bounce, reverse on unstar, aria-pressed.
+  assert.ok(style.includes('@keyframes bookmarkJelly {'));
+  assert.ok(style.includes('@keyframes bookmarkJellyOut {'));
+  assert.ok(style.includes('animation: bookmarkJelly 440ms var(--ease-spring) 1;'));
+  assert.ok(style.includes('animation: bookmarkJellyOut 340ms var(--ease-nordic) 1;'));
+  assert.ok(app.includes('function playBookmarkJelly(btn, saved) {'));
+  assert.ok(app.includes("btn.classList.add(saved ? 'is-jelly' : 'is-jelly-out');"));
+  assert.ok(app.includes("playBookmarkJelly(btn, saved);"));
+  assert.ok(wb.includes("jellyTarget.classList.add(nowSaved ? 'is-jelly' : 'is-jelly-out');"));
+
+  // Item 10 — news refresh ring: button + aria-busy, disabled while loading, visible 「刷新中…」.
+  assert.ok(html.includes('id="news-refresh-btn" type="button" title="强制刷新" aria-busy="false"'));
+  assert.ok(html.includes('<span class="refresh-label">刷新</span>'));
+  assert.ok(style.includes('#news-refresh-btn.is-loading .refresh-icon { animation: spin 0.9s linear infinite; }'));
+  assert.ok(style.includes('#news-refresh-btn:disabled { cursor: progress; opacity: 0.78; }'));
+  assert.ok(app.includes("if (btn.disabled || state.newsRefreshing) return;"));
+  assert.ok(app.includes("btn.setAttribute('aria-busy', 'true');"));
+  assert.ok(app.includes("if (label) label.textContent = '刷新中…';"));
+  assert.ok(app.includes("btn.setAttribute('aria-busy', 'false');"));
+  assert.ok(app.includes("if (label) label.textContent = '刷新';"));
+
+  // Item 11 — news save-note capsule: press scale → 「已存」 + check, aria-pressed, existing toast, 44px coarse.
+  assert.ok(style.includes('.news-save-note-btn:active { transform: scale(0.975); }'));
+  assert.ok(style.includes('.news-save-note-btn[aria-pressed="true"] .news-save-note-check {'));
+  assert.ok(style.includes('border-radius: 999px;'));
+  assert.ok(app.includes("const newsNoteId = (item) => `local-news-${item.id || item._key || ''}`;"));
+  assert.ok(app.includes('aria-pressed="${isNoteSaved ? \'true\' : \'false\'}"'));
+  assert.ok(app.includes('news-save-note-check'));
+  assert.ok(app.includes("isNoteSaved ? '已存' : '存笔记'"));
+  assert.ok(app.includes("showToast('已将资讯转存为本地笔记'"));
+
+  // Item 12 — calm bottom toast: pill, auto-dismiss, hover/focus pause, aria-live + role=status, reduced-motion fade.
+  assert.ok(html.includes('<div class="toast-stack" id="toast-stack" role="status" aria-live="polite" aria-atomic="false"></div>'));
+  assert.ok(style.includes('.toast-stack {\n  left: 0;\n  right: 0;\n  bottom: 22px;'));
+  assert.ok(style.includes('border-radius: 999px;'));
+  assert.ok(style.includes('.toast.is-leaving {'));
+  assert.ok(style.includes('@keyframes toastPillIn {'));
+  assert.ok(app.includes("el.addEventListener('mouseenter', pause);"));
+  assert.ok(app.includes("el.addEventListener('mouseleave', resume);"));
+  assert.ok(app.includes("el.addEventListener('focusin', pause);"));
+  assert.ok(app.includes("el.addEventListener('focusout', (e) => {"));
+  assert.ok(app.includes("if (!el.contains(e.relatedTarget)) resume();"));
+  assert.ok(!app.includes('btn.focus()') && !app.includes('el.focus()'), 'toast never steals focus');
+
+  // Coarse pointers: 44px floor for bookmark, save-note, refresh, toast action.
+  assert.ok(style.includes('.card-bookmark,\n  .news-save-note-btn,\n  #news-refresh-btn,\n  .toast-action {\n    min-height: 44px;'));
+  assert.ok(style.includes('.card-bookmark {\n    min-width: 44px;\n  }'));
+
+  // Reduced motion: skeleton fade/opacity only, jelly + ring disabled, toast fade only.
+  const rmIdx = style.indexOf('@media (prefers-reduced-motion: reduce) {\n  .news-feed.news-feed-enter .news-item');
+  assert.ok(rmIdx > 0, 'batch 2 reduced-motion block present');
+  const rm = style.slice(rmIdx);
+  assert.ok(rm.includes('animation: newsFadeOnly 0.2s ease-out backwards !important;'));
+  assert.ok(rm.includes('animation: skelBreath 1.8s ease-in-out infinite !important;'));
+  assert.ok(rm.includes('.card-bookmark.is-jelly svg,'));
+  assert.ok(rm.includes('animation: none !important;'));
+  assert.ok(rm.includes('#news-refresh-btn.is-loading .refresh-icon {\n    animation: none !important;'));
+  assert.ok(rm.includes('.toast.is-leaving {\n    transform: none !important;'));
+});
