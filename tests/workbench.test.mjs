@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -744,8 +744,8 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
 
   // Switching tabs re-measures the outline strip; observer tracks the TOC too
   assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
@@ -784,8 +784,8 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
 
   // Reader-side selection (pager, related cards, constellation, wiki links)
   // reveals the matching feed row inside the list without scrolling the page.
@@ -813,8 +813,8 @@ test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
 
   // Search waits for compositionend: raw pinyin/kana input is never committed,
   // recorded in history, or treated as Enter/Escape/Arrow navigation.
@@ -855,8 +855,8 @@ test('v38 search Enter opens the highlighted hit, reset/RAG/prompt focus handoff
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
 
   // Enter in the search box opens the arrow-highlighted hit (still inside the
   // current hits) instead of snapping back to the first result; pending debounce
@@ -895,8 +895,8 @@ test('v43 reader search highlights, out-of-filter notice, tag spelling canonical
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
 
   // Reader highlights the same hit terms as the feed; the focus drawer receives
   // the active search as its second (searchContext) argument.
@@ -976,8 +976,8 @@ test('v44 alias query variants run as independent searches, merge hits with unio
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
 
   // Each alias spelling is searched on its own so the shared engine keeps the
   // exact-phrase bonus and Latin-term coverage of the original query, then the
@@ -1224,8 +1224,8 @@ test('v48 workbench typography: every font-size in workbench.css is at least 11p
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
 
   // v46 audit flagged 11 sub-11px declarations (10px x4, 10.5px x7); none may remain.
   const small = [];
@@ -1272,8 +1272,8 @@ test('v50 workbench touch targets: every coarse-pointer rule is >= 44px and cove
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
 
   // Collect every @media (pointer: coarse) { ... } block with balanced braces.
   const blocks = [];
@@ -1377,8 +1377,8 @@ test('v51 underscore identifiers become compact aliases (bookoverview, nodejscom
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(html.includes('v=20270101-v51'));
-  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
   assert.ok(js.includes('v51: underscore identifiers from item text'));
   assert.ok(js.includes('(?:^|[^A-Za-z0-9_./-])([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)'));
 
@@ -1463,4 +1463,43 @@ test('v51 underscore identifiers become compact aliases (bookoverview, nodejscom
     assert.deepEqual(compactHits, [expected], `${compact} returns exactly the expected article`);
   }
   assert.deepEqual(titles('BOOK OVERVIEW'), ['Cangjie：长内容蒸馏成 Agent Skills']);
+});
+
+test('v52 style.css non-lab typography: no font-size below the 11px HIG floor outside the Interactive Labs section', () => {
+  const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(html.includes('v=20270101-v52'));
+  assert.ok(sw.includes('vibekb-studio-v52'));
+
+  // The Interactive Labs block (style.css "8 INTERACTIVE LABS" .. "FOCUS TIMER
+  // POPOVER") is owned by lab-7/lab-8; v52 only raises the 29 legacy sub-11px
+  // sizes in the rest of style.css (Muse #392).
+  const labStart = css.indexOf('/* ===== 8 INTERACTIVE LABS ===== */');
+  const labEnd = css.indexOf('/* ===== FOCUS TIMER POPOVER ===== */');
+  assert.ok(labStart > 0 && labEnd > labStart, 'Interactive Labs section bounds found');
+  const labBlock = css.slice(labStart, labEnd);
+  const nonLab = css.slice(0, labStart) + css.slice(labEnd);
+
+  const small = [];
+  const re = /font-size:\s*([0-9.]+)(px|rem|pt|em)/g;
+  let m;
+  while ((m = re.exec(nonLab))) {
+    const v = Number(m[1]);
+    const unit = m[2];
+    if (unit === 'em') continue; // relative headings/code scale from a >= 11px base
+    const px = unit === 'px' ? v : unit === 'pt' ? (v * 4) / 3 : v * 16;
+    if (px < 11 - 1e-6) small.push(`${v}${unit}`);
+  }
+  assert.deepEqual(small, [], `non-lab style.css font sizes below 11px: ${small.join(', ')}`);
+
+  // The 29 legacy values are gone (the v48 snapshot had 10/10.5/9.5px here).
+  for (const legacy of ['font-size: 10.5px', 'font-size: 10px', 'font-size: 9.5px']) {
+    assert.ok(!nonLab.includes(legacy), `non-lab style.css no longer contains "${legacy}"`);
+  }
+  // Non-lab has no font shorthand hiding a small size.
+  assert.ok(!/^\s*font:\s/m.test(nonLab), 'non-lab style.css has no font shorthand');
+
+  // The lab section is untouched by v52 (still 11 legacy declarations there).
+  assert.equal((labBlock.match(/font-size:\s*(?:10\.5|10|9\.5)px/g) || []).length, 11);
 });
