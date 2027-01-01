@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -744,8 +744,8 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // Switching tabs re-measures the outline strip; observer tracks the TOC too
   assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
@@ -784,8 +784,8 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // Reader-side selection (pager, related cards, constellation, wiki links)
   // reveals the matching feed row inside the list without scrolling the page.
@@ -813,8 +813,8 @@ test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // Search waits for compositionend: raw pinyin/kana input is never committed,
   // recorded in history, or treated as Enter/Escape/Arrow navigation.
@@ -855,8 +855,8 @@ test('v38 search Enter opens the highlighted hit, reset/RAG/prompt focus handoff
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // Enter in the search box opens the arrow-highlighted hit (still inside the
   // current hits) instead of snapping back to the first result; pending debounce
@@ -895,8 +895,8 @@ test('v43 reader search highlights, out-of-filter notice, tag spelling canonical
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // Reader highlights the same hit terms as the feed; the focus drawer receives
   // the active search as its second (searchContext) argument.
@@ -976,8 +976,8 @@ test('v44 alias query variants run as independent searches, merge hits with unio
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // Each alias spelling is searched on its own so the shared engine keeps the
   // exact-phrase bonus and Latin-term coverage of the original query, then the
@@ -1224,8 +1224,8 @@ test('v48 workbench typography: every font-size in workbench.css is at least 11p
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // v46 audit flagged 11 sub-11px declarations (10px x4, 10.5px x7); none may remain.
   const small = [];
@@ -1272,8 +1272,8 @@ test('v50 workbench touch targets: every coarse-pointer rule is >= 44px and cove
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // Collect every @media (pointer: coarse) { ... } block with balanced braces.
   const blocks = [];
@@ -1377,8 +1377,8 @@ test('v51 underscore identifiers become compact aliases (bookoverview, nodejscom
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
   assert.ok(js.includes('v51: underscore identifiers from item text'));
   assert.ok(js.includes('(?:^|[^A-Za-z0-9_./-])([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)'));
 
@@ -1469,8 +1469,8 @@ test('v52 style.css non-lab typography: no font-size below the 11px HIG floor ou
   const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(html.includes('v=20270101-v52'));
-  assert.ok(sw.includes('vibekb-studio-v52'));
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
 
   // The Interactive Labs block (style.css "8 INTERACTIVE LABS" .. "FOCUS TIMER
   // POPOVER") is owned by lab-7/lab-8; v52 only raises the 29 legacy sub-11px
@@ -1502,4 +1502,155 @@ test('v52 style.css non-lab typography: no font-size below the 11px HIG floor ou
 
   // The lab section is untouched by v52 (still 11 legacy declarations there).
   assert.equal((labBlock.match(/font-size:\s*(?:10\.5|10|9\.5)px/g) || []).length, 11);
+});
+
+test('v53 motion round batch 1: Apple HIG panels 1-5 and xiaxia items 6-7', () => {
+  const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n');
+  const html = read('index.html');
+  const style = read('style.css');
+  const wbCss = read('workbench.css');
+  const app = read('js/app.js');
+  const wb = read('js/workbench.js');
+  const sw = read('sw.js');
+  assert.ok(html.includes('v=20270101-v53'));
+  assert.ok(sw.includes('vibekb-studio-v53'));
+
+  // Motion tokens live with the project design tokens.
+  assert.ok(style.includes('--ease-nordic: cubic-bezier(0.22, 1, 0.36, 1);'));
+  assert.ok(style.includes('--ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);'));
+  assert.ok(style.includes('--dur-view: 180ms;'));
+  assert.ok(style.includes('--dur-sheet: 320ms;'));
+
+  // Panel 1 — topbar: real buttons, aria-current/aria-pressed, press 0.98, 200ms icon swap, 180ms crossfade.
+  assert.ok(html.includes('<button type="button" class="nav-pill active" data-view="overview" aria-current="page">'));
+  assert.ok(html.includes('id="topbar-theme-btn" type="button" title="切换明暗主题 (T)" aria-label="切换明暗主题" aria-pressed="true"'));
+  assert.ok(app.includes('function syncThemeButton('));
+  assert.ok(app.includes('localStorage.getItem(KEYS.theme)'));
+  assert.ok(app.includes("btn.setAttribute('aria-current', 'page')"));
+  assert.ok(app.includes('el.classList.add(\'view-enter\')'));
+  assert.ok(style.includes('.nav-pill:active') && style.includes('transform: scale(0.98);'));
+  assert.ok(style.includes('@keyframes themeIconSwap') && style.includes('themeIconSwap 200ms var(--ease-nordic)'));
+  assert.ok(style.includes('@keyframes viewCrossfade') && style.includes('var(--dur-view, 180ms)'));
+
+  // Panel 2 — command palette: combobox/listbox + aria-activedescendant, 120ms backdrop + 220ms spring, instant highlight.
+  assert.ok(html.includes('role="combobox" aria-expanded="true" aria-controls="cmd-results" aria-autocomplete="list" aria-activedescendant=""'));
+  assert.ok(html.includes('<div class="cmd-results" id="cmd-results" role="listbox" aria-label="搜索结果"></div>'));
+  assert.ok(app.includes('id="cmd-opt-${idx}" role="option" aria-selected='));
+  assert.ok(app.includes("setAttribute('aria-activedescendant', `cmd-opt-${state.cmdIndex}`)"));
+  assert.ok(style.includes('transition: opacity 120ms ease-out;'));
+  assert.ok(style.includes('transform: translateY(-4px) scale(0.96);'));
+  assert.ok(style.includes('transition: transform 220ms var(--ease-spring);'));
+  assert.ok(style.includes('.cmd-item {\n  transition: background 0.08s ease-out'));
+  assert.ok(style.includes('.cmd-item.selected, .cmd-item:hover { background: var(--hover-tint);'));
+
+  // Panel 3 — reading drawer: 320ms spring slide + mobile pull-to-close with threshold + reduced-motion fade.
+  assert.ok(style.includes('transition: transform var(--dur-sheet, 320ms) var(--ease-spring)'));
+  assert.ok(style.includes('.reader-drawer.is-pulling {\n  transition: none;'));
+  assert.ok(app.includes("drawer.classList.add('is-pulling')"));
+  assert.ok(app.includes("drawer.classList.add('is-pull-closing')"));
+  assert.ok(app.includes('const threshold = Math.min(140, Math.max(72, drawer.getBoundingClientRect().height * 0.22));'));
+  assert.ok(app.includes("(prefers-reduced-motion: reduce)"));
+  assert.ok(style.includes('transition: opacity 120ms ease-out !important;'));
+  assert.ok(app.includes("if (wasOpen) restoreFocusAfterOverlay();"));
+
+  // Panel 4 — note modal: blur fade 200ms + 0.97→1 scale + mobile bottom sheet + native validation.
+  assert.ok(style.includes('transition: opacity 200ms ease-out, backdrop-filter 200ms ease-out'));
+  assert.ok(style.includes('transform: translateY(4px) scale(0.97);'));
+  assert.ok(style.includes('backdrop-filter: blur(8px);'));
+  assert.ok(style.includes('border-radius: 16px 16px 0 0;'));
+  assert.ok(html.includes('id="note-title" placeholder="例如：Cursor Rules 最佳实践" required'));
+  assert.ok(html.includes('id="note-content" rows="10" required'));
+  assert.ok(app.includes("$('note-form').addEventListener('submit'"));
+
+  // Panel 5 — cards: 150ms hover lift, native checkbox compare with visible focus, bookmark aria-pressed.
+  assert.ok(style.includes('.tool-card,\n.project-card {\n  transition: transform 150ms var(--ease-nordic)'));
+  assert.ok(style.includes('transform: translateY(-2px);'));
+  assert.ok(style.includes('.compare-toggle-btn:focus-within'));
+  assert.ok(app.includes('<label class="compare-toggle-btn${isCompared ? \' selected\' : \'\'}"><input type="checkbox" class="compare-toggle-input" data-compare='));
+  assert.ok(app.includes("const compareInput = e.target.closest('.compare-toggle-input');"));
+  assert.ok(app.includes("btn.setAttribute('aria-pressed', saved ? 'true' : 'false');"));
+  assert.ok(app.includes('aria-pressed="${isSaved ? \'true\' : \'false\'}"'));
+  assert.ok(html.includes('id="drawer-bookmark-btn" type="button" aria-pressed="false"'));
+
+  // Item 6 — reader tabs: stretch labels + sliding indicator + ARIA tabs + arrow keys.
+  assert.ok(html.includes('<span class="wb-tab-indicator" aria-hidden="true"></span>'));
+  assert.equal((html.match(/class="wb-tab-label-short"/g) || []).length, 3);
+  assert.equal((html.match(/class="wb-tab-label-full"/g) || []).length, 3);
+  assert.ok(html.includes('id="wb-tab-inspect" aria-selected="true" aria-controls="wb-panel-inspect" tabindex="0" data-wb-tab="inspect" aria-label="阅读"'));
+  assert.ok(html.includes('id="wb-tab-prompt" aria-selected="false" aria-controls="wb-panel-prompt" tabindex="-1" data-wb-tab="prompt" aria-label="Prompt 拼装"'));
+  assert.ok(html.includes('id="wb-tab-rag" aria-selected="false" aria-controls="wb-panel-rag" tabindex="-1" data-wb-tab="rag" aria-label="本地 RAG"'));
+  assert.ok(wbCss.includes('.wb-tab-label {\n  display: inline-grid;'));
+  assert.ok(wbCss.includes('.wb-tab-label-short,\n.wb-tab-label-full {\n  grid-area: 1 / 1;'));
+  assert.ok(wbCss.includes('transition: max-width 0.34s var(--ease-nordic), opacity 0.24s var(--ease-nordic);'));
+  assert.ok(wbCss.includes('.wb-tab-btn.is-active .wb-tab-label-short {\n  max-width: 0;'));
+  assert.ok(wbCss.includes('.wb-tab-btn.is-active .wb-tab-label-full {\n  max-width: 8em;'));
+  assert.ok(wbCss.includes('.wb-tab-indicator {\n  position: absolute;'));
+  assert.ok(wbCss.includes('transition: transform 0.34s var(--ease-nordic), width 0.34s var(--ease-nordic)'));
+  assert.ok(wb.includes('function positionTabIndicator(') && wb.includes('function followTabIndicator('));
+  assert.ok(wb.includes("list?.querySelector('.wb-tab-indicator')"));
+  assert.ok(wb.includes("const tabEl = e.target.closest('[data-wb-tab]');"));
+
+  // Item 7 — scope bar: persistent sliding thumb, count bounce, aria-pressed, Left/Right arrows.
+  assert.ok(wbCss.includes('.wb-scope-indicator {\n  position: absolute;'));
+  assert.ok(wbCss.includes('transition: transform 0.42s var(--ease-nordic), width 0.42s var(--ease-nordic)'));
+  assert.ok(wbCss.includes('@keyframes scopeCountPop') && wbCss.includes('.wb-scope-pill.is-popping .wb-scope-count'));
+  assert.ok(wb.includes('function positionScopeIndicator('));
+  assert.ok(wb.includes("let indicator = els.scopeBar.querySelector('.wb-scope-indicator');"));
+  assert.ok(wb.includes("indicator.className = 'wb-scope-indicator';"));
+  assert.ok(wb.includes("indicator.setAttribute('aria-hidden', 'true');"));
+  assert.ok(wb.includes("const scopeEl = e.target.closest('.wb-scope-pill');"));
+  assert.ok(wb.includes("if (scopeEl && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key))"));
+  assert.ok(wb.includes('aria-pressed="${active}"'));
+  assert.ok(wb.includes('aria-pressed="${wbState.savedOnly}"'));
+  assert.ok(wb.includes('pendingScopePop = true;'));
+
+  // Reduced motion: stretch labels, sliding thumb, and count bounce are disabled explicitly.
+  const rmBlock = wbCss.slice(wbCss.indexOf('@media (prefers-reduced-motion: reduce) {\n  .wb-tab-indicator'));
+  assert.ok(rmBlock.includes('.wb-tab-indicator,'));
+  assert.ok(rmBlock.includes('.wb-tab-label-short,'));
+  assert.ok(rmBlock.includes('.wb-tab-label-full,'));
+  assert.ok(rmBlock.includes('.wb-scope-indicator,'));
+  assert.ok(rmBlock.includes('transition: none !important;'));
+  assert.ok(rmBlock.includes('animation: none !important;'));
+
+  // Project-token focus ring on the scope pills stays intact.
+  assert.ok(wbCss.includes('.wb-scope-pill:focus-visible,'));
+  assert.ok(wbCss.includes('.wb-tab-btn:focus-visible,'));
+});
+
+test('v53 item 6 stretch-label 360px contract: no wrap, stable container width, no squeeze clipping', () => {
+  const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n');
+  const html = read('index.html');
+  const wbCss = read('workbench.css');
+
+  // Three real tab buttons inside one tablist; the indicator is decorative only.
+  assert.equal((html.match(/role="tab"/g) || []).length >= 3, true);
+  assert.ok(html.includes('<div class="wb-inspector-tabs" role="tablist" aria-label="工作台面板">'));
+  assert.equal((html.match(/data-wb-tab="/g) || []).length, 3);
+
+  // Base button never wraps and never shrinks; labels are single-line grid overlays
+  // so swapping short ↔ full text can never change the strip's height or wrap.
+  const baseBtn = wbCss.slice(wbCss.indexOf('.wb-tab-btn {'), wbCss.indexOf('.wb-tab-btn svg {'));
+  assert.ok(baseBtn.includes('white-space: nowrap;'));
+  assert.ok(baseBtn.includes('flex-shrink: 0;'));
+  assert.ok(wbCss.includes('.wb-tab-label-short,\n.wb-tab-label-full {\n  grid-area: 1 / 1;\n  display: block;\n  white-space: nowrap;\n  overflow: hidden;'));
+
+  // At <=560px the tablist spans the full row (stable width) and the compact
+  // labels fit three tabs inside 360px: 60 + 60 + 58 + gaps/padding < 300px.
+  const narrowIdx = wbCss.indexOf('@media (max-width: 560px) {\n  .workspace {\n    padding-top: 12px !important;');
+  assert.ok(narrowIdx > 0, 'mobile <=560 inspector rule found');
+  const narrow = wbCss.slice(narrowIdx, narrowIdx + 900);
+  assert.ok(narrow.includes('.wb-inspector-tabs {\n    width: 100%;'));
+  assert.ok(narrow.includes('flex: 1 1 auto;'));
+  assert.ok(narrow.includes('font-size: 12px;'));
+  assert.ok(!/white-space:\s*normal/.test(narrow), 'mobile tabs never wrap');
+
+  // Full labels stay short enough for 360px: the longest is "Prompt 拼装" (≤ 8em cap).
+  const fullLabels = [...html.matchAll(/class="wb-tab-label-full">([^<]+)</g)].map(m => m[1]);
+  assert.deepEqual(fullLabels, ['阅读', 'Prompt 拼装', '本地 RAG']);
+  assert.ok(wbCss.includes('max-width: 8em;'));
+  assert.ok(wbCss.includes('overflow: hidden;'));
+
+  // Coarse pointers keep the 44px floor on both tab controls and scope pills.
+  assert.ok(wbCss.includes('.wb-scope-pill,\n  .wb-tab-btn,\n  .wb-tag-chip {\n    min-height: 44px;'));
 });

@@ -3196,3 +3196,155 @@ html[data-theme="light"] .wb-search-box {
     padding: 0 12px;
   }
 }
+
+/* ===== v53 MOTION ROUND — XIAXIA ITEM 6 (reader mode tabs) + ITEM 7 (scope bar) ===== */
+
+/* Item 6 · 37-nav-label stretch labels: active tab unfolds its full name, the
+   others fold to compact labels; a sliding pill indicator follows the active
+   tab. Real role=tablist/tab buttons stay keyboard + coarse-pointer friendly. */
+.wb-inspector-tabs {
+  position: relative;
+  isolation: isolate;
+  /* Stable strip width: the selected tab unfolds its full label inside this
+     fixed track while the other tabs give up space; nothing reflows outside. */
+  width: 276px;
+  max-width: 100%;
+}
+.wb-tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 6px;
+  background: var(--pill-active);
+  box-shadow: var(--wb-shadow-pill);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transform: translate(0, 0);
+  transition: transform 0.34s var(--ease-nordic), width 0.34s var(--ease-nordic), height 0.2s var(--ease-nordic), opacity 0.18s;
+  will-change: transform, width;
+}
+.wb-tab-indicator.is-ready {
+  opacity: 1;
+}
+.wb-tab-btn {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  transition: background 0.15s, color 0.2s var(--ease-nordic), box-shadow 0.15s;
+}
+.wb-tab-btn.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+.wb-tab-label {
+  display: inline-grid;
+  align-items: center;
+  justify-items: start;
+  height: 1.25em;
+  line-height: 1.25;
+  overflow: hidden;
+}
+.wb-tab-label-short,
+.wb-tab-label-full {
+  grid-area: 1 / 1;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: max-width 0.34s var(--ease-nordic), opacity 0.24s var(--ease-nordic);
+}
+.wb-tab-label-short {
+  max-width: 6em;
+  opacity: 1;
+}
+.wb-tab-label-full {
+  max-width: 0;
+  opacity: 0;
+}
+.wb-tab-btn.is-active .wb-tab-label-short {
+  max-width: 0;
+  opacity: 0;
+}
+.wb-tab-btn.is-active .wb-tab-label-full {
+  max-width: 8em;
+  opacity: 1;
+}
+
+/* Item 7 · 40-nordic-03-air-tabs segmented control: one sliding thumb moves
+   between scope pills; the count badge gives a light single pop on change. */
+.wb-scope-bar {
+  position: relative;
+  isolation: isolate;
+}
+.wb-scope-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  background: var(--pill-active);
+  box-shadow: var(--wb-shadow-pill);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transform: translate(0, 0);
+  transition: transform 0.42s var(--ease-nordic), width 0.42s var(--ease-nordic), height 0.2s var(--ease-nordic), background 0.2s, border-color 0.2s, opacity 0.18s;
+  will-change: transform, width;
+}
+.wb-scope-indicator.is-ready {
+  opacity: 1;
+}
+.wb-scope-indicator.is-saved {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.wb-scope-pill {
+  position: relative;
+  z-index: 1;
+}
+.wb-scope-pill.is-active,
+.wb-saved-pill.is-active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.wb-scope-pill.is-active:hover {
+  background: transparent;
+}
+.wb-scope-pill .wb-scope-count {
+  transform-origin: 50% 50%;
+}
+@keyframes scopeCountPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.18); }
+  70% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+.wb-scope-pill.is-popping .wb-scope-count {
+  animation: scopeCountPop 0.34s var(--ease-nordic);
+}
+
+@media (max-width: 560px) {
+  /* 360px check: the tab strip keeps its width and never wraps or squeezes;
+     only the active label stretches inside its own tab. */
+  .wb-inspector-tabs {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-tab-indicator,
+  .wb-tab-label-short,
+  .wb-tab-label-full,
+  .wb-scope-indicator,
+  .wb-scope-pill .wb-scope-count {
+    transition: none !important;
+  }
+  .wb-scope-pill.is-popping .wb-scope-count {
+    animation: none !important;
+  }
+}

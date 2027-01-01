@@ -224,6 +224,13 @@ function loadLocalState() {
     state.proseSize = ps;
     document.documentElement.style.setProperty('--prose-size', `${ps}px`);
   }
+  try {
+    const savedTheme = localStorage.getItem(KEYS.theme);
+    if (savedTheme === 'light' || savedTheme === 'dark') {
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+  } catch {}
+  syncThemeButton(false);
   syncAccentDots();
 }
 
@@ -264,6 +271,8 @@ function toggleBookmark(key) {
   persistSaved();
   document.querySelectorAll(`[data-bookmark="${CSS.escape(key)}"]`).forEach(btn => {
     btn.classList.toggle('is-saved', saved);
+    btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
+    if (btn.classList.contains('card-bookmark')) btn.setAttribute('aria-label', saved ? '取消收藏' : '收藏');
   });
   if (state.view === 'saved') renderSaved();
   if (state.activeItem && state.activeItem.key === key) syncDrawerBookmarkBtn(saved);
@@ -286,11 +295,42 @@ function setAccent(accent) {
   showToast(`主题强调色已切换：${names[accent] || accent}`);
 }
 
+const THEME_ICONS = {
+  dark: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  light: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+};
+
+function syncThemeButton(animate = true) {
+  const btn = $('topbar-theme-btn');
+  if (!btn) return;
+  const isDark = (document.documentElement.getAttribute('data-theme') || 'light') === 'dark';
+  btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+  btn.setAttribute('aria-label', isDark ? '切换到浅色主题' : '切换到深色主题');
+  btn.title = isDark ? '切换到浅色主题 (T)' : '切换到深色主题 (T)';
+  const svg = btn.querySelector('svg');
+  if (svg) {
+    const icon = THEME_ICONS[isDark ? 'dark' : 'light'];
+    if (svg.dataset.themeIcon !== (isDark ? 'dark' : 'light')) {
+      svg.dataset.themeIcon = isDark ? 'dark' : 'light';
+      svg.innerHTML = icon;
+    }
+  }
+  if (animate) {
+    btn.classList.remove('is-swapping');
+    void btn.offsetWidth;
+    btn.classList.add('is-swapping');
+    const clear = () => btn.classList.remove('is-swapping');
+    btn.addEventListener('animationend', clear, { once: true });
+    setTimeout(clear, 260);
+  }
+}
+
 function toggleTheme() {
   const cur = document.documentElement.getAttribute('data-theme') || 'light';
   const next = cur === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
   try { localStorage.setItem(KEYS.theme, next); } catch {}
+  syncThemeButton(true);
   showToast(next === 'dark' ? '已切换到炭墨深色模式' : '已切换到暖白瑞士纸质模式');
 }
 
@@ -710,7 +750,7 @@ function renderSkills() {
         `<span class="skill-id" style="color:${escapeHtml(accent)}">SKILL // ${String(idx + 1).padStart(2, '0')} · ${escapeHtml(item.label || 'Skill')}</span>` +
         `<div class="card-actions-inline">` +
           `<button type="button" class="card-quick-copy" data-quick-copy="${escapeHtml(item._key)}" title="复制 Skill 原文">复制</button>` +
-          `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button>` +
+          `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? '取消收藏' : '收藏'}">${bookmarkSvg()}</button>` +
         `</div>` +
       `</div>` +
       `<div class="skill-card-inner">` +
@@ -795,8 +835,8 @@ function renderTools() {
           (item.tier ? `<span class="tool-tier">${escapeHtml(item.tier)}${meterHtml}</span>` : `<span class="tool-badge">${escapeHtml(item.label || 'AI Tool')}</span>`) +
         `</div>` +
         `<div class="card-actions-inline">` +
-          `<button type="button" class="compare-toggle-btn${isCompared ? ' selected' : ''}" data-compare="${escapeHtml(item._key)}">${isCompared ? '已选对比' : '对比'}</button>` +
-          `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button>` +
+          `<label class="compare-toggle-btn${isCompared ? ' selected' : ''}"><input type="checkbox" class="compare-toggle-input" data-compare="${escapeHtml(item._key)}" aria-label="对比 ${escapeHtml(item.title)}"${isCompared ? ' checked' : ''}><span aria-hidden="true">${isCompared ? '已选对比' : '对比'}</span></label>` +
+          `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? '取消收藏' : '收藏'}">${bookmarkSvg()}</button>` +
         `</div>` +
       `</div>` +
       `<h3 class="tool-title">${escapeHtml(item.title)}</h3>` +
@@ -908,7 +948,7 @@ function renderNotes() {
       `<div class="note-cat"><span>${escapeHtml(item.label || 'Note')}</span>${item._local ? '<span class="note-local-dot">本地</span>' : ''}</div>` +
       `<div class="note-main"><h3 class="note-title">${escapeHtml(item.title)}</h3><p class="note-desc">${escapeHtml(item.desc || '点击展开阅读完整笔记')}</p></div>` +
       `<div class="note-right"><span>${estimateReadTime(item.content)}</span>` +
-      `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button></div>` +
+      `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? '取消收藏' : '收藏'}">${bookmarkSvg()}</button></div>` +
     `</div>`;
   }).join('');
 
@@ -1055,7 +1095,7 @@ function renderNews() {
         `<div class="news-meta-left">` +
           `<button type="button" class="news-save-note-btn" data-news-to-note="${escapeHtml(item._key)}" title="转存为本地笔记">+ 存笔记</button>` +
           `<span class="news-time">${escapeHtml(formatNewsTime(item.time))}</span>` +
-          `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-label="收藏">${bookmarkSvg()}</button>` +
+          `<button type="button" class="card-bookmark${isSaved ? ' is-saved' : ''}" data-bookmark="${escapeHtml(item._key)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? '取消收藏' : '收藏'}">${bookmarkSvg()}</button>` +
         `</div>` +
       `</div>` +
       `<h3 class="news-title">${escapeHtml(item.title)}</h3>` +
@@ -1112,7 +1152,7 @@ function renderSaved() {
   grid.innerHTML = saved.map(item =>
     `<article class="tool-card spotlight-card" data-open-key="${escapeHtml(item._key)}">` +
       `<div class="tool-head"><span class="tool-badge">${escapeHtml(item.label || item.category || item._kind)}</span>` +
-      `<button type="button" class="card-bookmark is-saved" data-bookmark="${escapeHtml(item._key)}" aria-label="取消收藏">${bookmarkSvg()}</button></div>` +
+      `<button type="button" class="card-bookmark is-saved" data-bookmark="${escapeHtml(item._key)}" aria-pressed="true" aria-label="取消收藏">${bookmarkSvg()}</button></div>` +
       `<h3 class="tool-title">${escapeHtml(item.title)}</h3>` +
       `<p class="tool-desc">${escapeHtml(item.desc || item.summary || '')}</p>` +
     `</article>`
@@ -1152,7 +1192,10 @@ function setView(view, updateHash = true) {
   setLabsDropdown(false);
 
   document.querySelectorAll('.nav-pill[data-view]').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-view') === view);
+    const active = btn.getAttribute('data-view') === view;
+    btn.classList.toggle('active', active);
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
   $('labs-dropdown-btn')?.classList.toggle('active', LAB_VIEWS.has(view));
   document.querySelectorAll('.dd-item[data-view]').forEach(btn => {
@@ -1168,6 +1211,15 @@ function setView(view, updateHash = true) {
   document.querySelectorAll('.kb-section').forEach(sec => {
     const name = sec.getAttribute('data-section');
     sec.hidden = view === 'overview' ? !overviewVisible.has(name) : (name !== view);
+  });
+
+  // v53 panel 1: 180ms view-switch crossfade on the freshly revealed sections.
+  const revealTargets = [...document.querySelectorAll('.kb-section:not([hidden])')];
+  if (view === 'overview' && $('hero-band')) revealTargets.unshift($('hero-band'));
+  revealTargets.forEach(el => {
+    el.classList.remove('view-enter');
+    void el.offsetWidth;
+    el.classList.add('view-enter');
   });
 
   if (view === 'canvas' && canvasController) {
@@ -1267,7 +1319,9 @@ function syncDrawerScrollState() {
 }
 
 function syncDrawerBookmarkBtn(isSaved) {
-  $('drawer-bookmark-btn').classList.toggle('is-saved', isSaved);
+  const btn = $('drawer-bookmark-btn');
+  btn.classList.toggle('is-saved', isSaved);
+  btn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
   $('drawer-bookmark-label').textContent = isSaved ? '已收藏' : '收藏';
 }
 
@@ -1459,6 +1513,11 @@ function closeDrawer() {
   if ($('drawer-progress-pct')) $('drawer-progress-pct').hidden = true;
   const backdrop = $('drawer-backdrop');
   const wasOpen = backdrop.classList.contains('open');
+  const drawer = $('reader-drawer');
+  if (drawer) {
+    drawer.classList.remove('is-pulling', 'is-pull-closing');
+    drawer.style.transform = '';
+  }
   backdrop.classList.remove('open');
   backdrop.setAttribute('aria-hidden', 'true');
   document.body.classList.remove('drawer-open');
@@ -1524,6 +1583,7 @@ function renderCommandResults(query) {
   state.cmdIndex = 0;
 
   const wrap = $('cmd-results');
+  const cmdInput = $('cmd-input');
   if (!ordered.length) {
     const suggestions = ['Cloudflare', 'RAG', 'Linear', 'Claude Code'];
     wrap.innerHTML = `<div class="empty-box cmd-empty" style="margin:8px">` +
@@ -1531,6 +1591,8 @@ function renderCommandResults(query) {
       `<div class="cmd-empty-title">换个更短的关键词试试：</div>` +
       `<div class="cmd-empty-suggestions">${suggestions.map(s => `<button type="button" class="recent-pill" data-cmd-suggest="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join('')}</div>` +
     `</div>`;
+    cmdInput?.setAttribute('aria-activedescendant', '');
+    cmdInput?.setAttribute('aria-expanded', 'true');
     return;
   }
 
@@ -1548,21 +1610,26 @@ function renderCommandResults(query) {
     const titleHtml = highlightText(item.title || '', terms);
     const subText = result.snippet || item.desc || item.summary || '';
     const subHtml = highlightText(subText, terms);
-    html += `<button type="button" class="cmd-item${idx === 0 ? ' selected' : ''}" data-cmd-idx="${idx}">` +
+    html += `<button type="button" class="cmd-item${idx === 0 ? ' selected' : ''}" id="cmd-opt-${idx}" role="option" aria-selected="${idx === 0 ? 'true' : 'false'}" data-cmd-idx="${idx}">` +
       `<div class="cmd-item-main"><div class="cmd-item-title">${titleHtml}</div><div class="cmd-item-sub">${subHtml}</div></div>` +
       `<span class="cmd-item-badge">${escapeHtml(kindNames[item._kind] || '文档')}</span>` +
     `</button>`;
   });
   wrap.innerHTML = html;
+  cmdInput?.setAttribute('aria-activedescendant', 'cmd-opt-0');
+  cmdInput?.setAttribute('aria-expanded', 'true');
 }
 
 function updateCmdSelection(delta) {
   if (!state.cmdItems.length) return;
   state.cmdIndex = (state.cmdIndex + delta + state.cmdItems.length) % state.cmdItems.length;
   $('cmd-results').querySelectorAll('.cmd-item').forEach((el, i) => {
-    el.classList.toggle('selected', i === state.cmdIndex);
-    if (i === state.cmdIndex) el.scrollIntoView({ block: 'nearest' });
+    const active = i === state.cmdIndex;
+    el.classList.toggle('selected', active);
+    el.setAttribute('aria-selected', active ? 'true' : 'false');
+    if (active) el.scrollIntoView({ block: 'nearest' });
   });
+  $('cmd-input')?.setAttribute('aria-activedescendant', `cmd-opt-${state.cmdIndex}`);
 }
 
 /* ===== MODALS & BACKUP ===== */
@@ -1796,8 +1863,13 @@ function bindEvents() {
     const bmBtn = e.target.closest('[data-bookmark]');
     if (bmBtn) { e.stopPropagation(); toggleBookmark(bmBtn.getAttribute('data-bookmark')); return; }
 
+    // v53 panel 5: compare toggle is a native checkbox inside a label; the
+    // click only stops card-open, the state change comes from `change`.
+    const compareWrap = e.target.closest('.compare-toggle-btn');
+    if (compareWrap) { e.stopPropagation(); return; }
+
     const compareBtn = e.target.closest('[data-compare]');
-    if (compareBtn) { e.stopPropagation(); toggleCompare(compareBtn.getAttribute('data-compare')); return; }
+    if (compareBtn) { e.stopPropagation(); return; }
 
     const copySkillBtn = e.target.closest('[data-quick-copy]');
     if (copySkillBtn) {
@@ -2163,6 +2235,13 @@ function bindEvents() {
   $('add-guide-btn')?.addEventListener('click', showMaintenanceGuide);
 
   // Compare dock & modal
+  document.addEventListener('change', (e) => {
+    const compareInput = e.target.closest('.compare-toggle-input');
+    if (!compareInput) return;
+    e.stopPropagation();
+    toggleCompare(compareInput.getAttribute('data-compare'));
+  });
+
   $('compare-clear-btn').addEventListener('click', () => { state.compareIds = []; renderTools(); renderCompareDock(); });
   $('compare-open-btn').addEventListener('click', openCompareModal);
   $('compare-close-btn').addEventListener('click', () => closeModal('compare-backdrop'));
@@ -2251,6 +2330,99 @@ function bindEvents() {
   // Drawer
   $('drawer-close-btn').addEventListener('click', closeDrawer);
   $('drawer-backdrop').addEventListener('click', e => { if (e.target === $('drawer-backdrop')) closeDrawer(); });
+  // v53 panel 3: mobile pull-to-close. Finger-follow translateY while the
+  // reader is at scrollTop 0; release past threshold (or a quick flick) closes.
+  (() => {
+    const backdrop = $('drawer-backdrop');
+    const drawer = $('reader-drawer');
+    const scroller = $('drawer-scroll');
+    if (!backdrop || !drawer || !scroller) return;
+    let tracking = false;
+    let startY = 0;
+    let startX = 0;
+    let deltaY = 0;
+    let startTime = 0;
+    let lockedAxis = null;
+
+    const resetPull = () => {
+      drawer.classList.remove('is-pulling', 'is-pull-closing');
+      drawer.style.transform = '';
+      tracking = false;
+      deltaY = 0;
+      lockedAxis = null;
+    };
+
+    backdrop.addEventListener('touchstart', (e) => {
+      if (!backdrop.classList.contains('open') || e.touches.length !== 1) return;
+      if (scroller.scrollTop > 0) return;
+      if (e.target.closest('button, a, input, textarea, select, [role="menu"]')) return;
+      tracking = true;
+      lockedAxis = null;
+      startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
+      startTime = Date.now();
+      deltaY = 0;
+    }, { passive: true });
+
+    backdrop.addEventListener('touchmove', (e) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      const dx = e.touches[0].clientX - startX;
+      if (!lockedAxis) {
+        if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
+        lockedAxis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x';
+        if (lockedAxis === 'x') { tracking = false; return; }
+      }
+      if (dy <= 0 || scroller.scrollTop > 0) {
+        if (deltaY > 0) {
+          deltaY = 0;
+          drawer.style.transform = '';
+          drawer.classList.remove('is-pulling');
+        }
+        return;
+      }
+      e.preventDefault();
+      deltaY = dy;
+      drawer.classList.add('is-pulling');
+      drawer.style.transform = `translateY(${Math.round(dy)}px)`;
+    }, { passive: false });
+
+    const finishPull = () => {
+      if (!tracking) return;
+      const elapsed = Math.max(1, Date.now() - startTime);
+      const velocity = deltaY / elapsed;
+      const threshold = Math.min(140, Math.max(72, drawer.getBoundingClientRect().height * 0.22));
+      const shouldClose = deltaY > threshold || (deltaY > 28 && velocity > 0.55);
+      const pulled = deltaY;
+      tracking = false;
+      lockedAxis = null;
+      drawer.classList.remove('is-pulling');
+      if (shouldClose && pulled > 0) {
+        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        if (reduce) { resetPull(); closeDrawer(); return; }
+        drawer.classList.add('is-pull-closing');
+        drawer.style.transform = 'translateY(100%)';
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          resetPull();
+          closeDrawer();
+        };
+        drawer.addEventListener('transitionend', finish, { once: true });
+        setTimeout(finish, 240);
+      } else {
+        drawer.classList.remove('is-pull-closing');
+        drawer.style.transform = '';
+        deltaY = 0;
+      }
+    };
+    backdrop.addEventListener('touchend', finishPull, { passive: true });
+    backdrop.addEventListener('touchcancel', () => {
+      if (!tracking) return;
+      resetPull();
+    }, { passive: true });
+  })();
   $('drawer-font-dec').addEventListener('click', () => adjustProseSize(-1));
   $('drawer-font-inc').addEventListener('click', () => adjustProseSize(1));
   $('drawer-wide-btn').addEventListener('click', () => {

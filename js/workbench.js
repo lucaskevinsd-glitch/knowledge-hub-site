@@ -445,7 +445,8 @@ export function createWorkbench({
     activePromptId: null,
     promptValues: {},
     ragQuery: '',
-    ragResult: null
+    ragResult: null,
+    lastScopeControl: 'scope:all'
   };
 
   // Hydrate the view from shareable URL params (?wbs=…#/route preserved).
@@ -461,6 +462,7 @@ export function createWorkbench({
     pendingSelectedKey = initial.selectedKey || null;
     if (pendingSelectedKey) wbState.selectedKey = pendingSelectedKey;
   }
+  wbState.lastScopeControl = wbState.savedOnly ? 'saved' : `scope:${wbState.scope}`;
 
   const els = {
     searchInput: root.querySelector('#wb-search-input'),
@@ -475,6 +477,7 @@ export function createWorkbench({
     copyLinkBtn: root.querySelector('#wb-copy-link'),
     inspectorPane: root.querySelector('.wb-inspector-pane'),
     inspectorTopbar: root.querySelector('.wb-inspector-topbar'),
+    inspectorTablist: root.querySelector('.wb-inspector-tabs'),
     inspectorTabs: root.querySelectorAll('[data-wb-tab]'),
     readerActions: root.querySelector('#wb-reader-actions'),
     readerNotice: root.querySelector('#wb-reader-notice'),
@@ -503,9 +506,14 @@ export function createWorkbench({
   let lastRenderedKey = null;
   let lastReaderNoticeKey = '';
   let lastTocActiveId = null;
+  let lastSyncedTab = null;
   let tocJumpLock = null;
   let tocJumpTimer = null;
   let progressRaf = null;
+  let tabFollowRaf = 0;
+  let tabIndicatorPrimed = false;
+  let scopeIndicatorPrimed = false;
+  let pendingScopePop = false;
   let activeTagCanon = new Map();
   let lastCanonicalItems = null;
 
@@ -957,6 +965,7 @@ export function createWorkbench({
     wbState.sort = next.sort;
     wbState.activeTab = next.tab;
     wbState.feedLimit = WORKBENCH_PAGE_SIZE;
+    wbState.lastScopeControl = wbState.savedOnly ? 'saved' : `scope:${wbState.scope}`;
     pendingSelectedKey = next.selectedKey || null;
     if (pendingSelectedKey) wbState.selectedKey = pendingSelectedKey;
     if (els.searchInput) els.searchInput.value = wbState.query;
@@ -992,6 +1001,50 @@ export function createWorkbench({
     else if (ar.bottom > lr.bottom - pad) els.feedList.scrollTop += (ar.bottom - lr.bottom + pad);
   }
 
+  // v53 item 6: the sliding pill indicator tracks the active reader tab. The
+  // active label stretches over 0.34s, so follow the button rect each frame
+  // while it settles (and on resize) instead of snapping once.
+  function positionTabIndicator({ instant = false } = {}) {
+    const list = els.inspectorTablist;
+    const indicator = list?.querySelector('.wb-tab-indicator');
+    if (!list || !indicator) return;
+    const active = [...els.inspectorTabs].find(btn => btn.getAttribute('data-wb-tab') === wbState.activeTab);
+    if (!active) { indicator.classList.remove('is-ready'); return; }
+    const lr = list.getBoundingClientRect();
+    const br = active.getBoundingClientRect();
+    if (!lr.width || !br.width) { indicator.classList.remove('is-ready'); return; }
+    const x = br.left - lr.left - list.clientLeft + list.scrollLeft;
+    const y = br.top - lr.top - list.clientTop + list.scrollTop;
+    if (!tabIndicatorPrimed || instant) {
+      indicator.style.transition = 'none';
+      indicator.style.width = `${br.width}px`;
+      indicator.style.height = `${br.height}px`;
+      indicator.style.transform = `translate(${x}px, ${y}px)`;
+      void indicator.offsetWidth;
+      indicator.style.transition = '';
+      indicator.classList.add('is-ready');
+      tabIndicatorPrimed = true;
+      return;
+    }
+    indicator.style.width = `${br.width}px`;
+    indicator.style.height = `${br.height}px`;
+    indicator.style.transform = `translate(${x}px, ${y}px)`;
+    indicator.classList.add('is-ready');
+  }
+
+  function followTabIndicator(duration = 420) {
+    if (typeof requestAnimationFrame !== 'function') { positionTabIndicator(); return; }
+    if (tabFollowRaf) cancelAnimationFrame(tabFollowRaf);
+    const start = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+    const tick = () => {
+      positionTabIndicator();
+      const now = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+      if (now - start < duration) tabFollowRaf = requestAnimationFrame(tick);
+      else tabFollowRaf = 0;
+    };
+    tabFollowRaf = requestAnimationFrame(tick);
+  }
+
   function setTab(tab) {
     wbState.activeTab = tab;
     syncTabs();
@@ -1014,6 +1067,50 @@ export function createWorkbench({
     if (els.panelInspect) els.panelInspect.hidden = wbState.activeTab !== 'inspect';
     if (els.panelPrompt) els.panelPrompt.hidden = wbState.activeTab !== 'prompt';
     if (els.panelRag) els.panelRag.hidden = wbState.activeTab !== 'rag';
+    positionTabIndicator();
+    if (lastSyncedTab !== wbState.activeTab) {
+      lastSyncedTab = wbState.activeTab;
+      followTabIndicator();
+    }
+  }
+
+  function scopeControlKey(pill) {
+    if (!pill) return '';
+    if (pill.hasAttribute('data-wb-saved-only')) return 'saved';
+    return `scope:${pill.getAttribute('data-wb-scope') || ''}`;
+  }
+
+  // v53 item 7: one shared thumb slides between scope pills (0.42s nordic
+  // ease); the element persists across re-renders so the move animates.
+  function positionScopeIndicator({ instant = false } = {}) {
+    if (!els.scopeBar) return;
+    const indicator = els.scopeBar.querySelector('.wb-scope-indicator');
+    if (!indicator) return;
+    const pills = [...els.scopeBar.querySelectorAll('.wb-scope-pill')];
+    const active = pills.find(el => scopeControlKey(el) === wbState.lastScopeControl)
+      || pills.find(el => el.classList.contains('is-active'));
+    if (!active) { indicator.classList.remove('is-ready'); return; }
+    const lr = els.scopeBar.getBoundingClientRect();
+    const br = active.getBoundingClientRect();
+    if (!lr.width || !br.width) { indicator.classList.remove('is-ready'); return; }
+    const x = br.left - lr.left - els.scopeBar.clientLeft + els.scopeBar.scrollLeft;
+    const y = br.top - lr.top - els.scopeBar.clientTop + els.scopeBar.scrollTop;
+    indicator.classList.toggle('is-saved', active.classList.contains('wb-saved-pill'));
+    if (!scopeIndicatorPrimed || instant) {
+      indicator.style.transition = 'none';
+      indicator.style.width = `${br.width}px`;
+      indicator.style.height = `${br.height}px`;
+      indicator.style.transform = `translate(${x}px, ${y}px)`;
+      void indicator.offsetWidth;
+      indicator.style.transition = '';
+      indicator.classList.add('is-ready');
+      scopeIndicatorPrimed = true;
+      return;
+    }
+    indicator.style.width = `${br.width}px`;
+    indicator.style.height = `${br.height}px`;
+    indicator.style.transform = `translate(${x}px, ${y}px)`;
+    indicator.classList.add('is-ready');
   }
 
   function renderScopeBar(allItems) {
@@ -1040,7 +1137,25 @@ export function createWorkbench({
       `<span>★ 收藏</span>` +
       `<span class="wb-scope-count">${counts.saved}</span>` +
     `</button>`;
-    els.scopeBar.innerHTML = scopeHtml + savedPill;
+    // Keep the sliding thumb element across renders so switching scope slides
+    // it instead of recreating it; only the pills are rebuilt.
+    let indicator = els.scopeBar.querySelector('.wb-scope-indicator');
+    if (!indicator) {
+      indicator = document.createElement('span');
+      indicator.className = 'wb-scope-indicator';
+      indicator.setAttribute('aria-hidden', 'true');
+      els.scopeBar.appendChild(indicator);
+      scopeIndicatorPrimed = false;
+    }
+    [...els.scopeBar.querySelectorAll('.wb-scope-pill')].forEach(el => el.remove());
+    els.scopeBar.insertAdjacentHTML('beforeend', scopeHtml + savedPill);
+    if (pendingScopePop) {
+      const popping = [...els.scopeBar.querySelectorAll('.wb-scope-pill')]
+        .find(el => scopeControlKey(el) === wbState.lastScopeControl);
+      popping?.classList.add('is-popping');
+      pendingScopePop = false;
+    }
+    positionScopeIndicator();
   }
 
   function renderActiveFilters() {
@@ -1138,7 +1253,7 @@ export function createWorkbench({
           `<span class="wb-kind-badge tone-${kind.tone} kind-${item._kind}">${escapeHtml(item.label || kind.short)}</span>` +
           `<div class="wb-item-mini-actions">` +
             (item._kind === 'skill' ? `<button type="button" class="wb-mini-btn" data-wb-copy-key="${escapeHtml(item._key)}" title="一键复制 Skill">复制</button>` : '') +
-            `<button type="button" class="wb-mini-btn${saved ? ' is-saved' : ''}" data-wb-bm-key="${escapeHtml(item._key)}" title="${saved ? '取消收藏' : '收藏'}">${saved ? '★' : '☆'}</button>` +
+            `<button type="button" class="wb-mini-btn${saved ? ' is-saved' : ''}" data-wb-bm-key="${escapeHtml(item._key)}" aria-pressed="${saved}" aria-label="${saved ? '取消收藏' : '收藏'}" title="${saved ? '取消收藏' : '收藏'}">${saved ? '★' : '☆'}</button>` +
           `</div>` +
         `</div>` +
         `<h3 class="wb-item-title">${titleHtml}</h3>` +
@@ -1780,9 +1895,11 @@ export function createWorkbench({
       wbState.tag = '';
       wbState.query = '';
       wbState.savedOnly = false;
+      wbState.lastScopeControl = 'scope:all';
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       if (els.searchInput) els.searchInput.value = '';
       resetFeedScroll();
+      pendingScopePop = true;
       render();
       // The reset button disappears with the empty state / chip row: keep focus
       // in the toolbar on the search box so keyboard users are not dropped on body.
@@ -1793,8 +1910,8 @@ export function createWorkbench({
     const clearFilterBtn = e.target.closest('[data-wb-clear-filter]');
     if (clearFilterBtn) {
       const kind = clearFilterBtn.getAttribute('data-wb-clear-filter');
-      if (kind === 'scope') wbState.scope = 'all';
-      else if (kind === 'savedOnly') wbState.savedOnly = false;
+      if (kind === 'scope') { wbState.scope = 'all'; wbState.lastScopeControl = 'scope:all'; pendingScopePop = true; }
+      else if (kind === 'savedOnly') { wbState.savedOnly = false; wbState.lastScopeControl = `scope:${wbState.scope}`; pendingScopePop = true; }
       else if (kind === 'tag') wbState.tag = '';
       else if (kind === 'query') {
         wbState.query = '';
@@ -1823,6 +1940,8 @@ export function createWorkbench({
     const savedOnlyBtn = e.target.closest('[data-wb-saved-only]');
     if (savedOnlyBtn) {
       wbState.savedOnly = !wbState.savedOnly;
+      wbState.lastScopeControl = wbState.savedOnly ? 'saved' : `scope:${wbState.scope}`;
+      pendingScopePop = true;
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       resetFeedScroll();
       render();
@@ -1834,6 +1953,8 @@ export function createWorkbench({
     if (scopeBtn) {
       const nextScope = scopeBtn.getAttribute('data-wb-scope');
       wbState.scope = nextScope;
+      wbState.lastScopeControl = `scope:${nextScope}`;
+      pendingScopePop = true;
       wbState.feedLimit = WORKBENCH_PAGE_SIZE;
       resetFeedScroll();
       render();
@@ -2065,6 +2186,23 @@ export function createWorkbench({
   });
 
   root.addEventListener('keydown', (e) => {
+    // v53 item 7: scope pills behave as one segmented control — Left/Right
+    // (plus Home/End) move across the pills and activate the focused one.
+    const scopeEl = e.target.closest('.wb-scope-pill');
+    if (scopeEl && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+      const pills = [...(els.scopeBar?.querySelectorAll('.wb-scope-pill') || [])];
+      const idx = pills.indexOf(scopeEl);
+      if (idx >= 0) {
+        e.preventDefault();
+        let next = idx;
+        if (e.key === 'ArrowRight') next = (idx + 1) % pills.length;
+        else if (e.key === 'ArrowLeft') next = (idx - 1 + pills.length) % pills.length;
+        else if (e.key === 'Home') next = 0;
+        else next = pills.length - 1;
+        pills[next].click();
+      }
+      return;
+    }
     // WAI-ARIA tabs pattern: Left/Right/Home/End move between reader tabs.
     const tabEl = e.target.closest('[data-wb-tab]');
     if (tabEl && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
@@ -2148,7 +2286,24 @@ export function createWorkbench({
       syncStickyOffsets();
       updateTocScrollHints();
       scheduleReadProgress();
+      positionTabIndicator();
+      positionScopeIndicator();
     }, { passive: true });
+    if (typeof document !== 'undefined' && document.fonts?.ready?.then) {
+      document.fonts.ready.then(() => {
+        positionTabIndicator();
+        positionScopeIndicator();
+      }).catch(() => {});
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      const indicatorObserver = new ResizeObserver(() => {
+        positionTabIndicator();
+        positionScopeIndicator();
+      });
+      if (els.inspectorTablist) indicatorObserver.observe(els.inspectorTablist);
+      els.inspectorTabs.forEach(btn => indicatorObserver.observe(btn));
+      if (els.scopeBar) indicatorObserver.observe(els.scopeBar);
+    }
   }
 
   // Desktop mice have no visible scrollbar on the pill strip: turn vertical
