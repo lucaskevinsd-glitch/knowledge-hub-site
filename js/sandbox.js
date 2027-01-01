@@ -4,6 +4,7 @@
    ========================================================= */
 
 import { mdToHtml, escapeHtml } from './markdown.js';
+import { pulseMotionClass, LAB_MOTION_TOKENS } from './motion.js';
 
 const STORAGE_KEY = 'vibekb_sandbox_v2';
 const MAX_CONSOLE_LINES = 200;
@@ -234,15 +235,43 @@ export function createSandbox({
     }
   }
 
+  function syncTabIndicator(activeBtn) {
+    if (!activeBtn || !activeBtn.parentElement) return;
+    const list = activeBtn.parentElement;
+    let indicator = list.querySelector('.sb-tab-indicator');
+    if (!indicator && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      indicator = document.createElement('span');
+      indicator.className = 'sb-tab-indicator';
+      indicator.setAttribute('aria-hidden', 'true');
+      list.appendChild(indicator);
+    }
+    if (!indicator || !indicator.style) return;
+    const left = activeBtn.offsetLeft || 0;
+    const width = activeBtn.offsetWidth || 0;
+    if (width > 0) {
+      indicator.style.transform = `translateX(${left}px)`;
+      indicator.style.width = `${width}px`;
+      indicator.style.opacity = '1';
+    }
+  }
+
   function setTab(tab, opts = {}) {
     if (!['html', 'css', 'js', 'md'].includes(tab)) return;
+    const prevTab = activeTab;
     activeTab = tab;
     editor.value = files[activeTab] || '';
+    let activeBtn = null;
     document.querySelectorAll('[data-sb-tab]').forEach(btn => {
       const isActive = btn.getAttribute('data-sb-tab') === activeTab;
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      if (isActive) activeBtn = btn;
     });
+    syncTabIndicator(activeBtn);
+    if (prevTab !== activeTab) {
+      pulseMotionClass(editor, 'lab-fade-in', LAB_MOTION_TOKENS.durMed);
+      pulseMotionClass(activeTab === 'md' ? mdPreview : iframe, 'lab-fade-in', LAB_MOTION_TOKENS.durMed);
+    }
     renderOutput(opts);
   }
 

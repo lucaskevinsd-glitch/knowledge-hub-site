@@ -3,12 +3,46 @@
    Interactive Swiss Hero Canvas · Magnetic CTAs · Scroll Reveals
    ========================================================= */
 
-function prefersReducedMotion() {
+export const LAB_MOTION_TOKENS = Object.freeze({
+  spring: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  easeOut: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  durFast: 150,
+  durMed: 180,
+  durModal: 200,
+  durSheet: 240,
+  durReduced: 120
+});
+
+export function prefersReducedMotion() {
   return Boolean(
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
+}
+
+const pulseTimers = new WeakMap();
+
+/**
+ * Applies a transient motion class to an element and cleans up its timer safely.
+ * Under prefers-reduced-motion, still applies the class briefly so CSS reduced-motion
+ * opacity-only rules can run without transform jitter.
+ */
+export function pulseMotionClass(el, className, durationMs = LAB_MOTION_TOKENS.durMed) {
+  if (!el || !el.classList || !className) return;
+  const prev = pulseTimers.get(el);
+  if (prev) clearTimeout(prev);
+  el.classList.remove(className);
+  // Trigger reflow only when in a real DOM element with offsetWidth
+  if (typeof el.offsetWidth === 'number') void el.offsetWidth;
+  el.classList.add(className);
+  const ms = prefersReducedMotion() ? Math.min(durationMs, LAB_MOTION_TOKENS.durReduced) : durationMs;
+  const timer = setTimeout(() => {
+    pulseTimers.delete(el);
+    el.classList.remove(className);
+  }, Math.max(0, ms));
+  if (typeof timer.unref === 'function') timer.unref();
+  pulseTimers.set(el, timer);
 }
 
 /**

@@ -1504,3 +1504,37 @@ test('lab-9 coarse-pointer touch targets cover all 12 lab containers with >=44px
   assert.match(block, /min-height:\s*44px;/);
   assert.match(block, /#sec-canvas\s+\.sc-port\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;[^}]*background-clip:\s*content-box;/s);
 });
+
+test('lab-motion-1 converges motion tokens, Apple HIG 5-panel rules, reduced-motion, and diagram aria-live', async () => {
+  const { LAB_MOTION_TOKENS, prefersReducedMotion, pulseMotionClass } = await import('../js/motion.js');
+  assert.equal(typeof prefersReducedMotion, 'function');
+  assert.equal(LAB_MOTION_TOKENS.durFast, 150);
+  assert.equal(LAB_MOTION_TOKENS.durSheet, 240);
+
+  const classes = new Set();
+  const fakeEl = {
+    offsetWidth: 100,
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      has: (c) => classes.has(c)
+    }
+  };
+  pulseMotionClass(fakeEl, 'lab-fade-in', 20);
+  assert.equal(classes.has('lab-fade-in'), true);
+  await new Promise(r => setTimeout(r, 35));
+  assert.equal(classes.has('lab-fade-in'), false);
+
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(css.includes('/* ===== LAB MOTION BATCH 1: APPLE HIG 5 LAB PANELS'));
+  assert.match(css, /--lab-spring:\s*cubic-bezier\(0\.22,\s*1,\s*0\.36,\s*1\)/);
+  assert.match(css, /#sec-sandbox\s+\.sb-tab-indicator/);
+  assert.match(css, /#prompt-backdrop\.open\s+\.editor-dialog/);
+  assert.match(css, /#vibe-terminal\.open/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+
+  const dgSrc = fs.readFileSync(path.join(ROOT, 'js', 'diagram.js'), 'utf8');
+  assert.ok(dgSrc.includes('id="dg-live-status"') && dgSrc.includes('aria-live="polite"'));
+  const sbSrc = fs.readFileSync(path.join(ROOT, 'js', 'sandbox.js'), 'utf8');
+  assert.ok(sbSrc.includes('sb-tab-indicator') && sbSrc.includes('pulseMotionClass'));
+});

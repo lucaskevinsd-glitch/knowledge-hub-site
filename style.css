@@ -3225,6 +3225,165 @@ kbd {
   #sec-canvas .sc-port-out { right: -22px; }
 }
 
+/* ===== LAB MOTION BATCH 1: APPLE HIG 5 LAB PANELS + MOTION CONVERGENCE ===== */
+#sec-graph,
+#sec-sandbox,
+#sec-diagram,
+#sec-prompts,
+#prompt-backdrop,
+#vibe-terminal,
+#flow-popover,
+#sec-flashcards,
+#sec-kanban,
+#sec-forge,
+#sec-toolbox,
+#sec-canvas {
+  --lab-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --lab-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lab-dur-fast: 150ms;
+  --lab-dur-med: 180ms;
+  --lab-dur-modal: 200ms;
+  --lab-dur-sheet: 240ms;
+}
+
+@keyframes labFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes labTipIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes labPromptDialogIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes labTerminalIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(16px) scale(0.985); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+.lab-fade-in {
+  animation: labFadeIn var(--lab-dur-med, 180ms) var(--lab-ease-out, ease-out);
+}
+
+/* 1. Knowledge Graph (#sec-graph) — Apple HIG press + tooltip */
+#sec-graph .chip,
+#sec-graph .icon-btn-xs,
+#sec-graph .btn-subtle {
+  transition: transform var(--lab-dur-fast) var(--lab-spring), background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+#sec-graph .chip:active,
+#sec-graph .icon-btn-xs:active,
+#sec-graph .btn-subtle:active {
+  transform: scale(0.97);
+}
+#sec-graph :is(button, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#graph-tooltip:not([hidden]) {
+  animation: labTipIn 120ms var(--lab-ease-out);
+}
+
+/* 2. Code Sandbox (#sec-sandbox) — Apple HIG sliding tab underline + press */
+#sec-sandbox [role="tablist"] {
+  position: relative;
+}
+#sec-sandbox .sb-tab-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform var(--lab-dur-med) var(--lab-spring), width var(--lab-dur-med) var(--lab-spring), opacity 140ms ease;
+}
+#sec-sandbox :is(.chip, .btn-subtle, .btn-white-sm, .text-toggle, .vp-btn) {
+  transition: transform var(--lab-dur-fast) var(--lab-spring), background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+#sec-sandbox :is(.chip, .btn-subtle, .btn-white-sm, .text-toggle, .vp-btn):active {
+  transform: scale(0.97);
+}
+#sec-sandbox :is(button, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 3. Architecture Diagram Studio (#sec-diagram) — Apple HIG press + preview fade */
+#sec-diagram :is(.vp-btn, .text-toggle) {
+  transition: transform var(--lab-dur-fast) var(--lab-spring), background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+#sec-diagram :is(.vp-btn, .text-toggle):active {
+  transform: scale(0.97);
+}
+#sec-diagram :is(button, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 4. Prompt Studio (#sec-prompts & #prompt-backdrop) — Apple HIG lift + dialog spring */
+#sec-prompts .prompt-item {
+  transition: transform var(--lab-dur-fast) var(--lab-spring), border-color 150ms ease, background 150ms ease;
+}
+#sec-prompts .prompt-item:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-accent);
+}
+#sec-prompts :is(.btn-white-sm, .btn-subtle):active,
+#prompt-backdrop :is(.btn-white-sm, .btn-subtle, .drawer-close-btn):active {
+  transform: scale(0.97);
+}
+#prompt-backdrop.open {
+  animation: labFadeIn var(--lab-dur-modal) var(--lab-ease-out);
+}
+#prompt-backdrop.open .editor-dialog {
+  animation: labPromptDialogIn var(--lab-dur-modal) var(--lab-spring);
+}
+#sec-prompts :is(button, input):focus-visible,
+#prompt-backdrop :is(button, input, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 5. Vibe Interactive Terminal (#vibe-terminal) — Apple HIG Quake spring slide */
+#vibe-terminal.open {
+  animation: labTerminalIn var(--lab-dur-sheet) var(--lab-spring);
+}
+#vibe-terminal :is(.vp-btn, .drawer-close-btn, .vt-cite-btn) {
+  transition: transform var(--lab-dur-fast) var(--lab-spring), background 150ms ease, color 150ms ease;
+}
+#vibe-terminal :is(.vp-btn, .drawer-close-btn, .vt-cite-btn):active {
+  transform: scale(0.97);
+}
+#vibe-terminal :is(button, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #graph-tooltip:not([hidden]),
+  #prompt-backdrop.open,
+  #prompt-backdrop.open .editor-dialog,
+  #vibe-terminal.open,
+  .lab-fade-in {
+    animation: labFadeIn 120ms linear !important;
+  }
+  #sec-sandbox .sb-tab-indicator {
+    transition: opacity 120ms linear !important;
+  }
+  #sec-graph :is(.chip, .icon-btn-xs, .btn-subtle),
+  #sec-sandbox :is(.chip, .btn-subtle, .btn-white-sm, .text-toggle, .vp-btn),
+  #sec-diagram :is(.vp-btn, .text-toggle),
+  #sec-prompts .prompt-item,
+  #vibe-terminal :is(.vp-btn, .drawer-close-btn, .vt-cite-btn) {
+    transition: background 120ms linear, border-color 120ms linear, color 120ms linear !important;
+    transform: none !important;
+  }
+}
+
 /* ===== WARM SWISS PAPER LIGHT THEME (data-theme="light") ===== */
 html[data-theme="light"] {
   color-scheme: light;

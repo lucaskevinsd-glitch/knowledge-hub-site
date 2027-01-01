@@ -4,6 +4,7 @@
    ========================================================= */
 
 import { escapeHtml } from './markdown.js';
+import { pulseMotionClass, LAB_MOTION_TOKENS } from './motion.js';
 
 const STORAGE_KEY = 'vibekb_diagram_v1';
 
@@ -331,13 +332,19 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
             </div>
           </div>
           <div class="diagram-canvas-wrap" id="dg-preview"></div>
+          <span class="sr-only" id="dg-live-status" aria-live="polite"></span>
         </div>
       </div>
     `;
 
     const input = container.querySelector('#dg-input');
     const preview = container.querySelector('#dg-preview');
+    const liveStatus = container.querySelector('#dg-live-status');
     const dirBtns = Array.from(container.querySelectorAll('[data-dg-dir]'));
+
+    const announce = (msg) => {
+      if (liveStatus) liveStatus.textContent = msg;
+    };
 
     const syncDirButtons = () => {
       dirBtns.forEach(btn => {
@@ -347,12 +354,13 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
       });
     };
 
-    const update = () => {
+    const update = ({ animate = false } = {}) => {
       dsl = input.value;
       preview.innerHTML = renderDiagramSvg(dsl, dir);
+      if (animate) pulseMotionClass(preview, 'lab-fade-in', LAB_MOTION_TOKENS.durMed);
       persist();
     };
-    input.addEventListener('input', update);
+    input.addEventListener('input', () => update());
 
     dirBtns.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -360,7 +368,8 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
         if (nextDir === dir) return;
         dir = nextDir;
         syncDirButtons();
-        update();
+        update({ animate: true });
+        announce(`架构图方向已切换为 ${dir === 'LR' ? '横向 LR' : '纵向 TD'}`);
       });
     });
 
@@ -370,8 +379,10 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
       dir = PRESETS[presetIdx].dir;
       input.value = dsl;
       syncDirButtons();
-      update();
-      onToast && onToast(`已切换架构图：${PRESETS[presetIdx].name}`);
+      update({ animate: true });
+      const msg = `已切换架构图：${PRESETS[presetIdx].name}`;
+      announce(msg);
+      onToast && onToast(msg);
     });
 
     container.querySelector('#dg-export-svg').addEventListener('click', () => {
@@ -383,15 +394,18 @@ export function createDiagramStudio({ container, onToast, onSaveAsNote }) {
       a.download = 'vibekb-architecture.svg';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      announce('已导出矢量架构图 .svg');
       onToast && onToast('已导出矢量架构图 .svg');
     });
 
     container.querySelector('#dg-save-note').addEventListener('click', () => {
       if (!dsl.trim()) {
+        announce('请先输入架构图 DSL 内容');
         onToast && onToast('请先输入架构图 DSL 内容');
         input.focus();
         return;
       }
+      announce('已保存架构图草稿至笔记');
       onSaveAsNote && onSaveAsNote({
         title: `架构图草稿 · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
         label: 'Architecture',

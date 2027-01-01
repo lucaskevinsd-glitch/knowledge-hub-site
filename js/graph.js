@@ -186,6 +186,11 @@ export function createKnowledgeGraph({ canvas, tooltip, onSelectItem }) {
   function setFilter(kind, items) {
     filterKind = kind;
     focusedNode = null;
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('#sec-graph [data-graph-filter]').forEach(btn => {
+        btn.setAttribute('aria-pressed', btn.getAttribute('data-graph-filter') === kind ? 'true' : 'false');
+      });
+    }
     build(items);
     ensureRunning();
   }
