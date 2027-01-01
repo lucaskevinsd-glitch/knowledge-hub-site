@@ -134,6 +134,16 @@ function buildTagCanonicalizer(items) {
       const token = match[1];
       if (token.length <= 40) addVariant(token, 0.001);
     }
+    // v51: underscore identifiers from item text ("BOOK_OVERVIEW", "nodejs_compat",
+    // "compatibility_flags", "CACHE_NAME") become compact aliases so the
+    // underscore-stripped spelling ("bookoverview", "nodejscompat") expands to the
+    // corpus spelling. Prefix boundary keeps URL path segments and leading-underscore
+    // tokens ("_private", "__init__") out of the map; trailing ".md"/".js" is ignored
+    // by the token match so "bookoverview" still resolves "BOOK_OVERVIEW.md".
+    for (const match of text.matchAll(/(?:^|[^A-Za-z0-9_./-])([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)/g)) {
+      const token = match[1];
+      if (token.length <= 40) addVariant(token, 0.001);
+    }
   }
   const canonical = new Map();
   for (const [key, bucket] of variants) {

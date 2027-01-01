@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -744,8 +744,8 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
 
   // Switching tabs re-measures the outline strip; observer tracks the TOC too
   assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
@@ -784,8 +784,8 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
 
   // Reader-side selection (pager, related cards, constellation, wiki links)
   // reveals the matching feed row inside the list without scrolling the page.
@@ -813,8 +813,8 @@ test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
 
   // Search waits for compositionend: raw pinyin/kana input is never committed,
   // recorded in history, or treated as Enter/Escape/Arrow navigation.
@@ -855,8 +855,8 @@ test('v38 search Enter opens the highlighted hit, reset/RAG/prompt focus handoff
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
 
   // Enter in the search box opens the arrow-highlighted hit (still inside the
   // current hits) instead of snapping back to the first result; pending debounce
@@ -895,8 +895,8 @@ test('v43 reader search highlights, out-of-filter notice, tag spelling canonical
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
 
   // Reader highlights the same hit terms as the feed; the focus drawer receives
   // the active search as its second (searchContext) argument.
@@ -976,8 +976,8 @@ test('v44 alias query variants run as independent searches, merge hits with unio
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
 
   // Each alias spelling is searched on its own so the shared engine keeps the
   // exact-phrase bonus and Latin-term coverage of the original query, then the
@@ -1224,8 +1224,8 @@ test('v48 workbench typography: every font-size in workbench.css is at least 11p
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
 
   // v46 audit flagged 11 sub-11px declarations (10px x4, 10.5px x7); none may remain.
   const small = [];
@@ -1272,8 +1272,8 @@ test('v50 workbench touch targets: every coarse-pointer rule is >= 44px and cove
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(html.includes('v=20270101-v50'));
-  assert.ok(sw.includes('vibekb-studio-v50'));
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
 
   // Collect every @media (pointer: coarse) { ... } block with balanced braces.
   const blocks = [];
@@ -1371,4 +1371,96 @@ test('v50 workbench touch targets: every coarse-pointer rule is >= 44px and cove
     const block = css.slice(idx, css.indexOf('}', idx));
     assert.ok(new RegExp(`(?:^|[;\\s])${prop}:\\s*${px}px`).test(block), `${sel} keeps desktop ${prop}: ${px}px`);
   }
+});
+
+test('v51 underscore identifiers become compact aliases (bookoverview, nodejscompat, compatibilityflags, cachename)', () => {
+  const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(html.includes('v=20270101-v51'));
+  assert.ok(sw.includes('vibekb-studio-v51'));
+  assert.ok(js.includes('v51: underscore identifiers from item text'));
+  assert.ok(js.includes('(?:^|[^A-Za-z0-9_./-])([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)'));
+
+  const fnMatch = (name) => {
+    const m = js.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\r?\\n\\}`));
+    assert.ok(m, `${name} helper body found`);
+    return m[0];
+  };
+  const {
+    compactWorkbenchTag,
+    buildTagCanonicalizer,
+    buildWorkbenchVariantSpecs,
+    buildWorkbenchQueryVariants,
+    mergeAliasSearchHits
+  } = new Function(
+    `${fnMatch('compactWorkbenchTag')}\n${fnMatch('buildTagCanonicalizer')}\n${fnMatch('buildWorkbenchVariantSpecs')}\n${fnMatch('buildWorkbenchQueryVariants')}\n${fnMatch('mergeAliasSearchHits')}\nreturn { compactWorkbenchTag, buildTagCanonicalizer, buildWorkbenchVariantSpecs, buildWorkbenchQueryVariants, mergeAliasSearchHits };`
+  )();
+
+  // Synthetic corpus: underscore identifiers are indexed, URL path segments and
+  // leading-underscore tokens are not.
+  const synthetic = buildTagCanonicalizer([{
+    title: 'x',
+    content: 'BOOK_OVERVIEW.md and nodejs_compat + compatibility_flags + CACHE_NAME; ' +
+      'see https://example.com/a/foo_bar and __init__ and _private and normal_snake_case'
+  }]);
+  assert.equal(synthetic.get('bookoverview'), 'BOOK_OVERVIEW');
+  assert.equal(synthetic.get('nodejscompat'), 'nodejs_compat');
+  assert.equal(synthetic.get('compatibilityflags'), 'compatibility_flags');
+  assert.equal(synthetic.get('cachename'), 'CACHE_NAME');
+  assert.equal(synthetic.get('normalsnakecase'), 'normal_snake_case');
+  assert.ok(!synthetic.has('foobar'), 'URL path segments stay out of the alias map');
+  assert.ok(!synthetic.has('init'), 'leading-underscore dunders stay out of the alias map');
+  assert.ok(!synthetic.has('private'), 'leading-underscore tokens stay out of the alias map');
+
+  const knowledge = JSON.parse(fs.readFileSync(path.join(root, 'data/knowledge.json'), 'utf8'));
+  const items = Object.values(knowledge).flat()
+    .filter((x) => x && typeof x === 'object' && x.title)
+    .map((x, i) => ({ ...x, _key: `k:${i}` }));
+  const canon = buildTagCanonicalizer(items);
+
+  assert.equal(canon.get('bookoverview'), 'BOOK_OVERVIEW');
+  assert.equal(canon.get('nodejscompat'), 'nodejs_compat');
+  assert.equal(canon.get('compatibilityflags'), 'compatibility_flags');
+  assert.equal(canon.get('cachename'), 'CACHE_NAME');
+  assert.deepEqual(buildWorkbenchQueryVariants('bookoverview', canon), ['bookoverview', 'BOOK_OVERVIEW']);
+  assert.deepEqual(buildWorkbenchQueryVariants('nodejscompat', canon), ['nodejscompat', 'nodejs_compat']);
+  assert.deepEqual(buildWorkbenchQueryVariants('compatibilityflags', canon), ['compatibilityflags', 'compatibility_flags']);
+  assert.deepEqual(buildWorkbenchQueryVariants('cachename', canon), ['cachename', 'CACHE_NAME']);
+  assert.deepEqual(buildWorkbenchVariantSpecs('bookoverview', canon)[0].required, ['bookoverview']);
+
+  // Existing alias spellings keep working (no underscore regression).
+  assert.equal(compactWorkbenchTag('CACHE_NAME'), 'cachename');
+  assert.deepEqual(buildWorkbenchQueryVariants('htmlcss', canon), ['htmlcss', 'HTML/CSS']);
+  assert.deepEqual(buildWorkbenchQueryVariants('VibeCoding', canon), ['VibeCoding', 'Vibe Coding']);
+
+  const searchWithAliases = (pool, query, options = {}) => {
+    const specs = buildWorkbenchVariantSpecs(query, canon);
+    if (!specs.length) return [];
+    if (specs.length === 1) return searchItems(pool, specs[0].query, options);
+    const limit = Number.isFinite(options.limit) ? options.limit : Number.MAX_SAFE_INTEGER;
+    const lists = specs.map((spec) => {
+      const hits = searchItems(pool, spec.query, { ...options, limit: Number.MAX_SAFE_INTEGER });
+      if (!spec.required.length) return hits;
+      return hits.filter((hit) => (Array.isArray(hit.terms) ? hit.terms : [])
+        .some((term) => spec.required.includes(String(term).toLowerCase())));
+    });
+    return mergeAliasSearchHits(lists, limit);
+  };
+  const titles = (q) => searchWithAliases(items, q).map((h) => h.item.title);
+
+  // Muse acceptance cases: compact spelling hits exactly the same single article
+  // as the underscore spelling, with no unrelated results leaking in.
+  const cases = [
+    ['bookoverview', 'BOOK_OVERVIEW', 'Cangjie：长内容蒸馏成 Agent Skills'],
+    ['nodejscompat', 'nodejs_compat', 'Cloudflare Pages + Workers 零成本个人全栈架构'],
+    ['compatibilityflags', 'compatibility_flags', 'Cloudflare Pages + Workers 零成本个人全栈架构'],
+    ['cachename', 'CACHE_NAME', '前端性能与 60fps 交互体检工作流']
+  ];
+  for (const [compact, underscore, expected] of cases) {
+    const compactHits = titles(compact);
+    assert.deepEqual(compactHits, titles(underscore), `${compact} matches ${underscore}`);
+    assert.deepEqual(compactHits, [expected], `${compact} returns exactly the expected article`);
+  }
+  assert.deepEqual(titles('BOOK OVERVIEW'), ['Cangjie：长内容蒸馏成 Agent Skills']);
 });
