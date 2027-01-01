@@ -148,6 +148,40 @@ export function createToolbox({ container, onCopy, onToast }) {
     onCopy?.(text, okMsg);
   }
 
+  function syncTabIndicator() {
+    const tablist = container.querySelector('.tb-tabs');
+    const activeBtn = tablist?.querySelector('.chip.active');
+    if (!tablist || !activeBtn) return;
+    let ind = tablist.querySelector('.tb-tab-indicator');
+    if (!ind && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      ind = document.createElement('span');
+      ind.className = 'tb-tab-indicator';
+      ind.setAttribute('aria-hidden', 'true');
+      tablist.appendChild(ind);
+    }
+    if (!ind || !ind.style) return;
+    const left = activeBtn.offsetLeft || 0;
+    const width = activeBtn.offsetWidth || 0;
+    if (width > 0) {
+      ind.style.transform = `translateX(${left}px)`;
+      ind.style.width = `${width}px`;
+      ind.style.opacity = '1';
+    }
+  }
+
+  function flashButton(btn, label) {
+    if (!btn) return;
+    const orig = btn.dataset.origLabel || btn.textContent;
+    btn.dataset.origLabel = orig;
+    btn.classList.add('is-copied');
+    if (label) btn.textContent = label;
+    const t = setTimeout(() => {
+      btn.classList.remove('is-copied');
+      if (btn.isConnected) btn.textContent = orig;
+    }, 1000);
+    if (typeof t.unref === 'function') t.unref();
+  }
+
   function render() {
     container.innerHTML = `
       <div class="tb-tabs" role="tablist" aria-label="开发者工具箱">
@@ -159,6 +193,7 @@ export function createToolbox({ container, onCopy, onToast }) {
       </div>
       <div class="tb-stage" id="tb-stage"></div>
     `;
+    syncTabIndicator();
     renderStage();
   }
 
@@ -198,14 +233,15 @@ export function createToolbox({ container, onCopy, onToast }) {
         }
       };
       input.addEventListener('input', () => run(toolState.json.indent));
-      stage.querySelector('#tb-json-fmt').addEventListener('click', () => run(2));
-      stage.querySelector('#tb-json-min').addEventListener('click', () => run(0));
-      stage.querySelector('#tb-json-copy').addEventListener('click', () => {
+      stage.querySelector('#tb-json-fmt').addEventListener('click', (e) => { run(2); flashButton(e.currentTarget, '✓ 已格式化'); });
+      stage.querySelector('#tb-json-min').addEventListener('click', (e) => { run(0); flashButton(e.currentTarget, '✓ 已压缩'); });
+      stage.querySelector('#tb-json-copy').addEventListener('click', (e) => {
         if (!lastOk) {
           onToast?.('JSON 存在语法错误，请修正后再复制');
           return;
         }
         copySafe(out.textContent, '已复制 JSON');
+        flashButton(e.currentTarget, '✓ 已复制');
       });
       run(toolState.json.indent);
       return;

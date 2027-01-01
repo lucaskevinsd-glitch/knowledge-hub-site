@@ -181,6 +181,40 @@ export function createSkillForger({ container, onCopy, onDownload, onPublishSkil
     return getStudioFilename(studioMode, spec, rules);
   }
 
+  function computeStepsDone() {
+    if (studioMode === 'skill') {
+      const checks = [
+        Boolean(spec.title?.trim() && spec.slug?.trim()),
+        Boolean(spec.description?.trim() && spec.triggers?.trim()),
+        Boolean((spec.steps || []).some(s => s.trim())),
+        Boolean(spec.verifyCmd?.trim())
+      ];
+      return { checks, count: checks.filter(Boolean).length, labels: ['定位', '触发', '步骤', '验收'] };
+    }
+    const checks = [
+      Boolean(rules.projectName?.trim() && rules.targetFile?.trim()),
+      Boolean(rules.stack?.trim()),
+      Boolean((rules.conventions || []).some(s => s.trim())),
+      Boolean(rules.verifyCmd?.trim())
+    ];
+    return { checks, count: checks.filter(Boolean).length, labels: ['项目', '技术栈', '约定', '验收'] };
+  }
+
+  function syncStepProgress() {
+    const bar = container.querySelector('#sf-step-progress');
+    if (!bar) return;
+    const { checks, count, labels } = computeStepsDone();
+    bar.setAttribute('aria-valuenow', String(count));
+    bar.setAttribute('aria-valuetext', `已完成 ${count} / 4 步`);
+    const fill = bar.querySelector('.sf-step-line-fill');
+    if (fill) fill.style.width = `${(count / 4) * 100}%`;
+    bar.querySelectorAll('.sf-step-dot').forEach((dot, i) => {
+      dot.classList.toggle('is-done', Boolean(checks[i]));
+      const lbl = dot.querySelector('.sf-step-label');
+      if (lbl && labels[i]) lbl.textContent = labels[i];
+    });
+  }
+
   function renderOutput() {
     const outEl = container.querySelector('#sf-output');
     if (!outEl) return;
@@ -198,7 +232,8 @@ export function createSkillForger({ container, onCopy, onDownload, onPublishSkil
     const fileLabel = container.querySelector('#sf-filename');
     if (fileLabel) fileLabel.textContent = filename.toUpperCase();
     const dlBtn = container.querySelector('#sf-download-btn');
-    if (dlBtn) dlBtn.textContent = `下载 ${filename}`;
+    if (dlBtn && !dlBtn.classList.contains('is-confirmed')) dlBtn.textContent = `下载 ${filename}`;
+    syncStepProgress();
   }
 
   function render() {
@@ -219,6 +254,16 @@ export function createSkillForger({ container, onCopy, onDownload, onPublishSkil
             <button type="button" class="topic-pill${activePreset === 'fastapi' ? ' active' : ''}" aria-pressed="${activePreset === 'fastapi'}" data-rules-preset="fastapi">Python FastAPI</button>
           </div>
         ` : ''}
+      </div>
+
+      <div class="sf-step-progress" id="sf-step-progress" role="progressbar" aria-label="锻造步骤进度" aria-valuemin="0" aria-valuemax="4" aria-valuenow="4">
+        <div class="sf-step-line" aria-hidden="true"><span class="sf-step-line-fill" style="width:100%"></span></div>
+        <div class="sf-step-dots">
+          <span class="sf-step-dot is-done"><i aria-hidden="true"></i><span class="sf-step-label">定位</span></span>
+          <span class="sf-step-dot is-done"><i aria-hidden="true"></i><span class="sf-step-label">触发</span></span>
+          <span class="sf-step-dot is-done"><i aria-hidden="true"></i><span class="sf-step-label">步骤</span></span>
+          <span class="sf-step-dot is-done"><i aria-hidden="true"></i><span class="sf-step-label">验收</span></span>
+        </div>
       </div>
 
       <div class="sf-grid">
@@ -386,15 +431,28 @@ export function createSkillForger({ container, onCopy, onDownload, onPublishSkil
       }
     });
 
-    container.querySelector('#sf-copy-btn').addEventListener('click', () => {
+    const flashConfirm = (btn, confirmText, restoreText) => {
+      if (!btn) return;
+      btn.classList.add('is-confirmed');
+      btn.textContent = confirmText;
+      const t = setTimeout(() => {
+        btn.classList.remove('is-confirmed');
+        if (btn.isConnected) btn.textContent = restoreText();
+      }, 1200);
+      if (typeof t.unref === 'function') t.unref();
+    };
+
+    container.querySelector('#sf-copy-btn').addEventListener('click', (e) => {
       const filename = getFilename();
       onCopy?.(getCompiled(), `已复制 ${filename} 全文`);
+      flashConfirm(e.currentTarget, '✓ 已复制', () => '复制全文');
     });
 
-    container.querySelector('#sf-download-btn').addEventListener('click', () => {
+    container.querySelector('#sf-download-btn').addEventListener('click', (e) => {
       const filename = getFilename();
       onDownload?.(filename, getCompiled());
       onToast?.(`已下载 ${filename}`);
+      flashConfirm(e.currentTarget, '✓ 已导出', () => `下载 ${getFilename()}`);
     });
 
     container.querySelector('#sf-publish-btn')?.addEventListener('click', () => {

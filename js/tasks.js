@@ -4,6 +4,7 @@
    ========================================================= */
 
 import { escapeHtml } from './markdown.js';
+import { pulseMotionClass, LAB_MOTION_TOKENS } from './motion.js';
 
 const STORAGE_KEY = 'vibekb_kanban_v1';
 
@@ -114,11 +115,30 @@ export function createKanban({ container, onShip, onChange, onToast }) {
     if (!prev || prev.col === targetCol) return;
     tasks = moveTaskInList(tasks, id, targetCol);
     save();
-    render({ focusTaskId: id });
+    const colLabel = COLUMNS.find(c => c.id === targetCol)?.label || targetCol;
+    render({ focusTaskId: id, animateTaskId: id, announce: `任务「${prev.title}」已移至${colLabel}` });
     if (targetCol === 'done') {
       onShip && onShip(prev);
       onToast && onToast(`🎉 已完成「${prev.title}」`);
     }
+  }
+
+  function reorderTask(id, delta) {
+    const idx = tasks.findIndex(t => t.id === id);
+    if (idx === -1) return;
+    const cur = tasks[idx];
+    const sameColIndices = tasks
+      .map((t, i) => (t.col === cur.col ? i : -1))
+      .filter(i => i !== -1);
+    const posInCol = sameColIndices.indexOf(idx);
+    const nextPos = posInCol + delta;
+    if (nextPos < 0 || nextPos >= sameColIndices.length) return;
+    const swapIdx = sameColIndices[nextPos];
+    const next = tasks.slice();
+    [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
+    tasks = next;
+    save();
+    render({ focusTaskId: id, animateTaskId: id, announce: `任务「${cur.title}」已${delta < 0 ? '上移' : '下移'}` });
   }
 
   function deleteTask(id) {
@@ -179,7 +199,7 @@ export function createKanban({ container, onShip, onChange, onToast }) {
               </div>
               <div class="kanban-cards" data-kb-drop="${col.id}">
                 ${items.length ? items.map(t => `
-                  <div class="kanban-card" draggable="true" tabindex="0" data-task-id="${escapeHtml(t.id)}">
+                  <div class="kanban-card" draggable="true" tabindex="0" data-task-id="${escapeHtml(t.id)}" aria-label="${escapeHtml(t.title)}，位于${escapeHtml(col.label)}，左右方向键跨列移动，上下方向键调整顺序">
                     <div class="kanban-card-top">
                       <span class="prio-badge prio-${escapeHtml(t.priority.toLowerCase())}">${escapeHtml(t.priority)}</span>
                       <span class="mini-tag">${escapeHtml(t.tag)}</span>
@@ -196,6 +216,7 @@ export function createKanban({ container, onShip, onChange, onToast }) {
             </div>`;
         }).join('')}
       </div>
+      <span class="sr-only" id="kb-live-status" aria-live="polite">${escapeHtml(opts.announce || '')}</span>
     `;
 
     const form = container.querySelector('#kb-add-form');
@@ -208,6 +229,27 @@ export function createKanban({ container, onShip, onChange, onToast }) {
     });
 
     container.querySelectorAll('.kanban-card').forEach(card => {
+      card.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
+        if (e.target && e.target.closest('button')) return;
+        const id = card.getAttribute('data-task-id');
+        const colId = card.closest('.kanban-col')?.getAttribute('data-kb-col');
+        const colOrder = ['backlog', 'doing', 'done'];
+        const colIdx = colOrder.indexOf(colId);
+        if (e.key === 'ArrowRight' && colIdx >= 0 && colIdx < colOrder.length - 1) {
+          e.preventDefault();
+          moveTask(id, colOrder[colIdx + 1]);
+        } else if (e.key === 'ArrowLeft' && colIdx > 0) {
+          e.preventDefault();
+          moveTask(id, colOrder[colIdx - 1]);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          reorderTask(id, -1);
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          reorderTask(id, 1);
+        }
+      });
       card.addEventListener('dragstart', (e) => {
         draggedId = card.getAttribute('data-task-id');
         if (e.dataTransfer) {
@@ -222,6 +264,12 @@ export function createKanban({ container, onShip, onChange, onToast }) {
         container.querySelectorAll('.kanban-col').forEach(c => c.classList.remove('drag-over'));
       });
     });
+
+    if (opts.animateTaskId) {
+      const movedEl = Array.from(container.querySelectorAll('.kanban-card'))
+        .find(el => el.getAttribute('data-task-id') === opts.animateTaskId);
+      if (movedEl) pulseMotionClass(movedEl, 'kb-just-moved', LAB_MOTION_TOKENS.durSheet);
+    }
 
     container.querySelectorAll('.kanban-col').forEach(colEl => {
       colEl.addEventListener('dragover', (e) => {

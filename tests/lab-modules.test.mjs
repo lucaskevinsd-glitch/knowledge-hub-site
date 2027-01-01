@@ -1538,3 +1538,33 @@ test('lab-motion-1 converges motion tokens, Apple HIG 5-panel rules, reduced-mot
   const sbSrc = fs.readFileSync(path.join(ROOT, 'js', 'sandbox.js'), 'utf8');
   assert.ok(sbSrc.includes('sb-tab-indicator') && sbSrc.includes('pulseMotionClass'));
 });
+
+test('lab-motion-2 wires xiaxia-motion 6 lab panels, a11y progress/live regions, and 360px canvas fab toolbar', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(css.includes('/* ===== LAB MOTION BATCH 2: XIAXIA-MOTION 6 LAB PANELS'));
+  assert.match(css, /#flow-popover\s+\.sound-wave-bars/);
+  assert.match(css, /#sec-flashcards\s+\.fc-bar-liquid/);
+  assert.match(css, /#sec-flashcards\s+\.fc-count-flip\.is-flipping/);
+  assert.match(css, /#sec-kanban\s+\.kanban-card\.kb-just-moved/);
+  assert.match(css, /#sec-forge\s+\.sf-step-progress/);
+  assert.match(css, /#sec-toolbox\s+\.tb-tab-indicator/);
+  assert.match(css, /#sec-canvas\s+\.sc-fab-toggle/);
+
+  const soundSrc = fs.readFileSync(path.join(ROOT, 'js', 'soundscape.js'), 'utf8');
+  assert.ok(soundSrc.includes('sound-wave-bars') && soundSrc.includes('aria-valuetext') && soundSrc.includes('aria-pressed'));
+
+  const fcSrc = fs.readFileSync(path.join(ROOT, 'js', 'flashcards.js'), 'utf8');
+  assert.ok(fcSrc.includes('role="progressbar"') && fcSrc.includes('fc-count-flip'));
+
+  const kbSrc = fs.readFileSync(path.join(ROOT, 'js', 'tasks.js'), 'utf8');
+  assert.ok(kbSrc.includes('id="kb-live-status"') && kbSrc.includes('aria-live="polite"') && kbSrc.includes('ArrowRight') && kbSrc.includes('reorderTask'));
+
+  const sfSrc = fs.readFileSync(path.join(ROOT, 'js', 'skill-builder.js'), 'utf8');
+  assert.ok(sfSrc.includes('id="sf-step-progress"') && sfSrc.includes('is-confirmed'));
+
+  const tbSrc = fs.readFileSync(path.join(ROOT, 'js', 'toolbox.js'), 'utf8');
+  assert.ok(tbSrc.includes('tb-tab-indicator') && tbSrc.includes('is-copied'));
+
+  const cvSrc = fs.readFileSync(path.join(ROOT, 'js', 'canvas.js'), 'utf8');
+  assert.ok(cvSrc.includes('id="sc-fab-toggle"') && cvSrc.includes('aria-expanded="false"') && cvSrc.includes('aria-controls="sc-toolbar-actions"'));
+});

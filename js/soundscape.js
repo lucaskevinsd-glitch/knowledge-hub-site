@@ -302,9 +302,60 @@ export function createSoundscape(options = {}) {
     masterGain = null;
   }
 
+  function syncDom() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    const bar = document.querySelector('#flow-popover .soundscape-bar');
+    if (bar) {
+      bar.setAttribute('data-sound-active', mode !== 'off' ? 'true' : 'false');
+      if (!bar.querySelector('.sound-wave-bars') && typeof document.createElement === 'function') {
+        const wave = document.createElement('span');
+        wave.className = 'sound-wave-bars';
+        wave.setAttribute('aria-hidden', 'true');
+        wave.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
+        const lbl = bar.querySelector('.sound-label');
+        if (lbl && lbl.parentNode) lbl.parentNode.insertBefore(wave, lbl.nextSibling);
+      }
+      bar.querySelectorAll('.sound-pill').forEach(btn => {
+        const active = btn.getAttribute('data-sound') === mode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+    const slider = document.querySelector('#sound-volume');
+    if (slider) {
+      const max = Number(slider.max) || 0.7;
+      const pct = Math.max(0, Math.min(100, Math.round((volume / max) * 100)));
+      slider.setAttribute('aria-valuetext', `${pct}%`);
+      if (slider.style && typeof slider.style.setProperty === 'function') {
+        slider.style.setProperty('--vol-pct', `${pct}%`);
+      }
+    }
+  }
+
+  if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+    const slider = document.querySelector('#sound-volume');
+    if (slider && !slider.dataset.waveWired) {
+      slider.dataset.waveWired = '1';
+      const onVolChange = () => {
+        setVolume(slider.value);
+      };
+      slider.addEventListener('input', onVolChange);
+      slider.addEventListener('change', onVolChange);
+    }
+    syncDom();
+  }
+
   return {
-    setMode,
-    setVolume,
+    setMode: (nextMode) => {
+      const res = setMode(nextMode);
+      syncDom();
+      return res;
+    },
+    setVolume: (v) => {
+      const res = setVolume(v);
+      syncDom();
+      return res;
+    },
     getMode: () => mode,
     getVolume: () => volume,
     isPlaying: () => mode !== 'off' && Boolean(activeScene),

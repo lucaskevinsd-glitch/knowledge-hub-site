@@ -134,21 +134,24 @@ export function createSpatialCanvas({ container, getKnowledgeItems, onOpenItem, 
   }
 
   container.innerHTML = `
-    <div class="sc-toolbar">
-      <div class="sc-tool-left">
-        <button type="button" class="btn-white-sm" id="sc-add-node">+ 新建节点</button>
-        <select id="sc-import-select" class="sc-select" aria-label="从知识库导入">
-          <option value="">+ 从知识库拖入卡片...</option>
-        </select>
-        <button type="button" class="btn-subtle" id="sc-auto-layout">自动排版</button>
-        <button type="button" class="btn-subtle" id="sc-reset-cam">重置视角</button>
-        <button type="button" class="btn-subtle" id="sc-reset-default">重置默认</button>
-      </div>
-      <div class="sc-tool-right">
-        <span class="mono-dim" id="sc-zoom-label">100%</span>
-        <button type="button" class="icon-btn-sm" id="sc-zoom-out" aria-label="缩小画布">−</button>
-        <button type="button" class="icon-btn-sm" id="sc-zoom-in" aria-label="放大画布">+</button>
-        <button type="button" class="btn-subtle" id="sc-export-svg">导出 SVG</button>
+    <div class="sc-toolbar-shell" data-fab-open="false">
+      <button type="button" class="sc-fab-toggle" id="sc-fab-toggle" aria-expanded="false" aria-controls="sc-toolbar-actions">工具栏 ▾</button>
+      <div class="sc-toolbar" id="sc-toolbar-actions">
+        <div class="sc-tool-left">
+          <button type="button" class="btn-white-sm" id="sc-add-node">+ 新建节点</button>
+          <select id="sc-import-select" class="sc-select" aria-label="从知识库导入">
+            <option value="">+ 从知识库拖入卡片...</option>
+          </select>
+          <button type="button" class="btn-subtle" id="sc-auto-layout">自动排版</button>
+          <button type="button" class="btn-subtle" id="sc-reset-cam">重置视角</button>
+          <button type="button" class="btn-subtle" id="sc-reset-default">重置默认</button>
+        </div>
+        <div class="sc-tool-right">
+          <span class="mono-dim" id="sc-zoom-label">100%</span>
+          <button type="button" class="icon-btn-sm" id="sc-zoom-out" aria-label="缩小画布">−</button>
+          <button type="button" class="icon-btn-sm" id="sc-zoom-in" aria-label="放大画布">+</button>
+          <button type="button" class="btn-subtle" id="sc-export-svg">导出 SVG</button>
+        </div>
       </div>
     </div>
     <div class="sc-viewport" id="sc-viewport" tabindex="0" aria-label="空间画布，可拖拽平移、滚轮缩放、Delete 删除选中节点">
@@ -161,6 +164,27 @@ export function createSpatialCanvas({ container, getKnowledgeItems, onOpenItem, 
       </div>
     </div>
   `;
+
+  const toolbarShell = container.querySelector('.sc-toolbar-shell');
+  const fabToggle = container.querySelector('#sc-fab-toggle');
+  if (fabToggle && toolbarShell) {
+    const setFabOpen = (open) => {
+      toolbarShell.setAttribute('data-fab-open', open ? 'true' : 'false');
+      fabToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      fabToggle.textContent = open ? '收起工具栏 ▴' : '工具栏 ▾';
+    };
+    fabToggle.addEventListener('click', () => {
+      const next = toolbarShell.getAttribute('data-fab-open') !== 'true';
+      setFabOpen(next);
+    });
+    toolbarShell.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && toolbarShell.getAttribute('data-fab-open') === 'true') {
+        e.preventDefault();
+        setFabOpen(false);
+        fabToggle.focus();
+      }
+    });
+  }
 
   const viewport = container.querySelector('#sc-viewport');
   const world = container.querySelector('#sc-world');

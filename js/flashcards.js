@@ -4,6 +4,7 @@
    ========================================================= */
 
 import { escapeHtml } from './markdown.js';
+import { pulseMotionClass, LAB_MOTION_TOKENS } from './motion.js';
 
 const STORAGE_KEY = 'vibekb_flashcards_v1';
 
@@ -158,12 +159,12 @@ export function createFlashcards({ container, onReview, onToast }) {
         <div class="fc-header-bar">
           <div class="fc-progress-info">
             <span class="panel-kicker">MASTERY // ${stats.mastered} / ${stats.total} (${stats.pct}%)</span>
-            <div class="fc-bar-track"><div class="fc-bar-fill" style="width:${stats.pct}%"></div></div>
+            <div class="fc-bar-track" role="progressbar" aria-label="闪卡掌握进度" aria-valuemin="0" aria-valuemax="${stats.total}" aria-valuenow="${stats.mastered}" aria-valuetext="${stats.mastered} / ${stats.total} (${stats.pct}%)"><div class="fc-bar-fill fc-bar-liquid" style="width:${stats.pct}%"></div></div>
           </div>
           <div class="fc-nav-meta">
             <button type="button" class="btn-subtle${isUnmasteredOnly ? ' active' : ''}" id="fc-filter-toggle" aria-pressed="${isUnmasteredOnly ? 'true' : 'false'}">${isUnmasteredOnly ? '仅未掌握 ✓' : '仅未掌握'}</button>
             ${stats.mastered > 0 || Object.keys(ratings).length > 0 ? '<button type="button" class="btn-subtle" id="fc-reset-progress">重置进度</button>' : ''}
-            <span class="mono-dim">${cards.length ? `${index + 1} / ${cards.length}` : '0 / 0'}</span>
+            <span class="mono-dim fc-count-flip" id="fc-count-flip">${cards.length ? `${index + 1} / ${cards.length}` : '0 / 0'}</span>
             <button type="button" class="btn-subtle" id="fc-prev" ${cards.length < 2 ? 'disabled' : ''}>← 上一张</button>
             <button type="button" class="btn-subtle" id="fc-next" ${cards.length < 2 ? 'disabled' : ''}>下一张 →</button>
           </div>
@@ -214,6 +215,11 @@ export function createFlashcards({ container, onReview, onToast }) {
         </form>
       </div>
     `;
+
+    const countEl = container.querySelector('#fc-count-flip');
+    if (countEl && focusCard) {
+      pulseMotionClass(countEl, 'is-flipping', LAB_MOTION_TOKENS.durSheet);
+    }
 
     const cardEl = container.querySelector('#fc-card');
     if (cardEl) {
