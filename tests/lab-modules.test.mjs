@@ -1483,3 +1483,24 @@ test('style.css lab-exclusive selectors meet >=11px font floor and dual-theme WC
   assert.ok(contrastRatio('#52525b', lightSubtleTintBg) >= 4.5);
   assert.ok(contrastRatio(lightShipped, lightSubtleBg) >= 4.5, `light .shipped-label contrast ${contrastRatio(lightShipped, lightSubtleBg)} < 4.5`);
 });
+
+test('lab-9 coarse-pointer touch targets cover all 12 lab containers with >=44px floor', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const start = css.indexOf('/* ===== LAB-9 COARSE-POINTER TOUCH TARGETS');
+  const end = css.indexOf('/* ===== WARM SWISS PAPER LIGHT THEME');
+  assert.ok(start > 0 && end > start, 'LAB-9 coarse-pointer block present in style.css');
+  const block = css.slice(start, end);
+  assert.match(block, /@media\s*\(pointer:\s*coarse\)/);
+
+  const requiredContainers = [
+    '#sec-graph', '#sec-sandbox', '#sec-diagram', '#sec-prompts',
+    '#prompt-backdrop', '#vibe-terminal', '#flow-popover', '#sec-flashcards',
+    '#sec-kanban', '#sec-forge', '#sec-toolbox', '#sec-canvas'
+  ];
+  for (const id of requiredContainers) {
+    assert.ok(block.includes(`${id} :is(button, input, select, [role="button"], [role="tab"])`), `missing coarse 44px rule for ${id}`);
+  }
+  assert.match(block, /min-width:\s*44px;/);
+  assert.match(block, /min-height:\s*44px;/);
+  assert.match(block, /#sec-canvas\s+\.sc-port\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;[^}]*background-clip:\s*content-box;/s);
+});

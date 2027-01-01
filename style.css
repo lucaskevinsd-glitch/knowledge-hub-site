@@ -3133,6 +3133,98 @@ kbd {
   .tb-metrics, .tb-color-cards { grid-template-columns: 1fr; }
 }
 
+/* ===== LAB-9 COARSE-POINTER TOUCH TARGETS (Apple HIG >= 44px) ===== */
+@media (pointer: coarse) {
+  #sec-graph :is(button, input, select, [role="button"], [role="tab"]),
+  #sec-sandbox :is(button, input, select, [role="button"], [role="tab"]),
+  #sec-diagram :is(button, input, select, [role="button"], [role="tab"]),
+  #sec-prompts :is(button, input, select, [role="button"], [role="tab"]),
+  #prompt-backdrop :is(button, input, select, [role="button"], [role="tab"]),
+  #vibe-terminal :is(button, input, select, [role="button"], [role="tab"]),
+  #flow-popover :is(button, input, select, [role="button"], [role="tab"]),
+  #sec-flashcards :is(button, input, select, [role="button"], [role="tab"]),
+  #sec-kanban :is(button, input, select, [role="button"], [role="tab"]),
+  #sec-forge :is(button, input, select, [role="button"], [role="tab"]),
+  #sec-toolbox :is(button, input, select, [role="button"], [role="tab"]),
+  #sec-canvas :is(button, input, select, [role="button"], [role="tab"]) {
+    min-width: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  #sec-graph .graph-search-box {
+    min-height: 44px;
+  }
+  #sec-graph .icon-btn-xs {
+    width: 44px;
+    height: 44px;
+  }
+
+  #sec-sandbox .text-toggle,
+  #sec-diagram .text-toggle,
+  #sec-toolbox .text-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+  }
+  #sec-sandbox .vp-btn,
+  #sec-diagram .vp-btn,
+  #sec-forge .vp-btn,
+  #vibe-terminal .vp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+  }
+
+  #vibe-terminal .vt-row-link {
+    min-height: 44px;
+  }
+  #vibe-terminal .vt-input-row {
+    min-height: 48px;
+  }
+
+  #flow-popover .sound-vol {
+    min-height: 44px;
+    width: 100%;
+    padding: 12px 0;
+  }
+
+  #sec-flashcards .fc-rate-btn {
+    min-height: 44px;
+  }
+
+  #sec-kanban .kb-move-btn,
+  #sec-kanban .kb-del-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+  }
+  #sec-kanban .kb-del-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  #sec-canvas .icon-btn-sm,
+  #sec-canvas .sc-mini-btn {
+    width: 44px;
+    height: 44px;
+  }
+  #sec-canvas .sc-port {
+    width: 44px;
+    height: 44px;
+    padding: 16px;
+    border-width: 0;
+    background-clip: content-box;
+    opacity: 0.85;
+  }
+  #sec-canvas .sc-port-in { left: -22px; }
+  #sec-canvas .sc-port-out { right: -22px; }
+}
+
 /* ===== WARM SWISS PAPER LIGHT THEME (data-theme="light") ===== */
 html[data-theme="light"] {
   color-scheme: light;
