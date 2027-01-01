@@ -2837,7 +2837,7 @@ html[data-theme="light"] .wb-search-box {
   .wb-scope-pill,
   .wb-tab-btn,
   .wb-tag-chip {
-    min-height: 36px;
+    min-height: 44px;
   }
 }
 
@@ -2988,7 +2988,7 @@ html[data-theme="light"] .wb-search-box {
 
 @media (pointer: coarse) {
   .wb-toc-pill {
-    height: 36px;
+    height: 44px;
   }
 }
 
@@ -3094,64 +3094,105 @@ html[data-theme="light"] .wb-search-box {
   mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
 }
 
-/* ===== v36 TOUCH TARGETS FOR COARSE POINTERS ===== */
+/* ===== v36/v50 TOUCH TARGETS FOR COARSE POINTERS (Apple HIG >= 44pt) ===== */
 
-/* On phones/tablets every workbench control reaches a comfortable tap size
-   (36px for primary actions, 30-32px for dense inline chips) while desktop
-   density stays unchanged. */
+/* On phones/tablets every workbench control reaches Apple HIG's 44x44pt
+   minimum tap target; desktop density stays unchanged. Controls whose
+   painted glyph stays compact (search clear, search-history remove) grow
+   their hit box with transparent padding/clip instead of a bigger circle. */
 @media (pointer: coarse) {
+  .wb-search-box {
+    height: 44px;
+  }
+  .wb-search-box input {
+    height: 44px;
+  }
+  .wb-search-clear {
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    padding: 11px;
+    background-clip: content-box;
+  }
   .wb-reader-btn,
   .wb-pager-top,
   .wb-pager-list {
-    height: 36px;
+    height: 44px;
   }
   .wb-copy-link {
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
   }
   .wb-sort-select {
-    height: 32px;
+    height: 44px;
   }
   .wb-mini-btn {
-    min-width: 32px;
-    height: 32px;
-    padding: 0 8px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 10px;
   }
   .wb-doc-tag {
-    height: 30px;
-    padding: 0 9px;
+    height: 44px;
+    padding: 0 12px;
   }
   .wb-inline-link {
-    min-height: 32px;
-    padding: 6px 6px;
+    min-height: 44px;
+    padding: 10px 8px;
   }
   .wb-code-copy {
-    height: 32px;
-    padding: 0 10px;
+    height: 44px;
+    padding: 0 12px;
   }
   .wb-trail-pill {
-    height: 32px;
-    padding: 0 10px;
+    height: 44px;
+    padding: 0 12px;
   }
   .wb-prompt-select,
-  .wb-var-field input {
-    height: 36px;
+  .wb-var-field input,
+  .wb-rag-bar input {
+    height: 44px;
   }
   .wb-inspect-actions .btn-subtle,
   .wb-inspect-actions .btn-white-sm,
   .wb-prompt-toolbar .btn-subtle,
   .wb-prompt-toolbar .btn-white-sm,
   .wb-rag-bar .btn-white-sm {
-    min-height: 36px;
+    min-height: 44px;
   }
   .wb-search-history-chip,
   .wb-search-history-clear {
-    min-height: 32px;
-    padding-top: 6px;
-    padding-bottom: 6px;
+    min-height: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
   }
   .wb-search-history-remove {
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
+  }
+  .wb-active-chip,
+  .wb-active-reset,
+  .wb-related-card {
+    min-height: 44px;
+  }
+  .wb-empty .btn-subtle,
+  .wb-empty .btn-white-sm,
+  .wb-reader-notice-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 12px;
+  }
+  .wb-load-more {
+    min-height: 44px;
+  }
+  .wb-cnode-sat {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 2px 4px;
+  }
+  .wb-inspect-body .code-copy-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
   }
 }

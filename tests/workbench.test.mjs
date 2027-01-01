@@ -346,8 +346,8 @@ test('index.html, workbench.css, and sw.js wire the live workbench cleanly', () 
   assert.ok(css.includes('.wb-feed-more'));
   assert.ok(css.includes('.wb-active-filters'));
   assert.ok(css.includes('.wb-scope-pill.is-zero'));
-  assert.ok(html.includes('v=20261231-v48'));
-  assert.ok(sw.includes('vibekb-studio-v48'));
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
   // v30 layout polish hooks: single-row command strip, counted scope tabs, grouped topbar actions
   assert.ok(html.includes('class="wb-command-strip"'));
   assert.ok(html.includes('class="wb-search-kbd"'));
@@ -443,8 +443,8 @@ test('v33 reader outline (TOC), unique heading ids, back-to-top, and complete ta
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261231-v48'));
-  assert.ok(sw.includes('vibekb-studio-v48'));
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
 
   // TOC container lives between the article header and the rendered body
   assert.ok(html.includes('id="wb-inspect-toc"'));
@@ -495,8 +495,8 @@ test('v34 sticky reader TOC, mobile header fit, and scroll offsets', () => {
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261231-v48'));
-  assert.ok(sw.includes('vibekb-studio-v48'));
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
 
   // Sticky outline bar: panel top on desktop, live header height on mobile
   assert.ok(css.includes('/* ===== v34 STICKY READER TOC + MOBILE HEADER FIT + SCROLL OFFSETS ===== */'));
@@ -744,8 +744,8 @@ test('v35 sticky TOC offset sync on tab switch, wheel/keyboard strip navigation,
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261231-v48'));
-  assert.ok(sw.includes('vibekb-studio-v48'));
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
 
   // Switching tabs re-measures the outline strip; observer tracks the TOC too
   assert.match(js, /function setTab\(tab\) \{[\s\S]*?syncStickyOffsets\(\);[\s\S]*?scheduleReadProgress\(\);/);
@@ -784,8 +784,8 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261231-v48'));
-  assert.ok(sw.includes('vibekb-studio-v48'));
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
 
   // Reader-side selection (pager, related cards, constellation, wiki links)
   // reveals the matching feed row inside the list without scrolling the page.
@@ -803,8 +803,9 @@ test('v36 feed list follows reader selection, TOC strip keeps manual scroll on r
   assert.ok(js.includes('if (els.panelInspect && els.panelInspect.hidden) return;'));
 
   // Coarse pointers get comfortable tap targets without changing desktop density.
-  assert.ok(css.includes('/* ===== v36 TOUCH TARGETS FOR COARSE POINTERS ===== */'));
-  assert.match(css, /@media \(pointer: coarse\) \{[\s\S]*?\.wb-reader-btn,\s*\.wb-pager-top,\s*\.wb-pager-list \{\s*height: 36px;\s*\}[\s\S]*?\.wb-mini-btn \{[\s\S]*?height: 32px;[\s\S]*?\.wb-doc-tag \{[\s\S]*?height: 30px;[\s\S]*?\.wb-prompt-select,\s*\.wb-var-field input \{\s*height: 36px;\s*\}/);
+  // (v50 raised these from v36's 30-36px to the Apple HIG 44px floor.)
+  assert.ok(css.includes('/* ===== v36/v50 TOUCH TARGETS FOR COARSE POINTERS (Apple HIG >= 44pt) ===== */'));
+  assert.match(css, /@media \(pointer: coarse\) \{[\s\S]*?\.wb-reader-btn,\s*\.wb-pager-top,\s*\.wb-pager-list \{\s*height: 44px;\s*\}[\s\S]*?\.wb-mini-btn \{[\s\S]*?height: 44px;[\s\S]*?\.wb-doc-tag \{[\s\S]*?height: 44px;[\s\S]*?\.wb-prompt-select,\s*\.wb-var-field input,\s*\.wb-rag-bar input \{\s*height: 44px;\s*\}/);
 });
 
 test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-tag filtering', () => {
@@ -812,8 +813,8 @@ test('v37 IME composition safety, mobile reader focus handoff, and in-place doc-
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261231-v48'));
-  assert.ok(sw.includes('vibekb-studio-v48'));
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
 
   // Search waits for compositionend: raw pinyin/kana input is never committed,
   // recorded in history, or treated as Enter/Escape/Arrow navigation.
@@ -854,8 +855,8 @@ test('v38 search Enter opens the highlighted hit, reset/RAG/prompt focus handoff
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261231-v48'));
-  assert.ok(sw.includes('vibekb-studio-v48'));
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
 
   // Enter in the search box opens the arrow-highlighted hit (still inside the
   // current hits) instead of snapping back to the first result; pending debounce
@@ -894,8 +895,8 @@ test('v43 reader search highlights, out-of-filter notice, tag spelling canonical
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261231-v48'));
-  assert.ok(sw.includes('vibekb-studio-v48'));
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
 
   // Reader highlights the same hit terms as the feed; the focus drawer receives
   // the active search as its second (searchContext) argument.
@@ -975,8 +976,8 @@ test('v44 alias query variants run as independent searches, merge hits with unio
   const js = fs.readFileSync(path.join(root, 'js/workbench.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-  assert.ok(html.includes('v=20261231-v48'));
-  assert.ok(sw.includes('vibekb-studio-v48'));
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
 
   // Each alias spelling is searched on its own so the shared engine keeps the
   // exact-phrase bonus and Latin-term coverage of the original query, then the
@@ -1223,8 +1224,8 @@ test('v48 workbench typography: every font-size in workbench.css is at least 11p
   const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(html.includes('v=20261231-v48'));
-  assert.ok(sw.includes('vibekb-studio-v48'));
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
 
   // v46 audit flagged 11 sub-11px declarations (10px x4, 10.5px x7); none may remain.
   const small = [];
@@ -1264,5 +1265,110 @@ test('v48 workbench typography: every font-size in workbench.css is at least 11p
   for (const block of nodeLabels) {
     const px = Number(block.match(/font-size: ([0-9.]+)px/)[1]);
     assert.ok(px >= 11, `wb-cnode-label is ${px}px`);
+  }
+});
+
+test('v50 workbench touch targets: every coarse-pointer rule is >= 44px and covers all workbench controls', () => {
+  const css = fs.readFileSync(path.join(root, 'workbench.css'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(html.includes('v=20270101-v50'));
+  assert.ok(sw.includes('vibekb-studio-v50'));
+
+  // Collect every @media (pointer: coarse) { ... } block with balanced braces.
+  const blocks = [];
+  const marker = '@media (pointer: coarse)';
+  let from = 0;
+  while (true) {
+    const at = css.indexOf(marker, from);
+    if (at < 0) break;
+    const open = css.indexOf('{', at);
+    let depth = 0;
+    let end = -1;
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++;
+      else if (css[i] === '}') {
+        depth--;
+        if (depth === 0) { end = i; break; }
+      }
+    }
+    assert.ok(end > open, 'coarse block is balanced');
+    blocks.push(css.slice(open + 1, end));
+    from = end + 1;
+  }
+  assert.ok(blocks.length >= 3, 'coarse blocks exist');
+  const coarse = blocks.join('\n');
+
+  // Apple HIG: touch targets are at least 44x44pt. No coarse rule may shrink a
+  // control below 44px in height/width (v36's 30-36px values are gone).
+  const dims = [];
+  const dimRe = /(?:^|[;{\s])((?:min-)?(?:height|width))\s*:\s*([0-9.]+)px/g;
+  let m;
+  while ((m = dimRe.exec(coarse))) {
+    const px = Number(m[2]);
+    if (px < 44 - 1e-6) dims.push(`${m[1]}: ${px}px`);
+  }
+  assert.deepEqual(dims, [], `sub-44px coarse rules remain: ${dims.join(', ')}`);
+
+  const required = [
+    '.wb-search-box',
+    '.wb-search-box input',
+    '.wb-search-clear',
+    '.wb-scope-pill',
+    '.wb-tab-btn',
+    '.wb-tag-chip',
+    '.wb-toc-pill',
+    '.wb-reader-btn',
+    '.wb-pager-top',
+    '.wb-pager-list',
+    '.wb-copy-link',
+    '.wb-sort-select',
+    '.wb-mini-btn',
+    '.wb-doc-tag',
+    '.wb-inline-link',
+    '.wb-code-copy',
+    '.wb-trail-pill',
+    '.wb-prompt-select',
+    '.wb-var-field input',
+    '.wb-rag-bar input',
+    '.wb-inspect-actions .btn-subtle',
+    '.wb-inspect-actions .btn-white-sm',
+    '.wb-prompt-toolbar .btn-subtle',
+    '.wb-prompt-toolbar .btn-white-sm',
+    '.wb-rag-bar .btn-white-sm',
+    '.wb-search-history-chip',
+    '.wb-search-history-clear',
+    '.wb-search-history-remove',
+    '.wb-active-chip',
+    '.wb-active-reset',
+    '.wb-related-card',
+    '.wb-empty .btn-subtle',
+    '.wb-empty .btn-white-sm',
+    '.wb-reader-notice-btn',
+    '.wb-load-more',
+    '.wb-cnode-sat',
+    '.wb-inspect-body .code-copy-btn'
+  ];
+  for (const sel of required) {
+    const escaped = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?:^|[},\\s])${escaped}\\s*(?:,[^{]*)?\\{[^}]*\\b(?:min-)?(?:height|width)\\s*:\\s*([0-9.]+)px`);
+    const hit = coarse.match(re);
+    assert.ok(hit, `${sel} has a coarse-pointer sizing rule`);
+    assert.ok(Number(hit[1]) >= 44, `${sel} coarse size is ${hit[1]}px`);
+  }
+
+  // Desktop density is untouched: base (non-coarse) rules keep their compact sizes.
+  for (const [sel, prop, px] of [
+    ['.wb-search-box', 'height', 40],
+    ['.wb-scope-pill', 'height', 32],
+    ['.wb-reader-btn', 'height', 30],
+    ['.wb-mini-btn', 'height', 22],
+    ['.wb-sort-select', 'height', 26],
+    ['.wb-doc-tag', 'height', 22]
+  ]) {
+    const idx = css.indexOf(`${sel} {`);
+    assert.ok(idx >= 0, `${sel} base rule exists`);
+    const block = css.slice(idx, css.indexOf('}', idx));
+    assert.ok(new RegExp(`(?:^|[;\\s])${prop}:\\s*${px}px`).test(block), `${sel} keeps desktop ${prop}: ${px}px`);
   }
 });
